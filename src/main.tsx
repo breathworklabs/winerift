@@ -44,6 +44,7 @@ type API = { getSteamArtwork(id:number):Promise<Pick<SteamMatch,'portraitImage'|
  listInstallations():Promise<PendingInstallation[]>;
  discardInstallation(id:string):Promise<void>;
  openInstallLog(id:string):Promise<void>;
+ portable?: {list():Promise<{root:string;files:string[]}>;add(file:string):Promise<void>};
  setLanguage(language:Language):void; onMouseNavigation(callback:(direction:NavigationDirection)=>void):()=>void; chooseExecutable():Promise<string|null>; chooseWizardDirectory():Promise<string|null>; prepareExistingGame(config:AddGameConfig):Promise<{completed:boolean;gameId:string;copied:boolean}>; stopInstaller():Promise<boolean>; prepareInstallerGame(config:AddGameConfig):Promise<{interrupted?:boolean;graphics?:{source?:string;error?:string};contextId:string;gameDir:string;executableCandidates:string[]}>; onInstallerStage(callback:(stage:'install'|'prefix'|number)=>void):()=>void; finishInstallerGame(request:{contextId:string;executable:string}):Promise<{completed:boolean;gameId:string}>; detectRuntimes():Promise<Array<{kind:'wine'|'proton';label:string;path:string}>>; cacheSteamImage(url:string, kind:'header'|'portrait'|'hero'):Promise<string>; reshade: GraphicsApi & ReshadeApi & Pick<ReshadeInstallProps, 'chooseDll' | 'chooseShaderDirectory' | 'install' | 'remove'> & {sourceGames(id:string):Promise<Array<{id:string;name:string}>>;copyFromGame(target:string,source:string):Promise<{source:string}>}; detectGameVersion(id:string):Promise<{version:string;source:string;loggedAt?:number}|null>; getLibrary(): Promise<{games: Game[]; revision: string}>; saveLibrary(value: {games: Game[]; revision: string}): Promise<void>; importLegacyMenu(): Promise<{games: Game[]; total: number}>; lastLaunches():Promise<Record<string,number>>; runningGames():Promise<string[]>; launchGame(game: Game & {withoutMods?:boolean}): Promise<{blocked?:boolean;fpsUnavailable?:boolean}>; deleteGame(request: {id:string;deleteInstall?:boolean;deletePrefix?:boolean}): Promise<{cancelled?:boolean;removed?:boolean}>; getSteamNews(appId:number):Promise<SteamNewsItem[]>;  searchHltb(query:string):Promise<HltbMatch[]>; searchSteamGames(query:string):Promise<SteamMatch[]>; getSteamGame(appId:number):Promise<SteamMatch|null>; openExternalLink(url:string):Promise<void>; stopPlaytime(id:string):Promise<unknown>; setPlaytime(id:string,seconds:number):Promise<unknown>; diagnose:Diagnose; getDiagnostics(id:string):Promise<Array<{source:string;text:string}>>; getScriptProfile(id:string):Promise<ScriptProfile>; onPlaytimeEnded(cb:(result:{id:string; seconds?:number; trackingReliable?:boolean; reason?:string})=>void):()=>void; onLaunchError(cb:(e:{id:string; message:string})=>void):()=>void };
 declare global { interface Window { gameManager?: API } }
 function isHomeProtonRuntime(path:string){return path.startsWith('/home/')||path.startsWith('/root/')}
@@ -74,6 +75,8 @@ function App(){
  useEffect(()=>{if(!importMessage||importBusy||importError)return;const timer=window.setTimeout(()=>setImportMessage(''),6000);return ()=>window.clearTimeout(timer)},[importMessage,importBusy,importError]);
  const [savedGameId,setSavedGameId]=useState('');
  const [refreshFailure,setRefreshFailure]=useState('');
+ const portableDialog=useRef<HTMLDialogElement>(null);
+ const [portable,setPortable]=useState<{root:string;files:string[]}>();
  const [wizardOpen,setWizardOpen]=useState(false);
  const [runtimes,setRuntimes]=useState<Array<{kind:'wine'|'proton';label:string;path:string}>>([]);
  const [runtimeError,setRuntimeError]=useState('');
@@ -155,7 +158,16 @@ function App(){
    return ()=>{active=false};
  },[editing,selected?.id,selected?.launchScript,api]);
  function openEdit(){remember();setSelected(current=>games.find(game=>game.id===current?.id)??current);setEditing(true)}
- async function addGame(){if(!api)return;setRuntimeError('');setError('');try{setRuntimes(await api.detectRuntimes())}catch(e){setRuntimes([]);notify("runtime",tr("Dodaj grę"),`${tr("Nie udało się wykryć środowisk: ")} ${localizeError(e)}`, "error")}setWizardOpen(true)}
+ async function addGame(){
+   if(!api)return;
+   if(api.portable){
+     try {
+       setPortable(await api.portable.list());
+       portableDialog.current?.showModal();
+     } catch(e){setError(localizeError(e))}
+     return;
+   }
+   setRuntimeError('');setError('');try{setRuntimes(await api.detectRuntimes())}catch(e){setRuntimes([]);notify("runtime",tr("Dodaj grę"),`${tr("Nie udało się wykryć środowisk: ")} ${localizeError(e)}`, "error")}setWizardOpen(true)}
  function library(favorites=false){if(settingsOpen||selected||showStats||favoritesOnly!==favorites)remember();setDetailTab('overview');setSettingsOpen(false);setFavoritesOnly(favorites);setSelected(null);setEditing(false);setError('')}
  async function showSavedGame(id:string) {
   if (!api) return;
@@ -384,6 +396,17 @@ function App(){
 
  const pick=(g:Game)=>{setSettingsOpen(false);setDetailTab('overview');setProfile(null);setLogs(null);setTimeEditing(false);if(settingsOpen || selected?.id!==g.id || editing)remember();setSelected(g);setSteamMessage('');setEditing(false);setError('')};
  return <main className="app-shell">
+  {api?.portable&&<dialog ref={portableDialog} className="leave-editor" aria-labelledby="portable-title">
+    <h2 id="portable-title">WineRift · Flatpak</h2>
+    <p>{language==='pl'?'Skopiuj folder gry do poniższego katalogu i ponownie kliknij Dodaj grę.':'Copy your game folder here and click Add game again.'}</p>
+    <code style={{overflowWrap:'anywhere'}}>{portable?.root}</code>
+    <p>{language==='pl'?'Tylko zaufane gry offline. Gry mają osobne prefixy, ale współdzielą dane aplikacji bez Firejaila.':'Trusted offline games only. Games have separate prefixes but share app data without Firejail.'}</p>
+    {portable?.files.map(file=><button key={file} className="secondary" style={{display:'block',marginBottom:8,overflowWrap:'anywhere',whiteSpace:'normal'}} onClick={async()=>{
+      portableDialog.current?.close();
+      try{await api.portable!.add(file);await refresh()}catch(e){setError(localizeError(e))}
+    }}>{file}</button>)}
+    <button className="secondary" onClick={()=>portableDialog.current?.close()}>{language==='pl'?'Zamknij':'Close'}</button>
+  </dialog>}
   <dialog ref={leaveDialog} className="leave-editor" aria-labelledby="leave-title" onCancel={()=>setLeave(null)}>
     <h2 id="leave-title">{tr('Niezapisane zmiany')}</h2>
     <p>{tr('Jeśli wyjdziesz teraz, utracisz zmiany w ustawieniach gry.')}</p>

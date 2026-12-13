@@ -434,6 +434,17 @@ ipcMain.handle('wizard:prepare-existing', gate.launch(async (event, request) => 
   return {completed:true,gameId:game.id,gameDir,copied:!!plan};
 }));
 ipcMain.handle('game:detect-version', async (_event, id) => {const library=await readLibrary();const game=library.games.find(item=>item.id===id);if(!game)throw new Error('Nie znaleziono gry.');return require('./game-version.cjs').detectLibraryVersion(game,app.getPath('home'));});
+if (process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift') {
+  const portable = require('./flatpak.cjs');
+  const data = process.env.XDG_DATA_HOME;
+  ipcMain.handle('portable:list', () => portable.discover(data));
+  ipcMain.handle('portable:add', gate.write((_, file) => serializeLibrary(async () => {
+    const library = await readLibrary();
+    const game = await portable.prepare(data, file, library.games);
+    library.games.push(game);
+    await writeLibraryUnlocked(library,library.revision);
+  })));
+}
 ipcMain.handle('library:get', readLibrary);
 ipcMain.handle('images:artwork', (_event,appId)=>{
   if(!Number.isSafeInteger(appId)||appId<=0) throw Error('Invalid Steam AppID');

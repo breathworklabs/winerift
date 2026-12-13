@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('gameManager', {
+  portable: process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift' ? {
+    list: () => ipcRenderer.invoke('portable:list'),
+    add: file => ipcRenderer.invoke('portable:add',file)
+  } : undefined,
   setLanguage: language => ipcRenderer.send('ui:set-language', language),
   mods:{
     list:id=>ipcRenderer.invoke('mods:list',id),

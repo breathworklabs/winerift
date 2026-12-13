@@ -18,5 +18,5 @@
 
 - [x] Build the [Arch package candidate](../packaging/aur) and check its payload.
 - [ ] Resolve dependencies, run namcap and test installation, gameplay and removal on Arch Linux before AUR submission.
-- [x] Build and launch an [isolated Flatpak UI probe](../packaging/flatpak).
-- [ ] Implement and validate sandbox-compatible game launching, save access and mod overlays before submitting to Flathub.
+- [x] Test the [offline Flatpak preview](../packaging/flatpak) with WineMine, a restart, session tracking and a synthetic save restore.
+- [ ] Validate real games, GPU support, save access and mod overlays before submitting to Flathub.
