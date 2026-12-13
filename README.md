@@ -2,9 +2,11 @@
 
 **Your Windows game library on Linux.** Install games with Wine or Proton, keep a working setup for each title and launch them from one place. Free and open source, with no WineRift account required.
 
-[Polski](README.pl.md) · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Polski](README.pl.md) · **[Download beta v0.1.0-beta.1](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.1)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 ![WineRift library with favorites, cover art and sorting controls](docs/screenshots/library-en.png)
+
+*Demo library with 12 real titles and simulated sessions. Inclusion does not establish game compatibility. The demo uses [separately licensed artwork](ARTWORK_CREDITS.md). The beta does not fetch covers from Steam.*
 
 ## What WineRift does for you
 
@@ -22,9 +24,7 @@
 
 Sort by last launch to return to a game you paused, or by playtime to see which games you keep coming back to. Open a game's session history to see when you played and for how long.
 
-![WineRift playtime statistics for a fictional library](docs/screenshots/stats-en.png)
-
-*Screenshots use fictional games, sample covers and simulated sessions. Bring your own games.*
+![WineRift playtime statistics for the demo library](docs/screenshots/stats-en.png)
 
 ## Get started on Linux x86-64
 

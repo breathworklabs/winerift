@@ -1,0 +1,86 @@
+[
+  {
+    "title": "Legend of Grimrock",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Legend_of_Grimrock_DVD_cover.jpg",
+    "sha256": "dd45565abff2305ec3d4b7b74479f227a648d89f4fe11a749c3ab42173196ddf",
+    "author": "Almost Human",
+    "license": "3.0"
+  },
+  {
+    "title": "Guacamelee! STCE",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/5/54/Guacamelee!_STCE_box_art.jpg",
+    "sha256": "7be1a4f50b3bb74c8faaf4df476b41fc601fe1841c9c64ebf8018897de89a51c",
+    "author": "DrinkBox Studios",
+    "license": "3.0"
+  },
+  {
+    "title": "Manifold Garden",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Manifold_Garden_poster_art.jpg",
+    "sha256": "c91f803037cf546227e61cde2903597cedaecbf0f4d8a0758062c479ee58c4bc",
+    "author": "William Chyr",
+    "license": "4.0"
+  },
+  {
+    "title": "Flotilla",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/be/Flotilla_cover.png",
+    "sha256": "569548659d7e9902ffc7a7acfd33ef135d7bdafe4840cc5040cf92d58b0b2d09",
+    "author": "BlendoGames",
+    "license": "2.0"
+  },
+  {
+    "title": "Monaco: What’s Yours Is Mine",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Monaco_What's_Yours_Is_Mine_poster.png",
+    "sha256": "54e722c5d928343ffdf195ac7b0c4977e91c0d0589759725ecbcccf12870e481",
+    "author": "Pocketwatch Games",
+    "license": "3.0"
+  },
+  {
+    "title": "Quadrilateral Cowboy",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Quadrilateral_Cowboy_cover.png",
+    "sha256": "7a90f31ca8620987f79fb184b49fedffd8bd879b8bb09f9859e171405f28cac4",
+    "author": "BlendoGames",
+    "license": "2.0"
+  },
+  {
+    "title": "Unleaving",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/cf/Unleaving_cover.jpg",
+    "sha256": "3a67b49849b59a102d6f07f9a914e08fee657fbbcdc1ee3c93f1d503c8addd7c",
+    "author": "orangutan matter",
+    "license": "4.0"
+  },
+  {
+    "title": "Atom Zombie Smasher",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/75/Atom_Zombie_Smasher_cover_(2013).png",
+    "sha256": "fdbcf0e805ee92d9fc50a9ea0d4d4670da97e20c1caf7284dd0b076ecd5f709c",
+    "author": "BlendoGames",
+    "license": "2.0"
+  },
+  {
+    "title": "Air Forte",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Air_Forte_cover.png",
+    "sha256": "af4e6d9da3edcafb93b753b33ba241987066f69221e25a927cd6a009afcd9a62",
+    "author": "BlendoGames",
+    "license": "2.0"
+  },
+  {
+    "title": "Gravity Bone",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/30/Gravity_Bone_cover.png",
+    "sha256": "901e90adaa08c2e142c9fad7785d8d20c716f0730d0b034d6dd95a0c697b1f0b",
+    "author": "BlendoGames",
+    "license": "2.0"
+  },
+  {
+    "title": "Tomb of the Mask",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Tomb_of_the_Mask_promo_art.png",
+    "sha256": "69dd8ba415eb7ed4e3ccbc82ecf204659f9c614b84898c7fb5ffcf256323c555",
+    "author": "Happymagenta",
+    "license": "3.0"
+  },
+  {
+    "title": "Thirty Flights of Loving",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Thirty_Flights_of_Loving_cover.png",
+    "sha256": "9211d89a7e7013730292795975e94fc614fdb7cf0d8aa3ea3d950a9de49e823a",
+    "author": "BlendoGames",
+    "license": "2.0"
+  }
+]
