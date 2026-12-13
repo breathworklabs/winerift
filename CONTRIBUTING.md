@@ -1,6 +1,6 @@
 # Contributing to WineRift
 
-Use Linux x86-64, Node.js 24 and npm. Install Wine, Python 3 and Firejail to test game launches. From the repository root run the following commands.
+Use Linux x86-64, Node.js 24 and npm. For the full test suite install Wine, Python 3, Firejail, Winetricks, Cabextract and Bubblewrap with overlay support. CI uses Ubuntu 26.04. From the repository root run the following commands.
 
 ```sh
 npm ci

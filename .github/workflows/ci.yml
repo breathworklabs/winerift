@@ -15,7 +15,7 @@ jobs:
       - name: Install Linux test dependencies
         run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 firejail bubblewrap libatomic1
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git python3 firejail bubblewrap libatomic1 winetricks cabextract
           bwrap --help | grep -q -- --overlay-src
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
