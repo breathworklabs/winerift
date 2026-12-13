@@ -18,5 +18,10 @@
 
 - [x] Build the [Arch package candidate](../packaging/aur) and check its payload.
 - [ ] Resolve dependencies, run namcap and test installation, gameplay and removal on Arch Linux before AUR submission.
+
+## Deferred — Flatpak and Flathub
+
+The offline preview is preserved for future work. Current releases can proceed independently.
+
 - [x] Test the [offline Flatpak preview](../packaging/flatpak) with WineMine, a restart, session tracking and a synthetic save restore.
 - [ ] Validate real games, GPU support, save access and mod overlays before submitting to Flathub.
