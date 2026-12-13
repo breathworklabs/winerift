@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ -z "${DPKG_ROOT:-}" ] && command -v apparmor_parser >/dev/null && grep -qs '^wine-library-deb ' /sys/kernel/security/apparmor/profiles; then
+    apparmor_parser -R /etc/apparmor.d/wine-library-deb
+fi

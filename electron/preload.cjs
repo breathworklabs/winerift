@@ -1,0 +1,96 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+contextBridge.exposeInMainWorld('gameManager', {
+  setLanguage: language => ipcRenderer.send('ui:set-language', language),
+  mods:{
+    list:id=>ipcRenderer.invoke('mods:list',id),
+    map:(id,strip,target)=>ipcRenderer.invoke('mods:map',id,strip,target),
+    drop:(id,file)=>ipcRenderer.invoke('mods:change',id,'drop',webUtils.getPathForFile(file)),
+    change:(id,action,arg)=>ipcRenderer.invoke('mods:change',id,action,arg)
+  },
+  reshade: {
+    checkDxvk: id => ipcRenderer.invoke('graphics:dxvk-update',id),
+    report: id => ipcRenderer.invoke('graphics:report',id),
+    change: async (id,request,onProgress) => {
+      const receive=(_,gameId,value)=>{if(gameId===id)onProgress(value)};
+      if(onProgress)ipcRenderer.on('graphics:progress',receive);
+      try{return await ipcRenderer.invoke('graphics:change',id,request)}
+      finally{ipcRenderer.removeListener('graphics:progress',receive)}
+    },
+    sourceGames: id => ipcRenderer.invoke('reshade:source-games', id),
+    copyFromGame: (targetId, sourceId) => ipcRenderer.invoke('reshade:copy-from-game', targetId, sourceId),
+    inspect: exe => ipcRenderer.invoke('reshade:inspect', exe),
+    list: () => ipcRenderer.invoke('reshade:presets:list'),
+    importPreset: (file,name) => ipcRenderer.invoke('reshade:presets:import',file,name),
+    savePreset: (exe,name) => ipcRenderer.invoke('reshade:presets:save',exe,name),
+    applyPreset: (exe,file) => ipcRenderer.invoke('reshade:presets:apply',exe,file),
+    chooseFile: () => ipcRenderer.invoke('reshade:choose-file','preset'),
+    chooseDll: () => ipcRenderer.invoke('reshade:choose-file','dll'),
+    chooseShaderDirectory: () => ipcRenderer.invoke('reshade:choose-file','shaders'),
+    remove: (exe,confirmed) => ipcRenderer.invoke('reshade:remove',exe,confirmed),
+    install: (exe,dll,shaders,confirmed) => ipcRenderer.invoke('reshade:install',exe,dll,shaders,confirmed),
+  },
+  onMouseNavigation: callback => { const listener = (_event,direction) => callback(direction); ipcRenderer.on('navigation:mouse',listener); return () => ipcRenderer.removeListener('navigation:mouse',listener); },
+  onMouseBack: callback => { const listener = (_event,direction) => {if(direction==='back')callback()}; ipcRenderer.on('navigation:mouse',listener); return () => ipcRenderer.removeListener('navigation:mouse',listener); },
+  getSteamArtwork: id=>ipcRenderer.invoke('images:artwork',id),
+  cacheSteamImage: (url, kind) => ipcRenderer.invoke('image-cache:steam', url, kind),
+  chooseExecutable: () => ipcRenderer.invoke('game:choose-executable'),
+  chooseWizardDirectory: () => ipcRenderer.invoke('wizard:choose-directory'),
+  prepareExistingGame: request => ipcRenderer.invoke('wizard:prepare-existing', request),
+  stopInstaller: () => ipcRenderer.invoke('wizard:stop-installer'),
+  prepareInstallerGame: request => ipcRenderer.invoke('wizard:prepare-installer', request),
+  onInstallerStage: callback => { const listener = (_event, stage) => callback(stage); ipcRenderer.on('wizard:installer-stage', listener); return () => ipcRenderer.removeListener('wizard:installer-stage', listener); },
+  listInstallations: () => ipcRenderer.invoke('wizard:list-installations'),
+  discardInstallation: id => ipcRenderer.invoke('wizard:discard-installation', id),
+  openInstallLog: id => ipcRenderer.invoke('wizard:open-install-log', id),
+  finishInstallerGame: request => ipcRenderer.invoke('wizard:finish-installer', request),
+  runtimes: {
+    list:()=>ipcRenderer.invoke('runtime:list'),
+    catalog:()=>ipcRenderer.invoke('runtime:catalog'),
+    change:(action,key)=>ipcRenderer.invoke('runtime:change',action,key),
+  },
+  detectRuntimes: () => ipcRenderer.invoke('wizard:detect-runtimes'),
+  detectGameVersion: id => ipcRenderer.invoke('game:detect-version', id),
+  getLibrary: () => ipcRenderer.invoke('library:get'),
+  saveLibrary: library => ipcRenderer.invoke('library:save', library),
+  importLegacyMenu: () => ipcRenderer.invoke('library:import-legacy'),
+  installDependency:(id,key)=>ipcRenderer.invoke('game:install-dependency',id,key),
+  checkDependencies: id => ipcRenderer.invoke('game:dependencies',id),
+  inspectLaunch: id => ipcRenderer.invoke('game:preflight', id),
+  repairExe: id => ipcRenderer.invoke('game:repair-exe', id),
+  lastLaunches:()=>ipcRenderer.invoke('library:last-launches'),
+  runningGames:()=>ipcRenderer.invoke('game:running'),
+  launchGame: game => ipcRenderer.invoke('game:launch', game),
+  setPlaytime: (id, seconds) => ipcRenderer.invoke('game:playtime:set', id, seconds),
+  getScriptProfile: id => ipcRenderer.invoke('game:script-profile', id),
+  diagnose:id=>ipcRenderer.invoke('game:diagnose',id),
+  getDiagnostics: id => ipcRenderer.invoke('game:diagnostics', id),
+  stopPlaytime: id => ipcRenderer.invoke('game:playtime:stop', id),
+  onPlaytimeEnded: callback => {
+    const listener = (_event, result) => callback(result);
+    ipcRenderer.on('game:playtime-ended', listener);
+    return () => ipcRenderer.removeListener('game:playtime-ended', listener);
+  },
+  saves: {
+    history: id=>ipcRenderer.invoke('saves:history',id),
+    scan: id=>ipcRenderer.invoke('saves:scan',id),
+    open: id=>ipcRenderer.invoke('saves:open',id),
+    change: (id,action,backupId)=>ipcRenderer.invoke('saves:change',id,action,backupId),
+  },
+  deleteGame: request => ipcRenderer.invoke('game:delete', request),
+  searchSteamGames: query => ipcRenderer.invoke('metadata:steam-search', query),
+  getSteamNews: appId => ipcRenderer.invoke('metadata:steam-news', appId),
+  searchHltb: query => ipcRenderer.invoke('metadata:hltb-search', query),
+  privacy: {
+    get:()=>ipcRenderer.invoke('privacy:get'),
+    save:prefs=>ipcRenderer.invoke('privacy:save',prefs),
+    clear:()=>ipcRenderer.invoke('privacy:clear')
+  },
+  getSteamGame: appId => ipcRenderer.invoke('metadata:steam-details', appId),
+  openExternalLink: url => ipcRenderer.invoke('link:open', url),
+  onLaunchError: callback => {
+    const listener = (_event, error) => callback(error);
+    ipcRenderer.on('game:launch-error', listener);
+    return () => ipcRenderer.removeListener('game:launch-error', listener);
+  },
+});

@@ -1,0 +1,43 @@
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const {randomUUID}=require('node:crypto');
+
+// A PID may be reused. Match the boot, process group leader and kernel start tick.
+async function identity(pid,proc='/proc'){
+  if(!Number.isSafeInteger(pid)||pid<=1)return null;
+  try{
+    const [raw,boot]=await Promise.all([
+      fs.readFile(path.join(proc,String(pid),'stat'),'utf8'),
+      fs.readFile(path.join(proc,'sys/kernel/random/boot_id'),'utf8')
+    ]);
+    const fields=raw.slice(raw.lastIndexOf(')')+1).trim().split(/\s+/);
+    if(['Z','X'].includes(fields[0])||Number(fields[2])!==pid||!/^\d+$/.test(fields[19]))return null;
+    return boot.trim()+':'+fields[19];
+  }catch(e){if(['ENOENT','ESRCH','ENOTDIR'].includes(e.code))return null;throw e}
+}
+async function persist(session){
+  const {pid,startedAt,launchSignature,logFile}=session;
+  const key=await identity(pid);
+  if(!key||session.finished)return;
+  const temp=logFile+'.'+randomUUID();
+  try{
+    await fs.writeFile(temp,JSON.stringify({pid,startedAt,launchSignature,key,modId:session.modEntry?.id,proton:!!session.protonLog}),{mode:0o600,flag:'wx',flush:true});
+    if(!session.finished)await fs.rename(temp,logFile+'.active');
+  }finally{await fs.rm(temp,{force:true})}
+}
+async function clear(logFile){await fs.rm(logFile+'.active',{force:true})}
+async function recover(logFile,proc='/proc'){
+  const file=logFile+'.active';
+  const stat=await fs.lstat(file).catch(e=>{if(e.code!=='ENOENT')throw e});
+  if(!stat)return null;
+  if(!stat.isFile()||stat.size>2048)return null;
+  const data=await fs.readFile(file,'utf8').then(JSON.parse).catch(()=>null);
+  if(!data?.key||!Number.isSafeInteger(data.startedAt)||data.startedAt<=0||data.startedAt>Date.now()||
+    !/^[a-f0-9]{64}$/.test(data.launchSignature)||await identity(data.pid,proc)!==data.key){
+    await clear(logFile);
+    return null;
+  }
+  return {modId:data.modId,pid:data.pid,startedAt:data.startedAt,launchSignature:data.launchSignature,logFile,
+    protonLog:data.proton?logFile:undefined,exitCode:null,exitSignal:null};
+}
+module.exports={persist,recover,clear,identity};

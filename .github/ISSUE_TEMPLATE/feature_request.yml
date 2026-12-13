@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement to WineRift.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe your current workflow and where you get stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should WineRift help?
+      description: Give an example and mention any workarounds.
+    validations:
+      required: true

@@ -1,0 +1,7 @@
+# Allow Chromium to create its own sandbox on Ubuntu.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile wine-game-manager /opt/wine-game-manager/wine-game-manager flags=(unconfined) {
+  userns,
+}

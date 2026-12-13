@@ -1,0 +1,14 @@
+.runtime-panel{font-size:13px;color:#c9dce6;overflow-wrap:anywhere}
+.runtime-panel .rt-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0}
+.runtime-panel .rt-row>:first-child{margin:0 auto 0 0}
+.runtime-panel button{display:inline-flex;align-items:center;gap:7px;background:#243d50;color:#d3eaf6;border:1px solid #416279;border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer}
+.runtime-panel button:hover:enabled{background:#345873}
+.runtime-panel button:disabled{opacity:.6;cursor:default}
+.runtime-panel p,.runtime-panel small{display:block;color:#a2b9c9;line-height:1.5;margin:2px 0}
+.runtime-panel details{margin:12px 0}
+.runtime-panel summary{cursor:pointer;color:#96d3fa}
+.runtime-panel details div{margin-top:10px}
+.runtime-panel>strong,.runtime-panel details+.rt-row{display:block;border-top:1px solid #344d5c;padding-top:14px;margin-top:10px}
+.runtime-panel details+.rt-row{display:flex}
+.runtime-panel [role=status]{color:#9cded9}
+.runtime-panel [role=alert]{color:#ffb7a7}

@@ -1,0 +1,7 @@
+# Allow Chromium to create its own sandbox on Ubuntu.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile wine-library-appimage /opt/wine-library-appimage/Wine-Library.AppImage flags=(unconfined) {
+  userns,
+}

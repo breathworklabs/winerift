@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WineRift
+Comment=Manage Wine and Proton games with Firejail
+Comment[pl]=Biblioteka gier Wine i Proton z Firejail
+Exec=winerift
+Icon=wine-game-manager
+StartupWMClass=wine-game-manager
+Terminal=false
+Categories=Game;

@@ -1,0 +1,6 @@
+21b78d2be9c81347880f0c8cb85cda890dc3d05c148e606f174acebb68aa364c runtime.tar.gz https://codeload.github.com/AppImage/type2-runtime/tar.gz/fedfad5
+70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0 fuse.tar.xz https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz
+db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3 squash.tar.gz https://codeload.github.com/vasi/squashfuse/tar.gz/refs/tags/0.5.2
+30f35f71c1203369dc979ecde0400ffea93c27391bfd2ac5a9715d2173d92ff7 zstd.tar.gz https://codeload.github.com/facebook/zstd/tar.gz/refs/tags/v1.5.6
+b99a0b86c0ba9360ec7e78c4f1e43b1cbdf1e6936c8fa0f6835c0cd694a495a1 zlib.tar.gz https://codeload.github.com/madler/zlib/tar.gz/refs/tags/v1.3.2
+a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4 alpine-musl.tar.gz https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz

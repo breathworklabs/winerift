@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible problem in WineRift.
+body:
+  - type: markdown
+    attributes:
+      value: For security issues, follow SECURITY.md. Remove tokens, usernames and private paths from examples.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: WineRift version and install format, distribution, Wine version, GPU and driver if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the game name and whether mods or ReShade were enabled.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include a short sanitized error excerpt if available.
+    validations:
+      required: true

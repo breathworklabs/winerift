@@ -1,0 +1,37 @@
+node_modules/
+dist/
+release/
+out/
+*.log
+*.tgz
+.env*
+!.env.example
+*.pem
+*.key
+__pycache__/
+*.pyc
+*.tsbuildinfo
+/library.json
+/image-cache/
+/presets/
+/mods/
+/logs/
+/wizard-installations.json
+.stage/
+
+# Local planning and correspondence
+/PLAN.md
+/TODO.md
+/docs/INTEGRATIONS-REQUESTS.md
+/docs/AUDYT-PUBLIKACJI.md
+
+# Local user settings, credentials and generated package material
+/integrations.json
+/.gnupg/
+*.p12
+*.pfx
+*.gpg
+*.asc
+*.AppImage
+*.deb
+/release-preview/
