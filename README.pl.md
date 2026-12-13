@@ -1,34 +1,41 @@
 # WineRift
 
-[English](README.md) · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Bezpieczeństwo](SECURITY.md)
+**Twoja biblioteka gier Windows na Linuksie.** Instaluj gry przez Wine lub Proton, zachowaj sprawdzoną konfigurację dla każdego tytułu i uruchamiaj wszystko z jednego miejsca. WineRift jest darmowy, ma otwarty kod i nie wymaga zakładania konta.
 
-Uruchamiaj gry Windows na Linuksie z Wine i Firejail. W jednej bibliotece możesz skonfigurować każdą grę osobno i sprawdzić, ile czasu w niej spędzasz.
+[English](README.md) · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
 
-![Biblioteka WineRift z przykładowymi grami](docs/screenshots/library-pl.png)
+![Biblioteka WineRift z ulubionymi grami, okładkami i menu sortowania](docs/screenshots/library-pl.png)
 
-**Wersja testowa · Linux x86-64 · [Licencja MIT](LICENSE)**
+## Co zyskujesz z WineRift?
 
-## Pierwsza gra
+**Zachowujesz ustawienia, które działają.** Jedna gra wymaga konkretnej wersji Wine, a druga działa pod Protonem z wyłączonym dostępem do sieci. Zapisz osobny profil dla każdej z nich. Sprawdzone ustawienia możesz wykorzystać jako szablon w kolejnej grze, zachowując jej własny plik EXE, katalog roboczy i prefiks.
 
-1. [Zainstaluj WineRift](packaging/INSTALL-PL.md) lub [uruchom ze źródeł](docs/GUIDE-PL.md).
-2. Dodaj grę z zaufanego instalatora albo zaimportuj istniejącą grę Wine. Sprawdź plik wykonywalny, prefiks i środowisko uruchomieniowe.
-3. Oznacz ulubione gry, posortuj je według czasu gry, ostatniego uruchomienia lub dostępności aktualizacji. W statystykach znajdziesz historię sesji.
+**Wracasz do niedokończonej instalacji.** Instalator zakończył pracę, ale aplikacja została zamknięta przed wyborem pliku EXE? Otwórz **Dodaj grę → Niedokończone instalacje → Wznów**. Wskaż plik gry, a kreator wykorzysta przygotowane już środowisko Windows. Możesz też zaimportować grę zainstalowaną wcześniej przez Wine.
 
-Przed eksperymentami z [modami](docs/MODS.md) i [ReShade](docs/RESHade.md) zrób kopię zapisów gry.
+**Testujesz mody bez nadpisywania oryginałów.** W obsługiwanych grach WineRift nakłada pliki modów na czas rozgrywki. Sprawdź konflikty, zmień kolejność paczek lub uruchom grę bez modów. Ta funkcja beta wymaga Firejail, Bubblewrap z obsługą warstw i zgodnego systemu plików. [Możliwości i ograniczenia modów](docs/MODS.md)
 
-<details>
-<summary>Zobacz statystyki rozgrywki</summary>
+**Chronisz postępy w grze.** Wskaż folder zapisów i zrób kopię przed eksperymentami z konfiguracją. W razie potrzeby przywrócisz ją w aplikacji. Sprawdź, gdzie gra zapisuje postępy, szczególnie gdy używasz modów.
 
-![Czas gry i historia sesji](docs/screenshots/stats-pl.png)
+**Łatwiej ustawiasz grafikę.** W obsługiwanych konfiguracjach Wine możesz zarządzać DXVK. Wybieraj presety ReShade i sprawdzaj w logu, które shadery udało się skompilować. W nowej konfiguracji ReShade klawisz **Delete** otwiera menu, a **End** przełącza efekty. Istniejące skróty pozostają bez zmian. [Instrukcja ReShade](docs/RESHade.md)
 
-</details>
+## W co dziś zagrać?
 
-Zrzuty pokazują fikcyjne gry i przykładowe sesje. Gry dodajesz samodzielnie.
+Posortuj bibliotekę według ostatniego uruchomienia, żeby wrócić do przerwanej gry. Sortowanie według czasu gry pokaże, którym tytułom poświęcasz najwięcej czasu. W historii sesji sprawdzisz, kiedy i jak długo grasz.
 
-## Dane i prywatność
+![Statystyki rozgrywki w przykładowej bibliotece WineRift](docs/screenshots/stats-pl.png)
 
-Domyślny katalog biblioteki to `~/.config/wine-game-manager`. Integracje biblioteki są domyślnie wyłączone. Po ich włączeniu aplikacja wysyła zapytania bezpośrednio do dostawców, którzy widzą adres IP i treść zapytania. Gry, instalatory i pobieranie środowisk korzystają z sieci niezależnie.
+*Zrzuty pokazują fikcyjne gry, przykładowe okładki i symulowane sesje. Gry dodajesz samodzielnie.*
 
-[Prywatność](PRIVACY.md) · [Historia zmian](CHANGELOG.md) · [Współpraca](CONTRIBUTING.md) · [Licencje zależności](THIRD_PARTY_NOTICES.txt)
+## Pierwsze kroki na Linuksie x86-64
 
-[Weryfikacja integracji i zasad dystrybucji (EN)](docs/DISTRIBUTION.md)
+1. **Zainstaluj WineRift.** Na Ubuntu polecamy [pakiet .deb](packaging/INSTALL-PL.md). Możesz też użyć AppImage lub [uruchomić aplikację ze źródeł](docs/GUIDE-PL.md). Gry i środowiska Wine instalujesz osobno.
+2. **Dodaj grę.** Wybierz zaufany instalator Windows lub istniejącą grę. Sprawdź plik EXE i katalog roboczy, a następnie wybierz zgodne środowisko.
+3. **Sprawdź uprawnienia i zagraj.** Przed pierwszym startem sprawdź prywatny katalog gry i dostęp do sieci. Gdy ustalisz, gdzie gra zapisuje postępy, skonfiguruj kopie zapasowe.
+
+### Połączenia sieciowe w becie
+
+**Pakiety testowe 0.1.0-beta.1** blokują wyszukiwanie gier, okładek i wiadomości wydawców w Steam oraz zapytania do HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci.
+
+Biblioteka i historia sesji zostają na Twoim komputerze, domyślnie w `~/.config/wine-game-manager`. Prefiksy i zapisy mogą znajdować się w innych katalogach. Warto zrobić ich osobną kopię.
+
+[Prywatność](PRIVACY.md) · [Zasady dystrybucji](docs/DISTRIBUTION.md) · [Zgłoś błąd](https://github.com/breathworklabs/winerift/issues/new/choose) · [Bezpieczeństwo](SECURITY.md) · [Historia zmian](CHANGELOG.md) · [Licencje zależności](THIRD_PARTY_NOTICES.txt)
