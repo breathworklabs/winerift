@@ -1,0 +1,30 @@
+# Maintainer: BartSo <hello@breathworklabs.com>
+pkgname=winerift-bin
+pkgver=0.1.0beta1
+pkgrel=1
+pkgdesc='Local Linux game library with Wine, Proton and Firejail (preview)'
+arch=('x86_64')
+url='https://github.com/breathworklabs/winerift'
+license=('MIT' 'LicenseRef-Electron-bundled-components')
+depends=('alsa-lib' 'at-spi2-core' 'cairo' 'libcups' 'dbus' 'expat' 'firejail'
+         'gcc-libs' 'glib2' 'glibc' 'gtk3' 'libdrm' 'libx11' 'libxcb'
+         'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxkbcommon'
+         'libxrandr' 'mesa' 'nspr' 'nss' 'pango' 'python' 'systemd-libs')
+optdepends=('wine: Windows game runtime'
+            'bubblewrap: mod overlays'
+            'winetricks: install game dependencies'
+            'cabextract: extract redistributables')
+provides=("winerift=$pkgver")
+conflicts=('winerift')
+options=('!strip' '!debug')
+_deb=wine-game-manager_0.1.0-6_amd64.deb
+source=("$url/releases/download/v0.1.0-beta.1/$_deb")
+sha256sums=('d9fdaa0cef1d0a67bd7149acff1da253038b3c3eb5f52dc704fcb7abfecd9c6c')
+
+package() {
+    bsdtar -xf "$srcdir/data.tar.xz" -C "$pkgdir" ./opt ./usr/bin ./usr/share/applications ./usr/share/icons
+    local app="$pkgdir/opt/wine-library/resources/app"
+    install -Dm644 "$app/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$app/THIRD_PARTY_NOTICES.txt" "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.txt"
+    install -Dm644 "$app/PRIVACY.md" "$pkgdir/usr/share/doc/$pkgname/PRIVACY.md"
+}

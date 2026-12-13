@@ -35,3 +35,10 @@ __pycache__/
 *.AppImage
 *.deb
 /release-preview/
+/demo-output/frames/
+/demo-output/output.mp4
+/demo-output/raw.*
+/demo-output/music.wav
+
+# Author review only
+/launch-drafts/

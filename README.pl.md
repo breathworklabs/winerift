@@ -4,9 +4,18 @@
 
 [English](README.md) · **[Pobierz betę v0.1.0-beta.1](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.1)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
 
+**[Strona projektu](https://breathworklabs.github.io/winerift/pl.html)** · [Film 48 s](https://breathworklabs.github.io/winerift/pl.html#demo) · [Porównanie launcherów (EN)](docs/COMPARISON.md)
+
 ![Biblioteka WineRift z ulubionymi grami, okładkami i menu sortowania](docs/screenshots/library-pl.png)
 
 *Biblioteka demonstracyjna z 12 prawdziwymi tytułami i symulowanymi sesjami. Zrzuty nie potwierdzają zgodności gier. Okładki pochodzą z [osobno licencjonowanych grafik](ARTWORK_CREDITS.md). Beta nie pobiera ich ze Steam.*
+
+<details>
+<summary>Zobacz ulubione i sortowanie · GIF</summary>
+
+![Zobacz ulubione i sortowanie](docs/media/library.gif)
+
+</details>
 
 ## Co zyskujesz z WineRift?
 
@@ -25,6 +34,13 @@
 Posortuj bibliotekę według ostatniego uruchomienia, żeby wrócić do przerwanej gry. Sortowanie według czasu gry pokaże, którym tytułom poświęcasz najwięcej czasu. W historii sesji sprawdzisz, kiedy i jak długo grasz.
 
 ![Statystyki rozgrywki w przykładowej bibliotece WineRift](docs/screenshots/stats-pl.png)
+
+<details>
+<summary>Zobacz historię sesji · GIF</summary>
+
+![Zobacz historię sesji](docs/media/stats.gif)
+
+</details>
 
 ## Pierwsze kroki na Linuksie x86-64
 

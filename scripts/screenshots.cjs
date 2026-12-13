@@ -47,6 +47,7 @@ app.once('browser-window-created',(_,win)=>{
     await new Promise(resolve=>{win.webContents.once('did-finish-load',resolve);win.reload()});
     await wait("Array.from(document.querySelectorAll('.poster img')).filter(i=>i.naturalWidth).length==="+covers.length);
     assert.equal(await run("document.documentElement.lang"),lang);
+    if(process.env.WINERIFT_RECORD==="1"){await require("../demo-output/record.cjs")(win,run,delay);break;}
     await shot('library-'+lang);
     await run("document.querySelector('.nav-stats').click()");
     await wait("!!document.querySelector('.stats-rank')");

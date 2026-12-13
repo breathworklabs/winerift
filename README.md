@@ -4,9 +4,18 @@
 
 [Polski](README.pl.md) · **[Download beta v0.1.0-beta.1](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.1)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
+**[Website](https://breathworklabs.github.io/winerift/)** · [Watch the 48-second tour](https://breathworklabs.github.io/winerift/#demo) · [Compare launchers](docs/COMPARISON.md)
+
 ![WineRift library with favorites, cover art and sorting controls](docs/screenshots/library-en.png)
 
 *Demo library with 12 real titles and simulated sessions. Inclusion does not establish game compatibility. The demo uses [separately licensed artwork](ARTWORK_CREDITS.md). The beta does not fetch covers from Steam.*
+
+<details>
+<summary>Watch favorites and sorting · GIF</summary>
+
+![Watch favorites and sorting](docs/media/library.gif)
+
+</details>
 
 ## What WineRift does for you
 
@@ -25,6 +34,13 @@
 Sort by last launch to return to a game you paused, or by playtime to see which games you keep coming back to. Open a game's session history to see when you played and for how long.
 
 ![WineRift playtime statistics for the demo library](docs/screenshots/stats-en.png)
+
+<details>
+<summary>Explore session history · GIF</summary>
+
+![Explore session history](docs/media/stats.gif)
+
+</details>
 
 ## Get started on Linux x86-64
 

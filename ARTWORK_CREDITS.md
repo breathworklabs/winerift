@@ -2,6 +2,8 @@
 
 The [library](docs/screenshots/library-en.png) and [statistics](docs/screenshots/stats-en.png) screenshots in both languages show a sample collection. Play sessions are simulated. Inclusion does not imply compatibility, endorsement or distribution of a game.
 
+The same credits and licenses apply to the [library animation](docs/media/library.gif), [session animation](docs/media/stats.gif), and [website walkthrough](https://breathworklabs.github.io/winerift/#demo). The recordings show those graphics at different sizes, with a presentation frame and captions.
+
 ## Cover credits
 
 Each title links to the source file and its attribution record on Wikimedia Commons. The version numbers link to the corresponding Creative Commons Attribution-ShareAlike terms.
