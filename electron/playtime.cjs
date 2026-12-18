@@ -24,8 +24,13 @@ async function updatePlaytime({ file, gameId, seconds, startedAt, replace = fals
   }
   game.playtimeSeconds = replace ? seconds : current + seconds;
   const temp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(temp, JSON.stringify(parsed, null, 2), { mode: 0o600 });
-  await fs.rename(temp, file);
+  try {
+    await fs.writeFile(temp, JSON.stringify(parsed, null, 2), { mode: 0o600, flush: true });
+    await fs.rename(temp, file);
+  } catch (error) {
+    await fs.rm(temp, {force:true}).catch(() => {});
+    throw error;
+  }
   return game.playtimeSeconds;
 }
 

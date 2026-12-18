@@ -1,4 +1,3 @@
-.sidebar .nav-stats{display:flex;align-items:center;gap:10px}
 .sidebar:has(.nav-stats.active) .nav-all{background:transparent!important;color:#a9bac6}
 .play-stats{container-type:inline-size;font-variant-numeric:tabular-nums;color:#e6f1f9;max-width:1250px}
 .play-stats header,.stats-period,.stats-metrics small{display:flex;align-items:center}

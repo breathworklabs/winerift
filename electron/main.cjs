@@ -36,6 +36,9 @@ function serializeLibrary(task) {
   libraryQueue = result.then(() => undefined, () => undefined);
   return result;
 }
+const playtime = require('./session-commit.cjs').createSessionCommit(
+  entry => serializeLibrary(() => addPlaytime({file:DATA_FILE(), ...entry}))
+);
 function revisionOf(data) { return createHash('sha256').update(JSON.stringify(data.games)).digest('hex'); }
 
 function trackSession(gameId,session){
@@ -68,8 +71,9 @@ async function finishSession(gameId, sender = null, { endedAt = Date.now(), trac
   session.finished = true;
   session.stopWatch?.();
   const seconds = elapsedSeconds(session.startedAt, endedAt);
+  // A late rename of the live marker must not overwrite the completed one.
+  await session.persisting;
   await diagnosis.recordExit(session,seconds).catch(error=>console.warn(error.message));
-  await sessions.clear(session.logFile).catch(error=>console.warn(error.message));
   if(session.modEntry&&/^bwrap: /im.test(await readTail(session.logFile).catch(()=>''))){
     trackingReliable=false;
     reason='overlay';
@@ -79,29 +83,24 @@ async function finishSession(gameId, sender = null, { endedAt = Date.now(), trac
   if(session.modEntry && reason!=='process-check-failed')
     await modStore.finish(gameId,session.modEntry).catch(error=>console.warn('Mods:',error.message));
   launchRoots.delete(gameId);
-  running.delete(gameId);
   if (session.protonLog && seconds<=15 && reason==='process-group-exited') {
     const failure=earlyLaunchFailure(await readTail(session.protonLog).catch(()=>''),seconds);
     if (failure) { trackingReliable=false; reason=failure; }
   }
-  if (!trackingReliable) {
-    const result = { id: gameId, seconds: 0, totalSeconds: null, trackingReliable: false, reason };
-    const target = sender || session.sender;
-    if (target && !target.isDestroyed()) target.send('game:playtime-ended', result);
-    return { recorded: false, ...result };
+  let result;
+  try {
+    if (!trackingReliable || seconds < 2) {
+      await sessions.clear(session.logFile).catch(error=>console.warn(error.message));
+      result = {id:gameId, recorded:false, seconds:0, totalSeconds:null, trackingReliable:false, reason};
+    } else {
+      result = await playtime.finish(gameId, session, seconds);
+    }
+  } finally {
+    running.delete(gameId);
   }
-  const minimumTrackedSeconds = 2;
-  if (seconds < minimumTrackedSeconds) {
-    const result = { id: gameId, seconds: 0, totalSeconds: null, trackingReliable: false, reason };
-    const target = sender || session.sender;
-    if (target && !target.isDestroyed()) target.send('game:playtime-ended', result);
-    return { recorded: false, ...result };
-  }
-  const totalSeconds = await serializeLibrary(() => addPlaytime({ file: DATA_FILE(), gameId, seconds, startedAt:session.startedAt }));
-  const result = { id: gameId, seconds, totalSeconds, trackingReliable: true };
   const target = sender || session.sender;
   if (target && !target.isDestroyed()) target.send('game:playtime-ended', result);
-  return { recorded: true, ...result };
+  return result;
 }
 
 async function readLibrary() {
@@ -349,7 +348,10 @@ ipcMain.handle('wizard:prepare-installer', gate.launch(async (event, request) =>
     if (installerStops.has(event.sender)) throw new Error('Instalator jest już uruchomiony.');
     installerStops.set(event.sender, controller);
     if (!event.sender.isDestroyed()) event.sender.send('wizard:installer-stage', 'install');
-    installation = await (runtimeKind === 'proton' ? require('./wizard-installer.cjs').runProtonInstaller({stopSignal,sourcePath:source,gameDir,protonCompatDataPath:prepared.protonCompatDataPath,protonPath:runtime.path,firejailPath,network:request.network,home:app.getPath('home')}) : require('./wizard-installer.cjs').runWineInstaller({graphics,stopSignal,sourcePath:source,gameDir,winePrefix:prepared.winePrefix,wineBinary:runtime.path,firejailPath,network:request.network,home:app.getPath('home')}));
+    const onStatus = status => {
+      if (!event.sender.isDestroyed()) event.sender.send('wizard:installer-stage',status);
+    };
+    installation = await (runtimeKind === 'proton' ? require('./wizard-installer.cjs').runProtonInstaller({stopSignal,sourcePath:source,gameDir,protonCompatDataPath:prepared.protonCompatDataPath,protonPath:runtime.path,firejailPath,network:request.network,home:app.getPath('home')}) : require('./wizard-installer.cjs').runWineInstaller({onStatus,graphics,stopSignal,sourcePath:source,gameDir,winePrefix:prepared.winePrefix,wineBinary:runtime.path,firejailPath,network:request.network,home:app.getPath('home')}));
   } catch (error) {
     await wizardSessions.put({...session,stage:'interrupted',logFile:error.logFile||session.logFile,error:error.message});
     throw new Error(`${error.message} ${runtimeKind === 'proton' ? 'Compatdata' : 'Prefix'}: ${prepared.protonCompatDataPath || prepared.winePrefix}`);
@@ -550,6 +552,12 @@ ipcMain.handle('game:launch',gate.launch(async(event,game)=>{
 }));
 
 async function startGame(event,game){
+  if (playtime.pending(game.id)) {
+    let recovered;
+    try { recovered = await playtime.retry(game.id); }
+    catch { throw new Error(uiText('Nie można zapisać poprzedniej sesji. Sprawdź wolne miejsce i uprawnienia do zapisu biblioteki.', 'Cannot save the previous session. Check free space and library write permissions.')); }
+    if (!event.sender.isDestroyed()) event.sender.send('game:playtime-ended', {...recovered, reason:'save-recovered'});
+  }
   const vanilla=game.withoutMods===true;
   const library = await readLibrary();
   game = library.games.find(item => item.id === game.id);
@@ -655,7 +663,8 @@ async function startGame(event,game){
   session = { modEntry:setup?.entry, pid: child.pid, startedAt, logFile,launchSignature:diagnosis.signature(game), protonLog:game.runtimeKind==='proton' && !game.launchScript ? logFile : undefined, sender: event.sender, exitCode: null, exitSignal: null };
   running.set(game.id, session);
   trackSession(game.id,session);
-  await sessions.persist(session).catch(error=>console.warn('Cannot persist active game:',error.message));
+  session.persisting = sessions.persist(session).catch(error=>console.warn('Cannot persist active game:',error.message));
+  await session.persisting;
   await log.close();
   child.unref();
   return { pid: child.pid, startedAt, fpsUnavailable:fps.missing };
@@ -666,9 +675,36 @@ async function startGame(event,game){
   }
 }
 
+ipcMain.handle('game:force-stop', async (event,id) => {
+  const session=running.get(id);
+  if (!session || session.finished || session.stopping) return false;
+  session.stopping=true;
+  const current=()=>running.get(id)===session && !session.finished;
+  try {
+    await session.persisting;
+    const game=(await readLibrary()).games.find(item=>item.id===id);
+    if (!game || !current()) return false;
+    const options={
+      type:'warning', defaultId:1, cancelId:1,
+      message:uiText('Wymusić zatrzymanie gry','Force stop')+' “'+game.name+'”?',
+      detail:uiText('Niezapisany postęp może zostać utracony. WineRift zakończy procesy tej sesji.',
+        'Unsaved progress may be lost. WineRift will end processes in this session.'),
+      buttons:[uiText('Wymuś zatrzymanie','Force stop'),uiText('Anuluj','Cancel')]
+    };
+    const parent=BrowserWindow.fromWebContents(event.sender);
+    const answer=await (parent?dialog.showMessageBox(parent,options):dialog.showMessageBox(options));
+    if (answer.response!==0 || !current()) return false;
+    const result=await require('./force-stop.cjs').stopGroup(session,current);
+    if (result==='unverified') throw new Error(uiText('Nie można potwierdzić tożsamości procesu gry.','Could not verify the game process identity.'));
+    if (result==='timeout') throw new Error(uiText('Procesy gry nadal działają.','Game processes are still running.'));
+    // The existing tracker owns playtime, mod cleanup and the end notification.
+    return true;
+  } finally { session.stopping=false; }
+});
+
 ipcMain.handle('game:playtime:stop', async (event, id) => {
   if (typeof id !== 'string') throw new Error('Nieprawidłowa gra.');
-  if(running.get(id)?.modEntry)throw new Error('Ta gra jest już śledzona jako uruchomiona.');
+  if(running.get(id)?.stopping || running.get(id)?.modEntry)throw new Error('Ta gra jest już śledzona jako uruchomiona.');
   return finishSession(id, event.sender);
 });
 
@@ -855,6 +891,10 @@ app.whenReady().then(async () => {
     for(const game of library.games){
       if(typeof game.id!=='string'||running.has(game.id))continue;
       const session=await sessions.recover(launchLog(game.id)).catch(e=>{console.warn(e.message);return null});
+      if(session?.completed){
+        await playtime.restore(game.id,session).catch(error=>console.warn('Pending playtime:',error.message));
+        continue;
+      }
       if(session){
         if(game.wizardManaged && game.executable)launchRoots.set(game.id,await require('./mods.cjs').rootFor(game,path.join(app.getPath('userData'),'mods')).catch(()=>path.dirname(game.executable)));
         running.set(game.id,session);trackSession(game.id,session);

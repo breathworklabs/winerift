@@ -40,8 +40,16 @@ function positiveNumber(value: unknown): number | undefined {
 export async function searchSteamGames(query: string, signal?: AbortSignal, request:typeof fetch=fetch): Promise<SteamGameMatch[]> {
   const term = query.trim();
   if (term.length < 2) return [];
-  const data = await json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(term)}&l=english&cc=US`, { signal },request);
-  const items = record(data).items;
+  async function lookup(title: string) {
+    const data = await json(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=english&cc=US`, { signal },request);
+    return record(data).items;
+  }
+  let items = await lookup(term);
+  // Windows folder names often replace a subtitle colon with a spaced dash.
+  const subtitle = term.replace(/\s+[-–—]\s+/u, ': ');
+  if (Array.isArray(items) && !items.length && subtitle !== term) {
+    items = await lookup(subtitle);
+  }
   return (Array.isArray(items) ? items : []).map((raw: unknown) => {
     const item = record(raw);
     const appId = Number(item.id);

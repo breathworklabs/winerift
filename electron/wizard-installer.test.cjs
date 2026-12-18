@@ -108,3 +108,30 @@ while true; do sleep 1; done`);
   await fs.access(path.join(f.prefix,'game.exe'));
   assert.match(await fs.readFile(result.logFile,'utf8'),/zatrzymany przez użytkownika/);
 });
+
+test('installer status separates active workers from Wine services and deduplicates names', async t => {
+  const f = await fixture(t, `echo '[WineRift] waiting setup.tmp QuickSFV.exe' >&2
+echo '[WineRift] helpers services.exe winedevice.exe winedevice.exe' >&2`);
+  const updates = [];
+  await runWineInstaller({sourcePath:f.source,gameDir:f.gameDir,winePrefix:f.prefix,
+    wineBinary:f.wine,firejailPath:f.firejail,home:f.home,groupEmptyGraceMs:10,
+    onStatus:status=>updates.push(status)});
+  assert.deepEqual(updates,[
+    {helpers:false,processes:'setup.tmp, QuickSFV.exe'},
+    {helpers:true,processes:'services.exe, winedevice.exe'},
+  ]);
+});
+
+test('Firejail monitor preserves a running worker before ending leftover services', {skip:!process.env.TEST_FIREJAIL}, async t => {
+  const {monitor} = require('./installer-monitor.cjs');
+  const {execFile} = require('node:child_process');
+  const run = require('node:util').promisify(execFile);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'monitor-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  await fs.writeFile(path.join(dir,'helper.py'), 'import time\nwith open("/proc/self/comm","w") as f: f.write("services.exe")\ntime.sleep(30)\n');
+  const {stderr,stdout}=await run('/usr/bin/firejail',['--noprofile','--net=none','--deterministic-exit-code',
+    '/bin/bash','-p','-c',monitor.replace('>= 20','>= 2'),'wine-installer',
+    '/bin/bash','-c','/usr/bin/python3 -I helper.py & (sleep 4; echo worker-done) & exit 0'],{cwd:dir,timeout:14000});
+  assert.match(stdout,/worker-done/);
+  assert.match(stderr,/waiting .*sleep[^]*helpers services.exe[^]*SIGTERM services.exe/);
+});

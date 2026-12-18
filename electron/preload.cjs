@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('gameManager', {
   onMouseNavigation: callback => { const listener = (_event,direction) => callback(direction); ipcRenderer.on('navigation:mouse',listener); return () => ipcRenderer.removeListener('navigation:mouse',listener); },
   onMouseBack: callback => { const listener = (_event,direction) => {if(direction==='back')callback()}; ipcRenderer.on('navigation:mouse',listener); return () => ipcRenderer.removeListener('navigation:mouse',listener); },
   getSteamArtwork: id=>ipcRenderer.invoke('images:artwork',id),
+  localCover: id => ipcRenderer.invoke('artwork:local', id),
   cacheSteamImage: (url, kind) => ipcRenderer.invoke('image-cache:steam', url, kind),
   chooseExecutable: () => ipcRenderer.invoke('game:choose-executable'),
   chooseWizardDirectory: () => ipcRenderer.invoke('wizard:choose-directory'),
@@ -69,6 +70,7 @@ contextBridge.exposeInMainWorld('gameManager', {
   getScriptProfile: id => ipcRenderer.invoke('game:script-profile', id),
   diagnose:id=>ipcRenderer.invoke('game:diagnose',id),
   getDiagnostics: id => ipcRenderer.invoke('game:diagnostics', id),
+  forceStop: id => ipcRenderer.invoke('game:force-stop', id),
   stopPlaytime: id => ipcRenderer.invoke('game:playtime:stop', id),
   onPlaytimeEnded: callback => {
     const listener = (_event, result) => callback(result);

@@ -19,10 +19,18 @@ async function persist(session){
   const {pid,startedAt,launchSignature,logFile}=session;
   const key=await identity(pid);
   if(!key||session.finished)return;
+  session.key=key;
   const temp=logFile+'.'+randomUUID();
   try{
     await fs.writeFile(temp,JSON.stringify({pid,startedAt,launchSignature,key,modId:session.modEntry?.id,proton:!!session.protonLog}),{mode:0o600,flag:'wx',flush:true});
     if(!session.finished)await fs.rename(temp,logFile+'.active');
+  }finally{await fs.rm(temp,{force:true})}
+}
+async function markCompleted(logFile,startedAt,seconds){
+  const temp=logFile+'.'+randomUUID();
+  try{
+    await fs.writeFile(temp,JSON.stringify({completed:true,startedAt,seconds}),{mode:0o600,flag:'wx',flush:true});
+    await fs.rename(temp,logFile+'.active');
   }finally{await fs.rm(temp,{force:true})}
 }
 async function clear(logFile){await fs.rm(logFile+'.active',{force:true})}
@@ -32,12 +40,17 @@ async function recover(logFile,proc='/proc'){
   if(!stat)return null;
   if(!stat.isFile()||stat.size>2048)return null;
   const data=await fs.readFile(file,'utf8').then(JSON.parse).catch(()=>null);
+  // A completed session needs a library commit, not a live process.
+  if(data?.completed===true && Number.isSafeInteger(data.startedAt) && data.startedAt>0 &&
+     data.startedAt<=Date.now() && Number.isSafeInteger(data.seconds) && data.seconds>=2){
+    return {completed:true,startedAt:data.startedAt,seconds:data.seconds,logFile};
+  }
   if(!data?.key||!Number.isSafeInteger(data.startedAt)||data.startedAt<=0||data.startedAt>Date.now()||
     !/^[a-f0-9]{64}$/.test(data.launchSignature)||await identity(data.pid,proc)!==data.key){
     await clear(logFile);
     return null;
   }
-  return {modId:data.modId,pid:data.pid,startedAt:data.startedAt,launchSignature:data.launchSignature,logFile,
+  return {key:data.key,modId:data.modId,pid:data.pid,startedAt:data.startedAt,launchSignature:data.launchSignature,logFile,
     protonLog:data.proton?logFile:undefined,exitCode:null,exitSignal:null};
 }
-module.exports={persist,recover,clear,identity};
+module.exports={persist,recover,clear,identity,markCompleted};

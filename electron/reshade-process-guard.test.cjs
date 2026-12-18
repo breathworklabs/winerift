@@ -40,3 +40,16 @@ test('ignores a process that disappears while scanning proc',async t=>{
  const wrapped=Object.create(fs);wrapped.readdir=fs.readdir.bind(fs);wrapped.readFile=async file=>{if(file.endsWith('/50/stat')){const error=new Error('gone');error.code='ENOENT';throw error;}return fs.readFile(file)};
  const result=await inspectWineActivity({procRoot:root,fileSystem:wrapped});assert.equal(result.active,false);assert.equal(result.uncertain,false);
 });
+
+test('a joined Electron title ending in the project directory is not Firejail',async t=>{
+ const root=await fixture(t);
+ const exe='/opt/wine-game-manager/wine-game-manager';
+ await makeProc(root,60,{comm:'wine-game-manag',cmd:[exe+' /home/player/Projects/firejail']});
+ await fs.symlink(exe,path.join(root,'60','exe'));
+ await assertNoWineActivity({procRoot:root});
+ await makeProc(root,61,{comm:'firejail',cmd:['/usr/bin/firejail /home/player/Projects/firejail']});
+ await fs.symlink('/usr/bin/firejail',path.join(root,'61','exe'));
+ await makeProc(root,62,{comm:'unknown',cmd:['/with spaces/firejail']});
+ const result=await inspectWineActivity({procRoot:root});
+ assert.deepEqual(result.processes.map(p=>p.pid),[61,62]);
+});

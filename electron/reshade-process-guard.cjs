@@ -65,11 +65,18 @@ async function inspectWineActivity({procRoot = '/proc', uid = process.getuid(), 
         fileSystem.readFile(path.join(base,'comm'),'utf8'),
         fileSystem.readFile(path.join(base,'cmdline')),
       ]);
+      let commandLine=Buffer.isBuffer(cmdBuffer)?cmdBuffer.toString('utf8'):String(cmdBuffer);
+      // Electron can rewrite argv as one process title, including the project
+      // directory. Only strip a joined title when the kernel confirms its prefix.
+      const tokens=processTokens(commandLine);
+      if (tokens.length===1 && tokens[0].includes(' ') && classifyProcess(comm.trim(),commandLine)==='firejail') {
+        const exe=await fileSystem.readlink(path.join(base,'exe')).catch(()=>null);
+        if (exe && tokens[0].startsWith(exe+' ')) commandLine=exe;
+      }
       const second=parseStat(await fileSystem.readFile(path.join(base,'stat'),'utf8'));
       // A PID that was recycled during the read must not be classified using
       // mixed metadata. Treat it as a transiently vanished process.
       if (first.startTime!==second.startTime) return;
-      const commandLine=Buffer.isBuffer(cmdBuffer)?cmdBuffer.toString('utf8'):String(cmdBuffer);
       const kind=classifyProcess(comm.trim(),commandLine);
       if (kind) found.push({pid:Number(entry.name), kind, comm:comm.trim()});
     } catch (error) {

@@ -9,3 +9,9 @@ The public site is served from the root of the gh-pages branch. The English and 
 3. Run `node site/build.cjs` and preview .stage/pages with a local static server. Check both languages, downloads and the 48-second video. Publish only the contents of .stage/pages to gh-pages. Never publish the parent staging directory.
 
 The video is also available at [the public media URL](https://breathworklabs.github.io/winerift/output.mp4). The original recording and generated MP4 are excluded from the source branch.
+
+## Search indexing
+
+The build generates `sitemap.xml` and self-canonical English and Polish pages with reciprocal language links. Keep the public base URL in `site/build.cjs` in sync with GitHub Pages. Preserve any existing Search Console verification file when updating the published branch.
+
+After deployment, use the URL-prefix property `https://breathworklabs.github.io/winerift/` in [Google Search Console](https://search.google.com/search-console/). Verify ownership if prompted, submit `sitemap.xml` under Sitemaps, then inspect the root URL and `pl.html` separately. Request indexing for any missing page. The repository subdirectory does not control the host's root robots.txt.

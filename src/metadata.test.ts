@@ -43,3 +43,15 @@ test('HLTB surfaces 403 and does not retry or probe alternate endpoints', async 
   await assert.rejects(searchHowLongToBeat('Rayman'), /HowLongToBeat returned HTTP 403.*no retry will be attempted/);
   assert.equal(requests, 1);
 });
+
+test('Steam retries a spaced dash as a subtitle only after an empty search', async () => {
+  const queries: string[] = [];
+  mockFetch(url => {
+    const term = new URL(url).searchParams.get('term')!;
+    queries.push(term);
+    return { items: term === 'Age of Mythology - Retold' ? [] : [{ id: 1934680, name: term }] };
+  });
+  assert.equal((await searchSteamGames('Age of Mythology - Retold'))[0]?.appId, 1934680);
+  await searchSteamGames('Another - Game');
+  assert.deepEqual(queries, ['Age of Mythology - Retold', 'Age of Mythology: Retold', 'Another - Game']);
+});

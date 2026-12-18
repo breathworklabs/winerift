@@ -30,7 +30,7 @@ async function waitForProcessGroupExit(pgid, { list = listProcessGroup, interval
   }
 }
 
-function runInstallerProcess({ command, args, cwd, env, logHandle, timeoutMs = DEFAULT_INSTALL_TIMEOUT_MS, stopSignal, spawnProcess = spawn, listGroup = listProcessGroup, groupEmptyGraceMs = 1500 }) {
+function runInstallerProcess({ onStatus, command, args, cwd, env, logHandle, timeoutMs = DEFAULT_INSTALL_TIMEOUT_MS, stopSignal, spawnProcess = spawn, listGroup = listProcessGroup, groupEmptyGraceMs = 1500 }) {
   return new Promise((resolve, reject) => {
     let child;
     let settled = false;
@@ -77,7 +77,17 @@ function runInstallerProcess({ command, args, cwd, env, logHandle, timeoutMs = D
       return;
     }
     child.stdout?.on('data', chunk => record('stdout', chunk));
-    child.stderr?.on('data', chunk => record('stderr', chunk));
+    let pending = '';
+    child.stderr?.on('data', chunk => {
+      record('stderr', chunk);
+      if (!onStatus || settled) return;
+      const lines = (pending + chunk.toString()).split('\n');
+      pending = lines.pop().slice(-300);
+      for (const line of lines) {
+        const match = /^\[WineRift\] (waiting|helpers) ([a-zA-Z0-9_. -]{1,250})$/.exec(line);
+        if (match) onStatus({helpers:match[1]==='helpers', processes:[...new Set(match[2].split(' '))].join(', ')});
+      }
+    });
     child.once('error', error => void finish(new Error(`Nie udało się uruchomić instalatora: ${error.message}`)));
     child.once('close', async (code, signal) => {
       try {
@@ -98,7 +108,7 @@ function runInstallerProcess({ command, args, cwd, env, logHandle, timeoutMs = D
   });
 }
 
-async function runWineInstaller({ graphics, sourcePath, gameDir, winePrefix, wineBinary, firejailPath = '/usr/bin/firejail', network = false, home, timeoutMs = DEFAULT_INSTALL_TIMEOUT_MS, stopSignal, spawnProcess = spawn, listGroup = listProcessGroup, groupEmptyGraceMs = 1500 } = {}) {
+async function runWineInstaller({ onStatus, graphics, sourcePath, gameDir, winePrefix, wineBinary, firejailPath = '/usr/bin/firejail', network = false, home, timeoutMs = DEFAULT_INSTALL_TIMEOUT_MS, stopSignal, spawnProcess = spawn, listGroup = listProcessGroup, groupEmptyGraceMs = 1500 } = {}) {
   if (![sourcePath, gameDir, winePrefix, wineBinary, firejailPath, home].every(value => typeof value === 'string' && path.isAbsolute(value) && !value.includes('\0'))) {
     throw new Error('Ścieżki instalatora, gry, Wine i HOME muszą być bezwzględne.');
   }
@@ -119,13 +129,14 @@ async function runWineInstaller({ graphics, sourcePath, gameDir, winePrefix, win
   const visiblePrefix = runtimePrefixPath(prefixReal, game, homeReal);
   const args = ['--noprofile', `--private=${game}`];
   if (!network) args.push('--net=none');
-  args.push(wine, source);
+  const launchArgs = [...args, wine, source];
+  args.push('--deterministic-exit-code', '/bin/bash', '-p', '-c', require('./installer-monitor.cjs').monitor, 'wine-installer', wine, source);
   const logFile = path.join(game, `.wine-installer-${randomUUID()}.log`);
   const logHandle = await fs.open(logFile, 'wx', 0o600);
   try {
-    await logHandle.writeFile([`Czas: ${new Date().toISOString()}`, `Instalator: ${source}`, `Katalog roboczy: ${path.dirname(source)}`, `Firejail: ${firejail} ${args.join(' ')}`, `Prefix: ${prefixReal}`, `Prefix widoczny dla Wine: ${visiblePrefix}`, `Sieć: ${network ? 'włączona' : 'wyłączona'}`, ''].join('\n'));
+    await logHandle.writeFile([`Czas: ${new Date().toISOString()}`, `Instalator: ${source}`, `Katalog roboczy: ${path.dirname(source)}`, `Firejail: ${firejail} ${launchArgs.join(' ')}`, `Prefix: ${prefixReal}`, `Prefix widoczny dla Wine: ${visiblePrefix}`, `Sieć: ${network ? 'włączona' : 'wyłączona'}`, ''].join('\n'));
     if (graphics) await logHandle.writeFile('\nDXVK + VKD3D-Proton: ' + (graphics.source || graphics.error) + '\n');
-    const {interrupted} = await runInstallerProcess({ command: firejail, args, cwd: path.dirname(source), env: { ...process.env, WINEPREFIX: visiblePrefix, PATH: `${path.dirname(wine)}${path.delimiter}${process.env.PATH || ''}` }, logHandle, timeoutMs, stopSignal, spawnProcess, listGroup, groupEmptyGraceMs });
+    const {interrupted} = await runInstallerProcess({ onStatus, command: firejail, args, cwd: path.dirname(source), env: { ...process.env, WINEPREFIX: visiblePrefix, PATH: `${path.dirname(wine)}${path.delimiter}${process.env.PATH || ''}` }, logHandle, timeoutMs, stopSignal, spawnProcess, listGroup, groupEmptyGraceMs });
     await logHandle.writeFile(interrupted ? '\nInstalator zatrzymany przez użytkownika. Pliki mogą być niekompletne.\n' : '\nProces instalatora zakończył się kodem 0.\n');
     return { interrupted, logFile, runtimeWinePrefix: visiblePrefix, sourcePath: source };
   } catch (error) {
