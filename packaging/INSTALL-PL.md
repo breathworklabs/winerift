@@ -18,7 +18,7 @@ gpg --homedir "$keyring" --verify SHA256SUMS.asc SHA256SUMS && sha256sum -c SHA2
 W katalogu wydania wykonaj:
 
 ```sh
-sudo apt install ./wine-game-manager_0.1.0-6_amd64.deb
+sudo apt install ./wine-game-manager_0.1.0-7_amd64.deb
 winerift
 ```
 
