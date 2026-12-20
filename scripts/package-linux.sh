@@ -4,7 +4,7 @@ umask 022
 cd "$(dirname "$0")/.."
 [[ $(uname -m) == x86_64 && $(uname) == Linux ]]
 version=$(node -p "require('./package.json').version")
-revision=${DEB_REVISION:-7}
+revision=${DEB_REVISION:-8}
 [[ $revision =~ ^[1-9][0-9]*$ ]]
 out="$PWD/release"
 if [[ ${WINERIFT_PREVIEW:-0} == 1 ]]; then out="$PWD/release-preview"; fi
