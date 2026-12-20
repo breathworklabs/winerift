@@ -1,3 +1,4 @@
+import { Space } from './DesktopTools';
 import { useEffect, useState } from 'react';
 import { Archive, FolderOpen, RefreshCw, History, RotateCcw } from 'lucide-react';
 import { tr, localizeError } from './i18n';
@@ -14,6 +15,7 @@ type Backup = {
 };
 type Action = 'transfer' | 'choose' | 'clear' | 'backup' | 'restore';
 export type SaveAPI = {
+  verify(id: string): Promise<number>;
   scan(id: string): Promise<Scan>;
   history(id?: string): Promise<Backup[]>;
   change(id: string, action: Action, backupId?: string): Promise<boolean>;
@@ -123,6 +125,7 @@ export function SaveBackups({
               {tr('Utwórz kopię')}
             </button>
           </div>
+          <Space required={files.reduce((s, f) => s + f.size, 0)} />
           {scan?.folder && (
             <div className="save-row">
               <code>{scan.folder}</code>
@@ -206,6 +209,32 @@ export function SaveBackups({
             >
               <FolderOpen size={15} />
               {tr('Otwórz folder')}
+            </button>
+            <button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setNotice('');
+                setError('');
+                try {
+                  const count = await api.verify(item.id);
+                  setNotice(
+                    tr('Sprawdzono pliki kopii') +
+                      ' · ' +
+                      count +
+                      ' · ' +
+                      item.gameName +
+                      ' · ' +
+                      date(item.created)
+                  );
+                } catch (e) {
+                  setError(localizeError(e));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {tr('Sprawdź kopię')}
             </button>
             {!gameId && destination && (
               <button disabled={busy} onClick={() => change('transfer', item.id)}>

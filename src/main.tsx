@@ -1,9 +1,10 @@
+import { DesktopPanel, UpdateToast, GameMenu, useDesktop, type Popup, type MenuAction } from './DesktopTools';
 import type { Game } from './desktop';
-import { Integrations, offline, type Preferences } from './Integrations';
+import { Integrations, offline as offlinePrefs, type Preferences } from './Integrations';
 import { useArtwork } from './useArtwork';
 import { LibraryGrid } from './LibraryGrid';
 import { Appearance } from './Appearance';
-import { StoragePanel } from './StoragePanel';
+import { StoragePanel, GameDiskUsage } from './StoragePanel';
 import { GameMods } from './GameMods';
 import { PlayStats } from './PlayStats';
 import { readSort, sortLibrary, type LibrarySort } from './librarySort';
@@ -143,7 +144,7 @@ function App() {
     >('overview'),
     [profile, setProfile] = useState<ScriptProfile | null>(null);
   const api = window.gameManager;
-  const [prefs, setPrefs] = useState<Preferences>(offline);
+  const [prefs, setPrefs] = useState<Preferences>(offlinePrefs);
   const [root, setRoot] = useState('');
   useEffect(() => {
     api?.privacy
@@ -181,22 +182,46 @@ function App() {
       active = false;
     };
   }, [api, sortMode, games, launching]);
-  const ordered = sortLibrary(games, sortMode, launchTimes, coverUpdates);
+  const [diskSizes, setDiskSizes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!api?.storage || sortMode !== 'disk' || selected || settingsOpen) return;
+    let active = true;
+    void api.storage
+      .summary()
+      .then((rows) => {
+        if (active)
+          setDiskSizes(
+            Object.fromEntries(rows.filter((row) => row.bytes !== null).map((row) => [row.id, row.bytes!]))
+          );
+      })
+      .catch((e) => {
+        if (active) setError(localizeError(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, games, sortMode, selected, settingsOpen]);
+  const ordered = sortLibrary(games, sortMode, launchTimes, coverUpdates, diskSizes);
   const matches = ordered.filter((g) => g.name.toLowerCase().includes(query.toLowerCase()));
   const visibleGames = matches.filter((g) => !favoritesOnly || g.favorite);
   const current = selected ? (games.find((g) => g.id === selected.id) ?? selected) : null;
   const [storageRevision, setStorageRevision] = useState(0);
   const [modRevision, setModRevision] = useState(0);
   const [modCount, setModCount] = useState(0);
+  const [pendingSaves, setPendingSaves] = useState(false);
   const supportsMods = !!(current?.wizardManaged && !current.launchScript && current.firejail?.enabled);
   useEffect(() => {
     let active = true;
     setModCount(0);
+    setPendingSaves(false);
     if (supportsMods && api && current)
       api.mods
         .list(current.id)
         .then((state) => {
-          if (active) setModCount(state.mods.filter((m) => m.enabled).length);
+          if (active) {
+            setModCount(state.mods.filter((m) => m.enabled).length);
+            setPendingSaves(state.pendingSaves);
+          }
         })
         .catch(() => {});
     return () => {
@@ -427,13 +452,19 @@ function App() {
         return next;
       });
       const name = gamesRef.current.find((g) => g.id === result.id)?.name || tr('Gra');
+      if (result.newSaves) setModRevision((n) => n + 1);
+      if (result.newSaves)
+        notify(
+          'mods-' + result.id,
+          name,
+          tr('Zapisy w sesji modów różnią się od zapisów gry. Sprawdź je w zakładce Mody.'),
+          'error'
+        );
       if (result.reason === 'save-pending' || result.reason === 'save-memory-only') {
         const message =
           result.reason === 'save-pending'
             ? tr('WineRift ponowi zapis przy następnym starcie aplikacji lub gry.')
-            : tr(
-                'Wynik jest tylko w pamięci. Zwolnij miejsce i ponownie uruchom grę przed zamknięciem WineRift.'
-              );
+            : tr('Wynik jest tylko w pamięci. Zwolnij miejsce i ponów zapis przed zamknięciem WineRift.');
         notify(
           `ended-${result.id}`,
           tr('Nie udało się zapisać czasu gry'),
@@ -553,6 +584,10 @@ function App() {
   }
   async function launch(game: Game, withoutMods = false) {
     if (!api || launching[game.id]) return;
+    if (offline[game.id]) {
+      setError(tr('Brak dostępu do pliku lub dysku') + ' · ' + offline[game.id]);
+      return;
+    }
     setError('');
     setLaunching((current) => ({ ...current, [game.id]: 'starting' }));
     try {
@@ -938,8 +973,69 @@ function App() {
     setEditing(false);
     setError('');
   };
+  const [popup, setPopup] = useState<Popup>();
+  const { status, offline, setTray, offer, setOffer, setAutomatic } = useDesktop(api, games, (id) => {
+    if (!api) return;
+    void api
+      .getLibrary()
+      .then((l) => {
+        const game = l.games.find((g) => g.id === id);
+        if (!game) {
+          setError(tr('Nie znaleziono gry.'));
+          return;
+        }
+        navigate(() => {
+          pick(game);
+          void launch(game);
+        });
+      })
+      .catch((e) => setError(localizeError(e)));
+  });
+  function command(game: Game, action: MenuAction) {
+    if (action === 'gameDir' || action === 'prefixDir' || action === 'saveDir' || action === 'logDir') {
+      void api?.tools.folder(game.id, action).catch((e) => setError(localizeError(e)));
+      return;
+    }
+    if (action === 'menu' || action === 'desktop') {
+      void api?.tools
+        .shortcut(game.id, action)
+        .then((file) => {
+          if (file) notify('shortcut', tr('Skrót jest gotowy'), file);
+        })
+        .catch((e) => setError(localizeError(e)));
+      return;
+    }
+    if (action === 'favorite') {
+      void toggleFavorite(game);
+      return;
+    }
+    navigate(() => {
+      pick(game);
+      if (action === 'launch') void launch(game);
+      if (action === 'edit') setEditing(true);
+      if (action === 'saves') setDetailTab('saves');
+    });
+  }
   return (
-    <main className="app-shell">
+    <main
+      className="app-shell"
+      onContextMenu={(event) => {
+        const el = (event.target as Element).closest<HTMLElement>('[data-art]');
+        const game = games.find((g) => g.id === el?.dataset.art);
+        if (!game || !el) return;
+        event.preventDefault();
+        const box = el.getBoundingClientRect();
+        setPopup({ game, x: event.clientX || box.left, y: event.clientY || box.top });
+      }}
+    >
+      {popup && (
+        <GameMenu
+          popup={popup}
+          close={() => setPopup(undefined)}
+          select={(action) => command(popup.game, action)}
+          locked={!!launching[popup.game.id] || !!offline[popup.game.id]}
+        />
+      )}
       {api?.portable && (
         <dialog ref={portableDialog} className="leave-editor" aria-labelledby="portable-title">
           <h2 id="portable-title">WineRift · Flatpak</h2>
@@ -1007,6 +1103,9 @@ function App() {
         </div>
       </dialog>
       <div className="toast-stack" aria-label={tr('Powiadomienia')}>
+        {offer && api?.tools && (
+          <UpdateToast api={api.tools} offer={offer} close={() => setOffer(undefined)} />
+        )}
         {importMessage && (
           <div
             className={`status-toast ${importError ? 'status-toast-error' : importBusy ? 'status-toast-busy' : 'status-toast-success'}`}
@@ -1152,7 +1251,8 @@ function App() {
             <button
               key={g.id}
               data-art={g.id}
-              className={`game-row ${current?.id === g.id ? 'active' : ''} ${g.favorite ? 'game-row-favorite' : ''}`}
+              title={offline[g.id]}
+              className={`game-row ${offline[g.id] ? 'unavailable' : ''} ${current?.id === g.id ? 'active' : ''} ${g.favorite ? 'game-row-favorite' : ''}`}
               onClick={() => navigate(() => pick(g))}
             >
               {artwork(g, 'headerImage') ? (
@@ -1164,7 +1264,10 @@ function App() {
               ) : (
                 <span className="mini-placeholder">🎮</span>
               )}
-              <span className="game-row-name">{g.name}</span>
+              <span className="game-row-name">
+                {offline[g.id] ? '⚠ ' : ''}
+                {g.name}
+              </span>
               {g.favorite && (
                 <span className="game-row-star" aria-label={tr('Ulubiona')}>
                   ★
@@ -1194,6 +1297,39 @@ function App() {
         </div>
       </aside>
       <section className="content">
+        {current && !editing && !settingsOpen && detailTab !== 'mods' && pendingSaves && (
+          <div className="session-warning" role="status">
+            {tr('Zapisy w sesji modów różnią się od zapisów gry. Sprawdź je w zakładce Mody.')}
+            <button onClick={() => setDetailTab('mods')}>{tr('Mody')}</button>
+          </div>
+        )}
+        {current && offline[current.id] && (
+          <div className="session-warning" role="status">
+            {tr('Brak dostępu do pliku lub dysku')} · {offline[current.id]}
+          </div>
+        )}
+        {status.uncertain.map((id) => (
+          <div key={id} className="session-warning" role="alert">
+            {games.find((g) => g.id === id)?.name} ·{' '}
+            {tr('Nie można potwierdzić działania gry. Ponawiam sprawdzanie procesów.')}
+          </div>
+        ))}
+        {status.pending.map((item) => (
+          <div className="session-warning" role="alert" key={item.id}>
+            {games.find((g) => g.id === item.id)?.name} · {item.seconds} s ·{' '}
+            {item.volatile ? tr('Czas gry jest tylko w pamięci.') : tr('Oczekuje na zapis czasu gry.')}
+            <button
+              onClick={() =>
+                api?.tools
+                  .retry(item.id)
+                  .then(() => refresh())
+                  .catch((e) => setError(localizeError(e)))
+              }
+            >
+              {tr('Ponów zapis')}
+            </button>
+          </div>
+        ))}
         <div className="topbar">
           <button
             aria-label={tr('Wstecz')}
@@ -1341,6 +1477,18 @@ function App() {
                 clear={clearArt}
               />
             )}
+            {api?.tools && (
+              <DesktopPanel
+                api={api.tools}
+                version={status.version}
+                lastCheck={status.lastCheck}
+                tray={status.tray}
+                setTray={setTray}
+                automatic={status.automatic}
+                setAutomatic={setAutomatic}
+                setOffer={setOffer}
+              />
+            )}
             <Appearance {...{ theme, setTheme, language, setLanguage }} />
             {api && (
               <RuntimeManager
@@ -1391,12 +1539,14 @@ function App() {
           </div>
         ) : !selected ? (
           <LibraryGrid
+            offline={offline}
             {...{
               api,
               games,
               visibleGames,
               favoritesOnly,
               language,
+              diskSizes,
               sortMode,
               setSortMode,
               launching,
@@ -1448,7 +1598,7 @@ function App() {
             >
               <div className="hero-content">
                 <div className="eyebrow">{tr('TWOJA BIBLIOTEKA')}</div>
-                <h1>{selected.name}</h1>
+                <h1 title={selected.name}>{selected.name}</h1>
                 <p>
                   {selected.launchScript
                     ? profile?.runtime === 'proton'
@@ -1482,7 +1632,11 @@ function App() {
                   {launching[selected.id] === 'stopping' ? tr('Zatrzymywanie…') : tr('Wymuś zatrzymanie')}
                 </button>
               ) : (
-                <button className="play" disabled={!!launching[selected.id]} onClick={() => launch(selected)}>
+                <button
+                  className="play"
+                  disabled={!!offline[selected.id] || !!launching[selected.id]}
+                  onClick={() => launch(selected)}
+                >
                   {launching[selected.id] === 'starting' ? tr('URUCHAMIANIE…') : tr('▶　 GRAJ')}
                   {supportsMods && modCount > 0 && (
                     <small>
@@ -1702,6 +1856,14 @@ function App() {
                         <p>{current?.steam ? 'Steam · SteamDB' : tr('Gra lokalna')}</p>
                       </div>
                     </div>
+                    {api?.storage && (
+                      <GameDiskUsage
+                        key={selected.id}
+                        api={api.storage}
+                        id={selected.id}
+                        language={language}
+                      />
+                    )}
                   </>
                 )}
                 {detailTab === 'mods' && api && supportsMods && (
@@ -1712,6 +1874,7 @@ function App() {
                     running={!!launching[selected.id]}
                     changed={() => setModRevision((n) => n + 1)}
                     backup={() => api.saves.change(selected.id, 'backup')}
+                    offline={!!offline[selected.id]}
                     vanilla={() => launch(selected, true)}
                   />
                 )}

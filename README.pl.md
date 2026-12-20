@@ -2,7 +2,7 @@
 
 **Twoja biblioteka gier Windows na Linuksie.** Instaluj gry przez Wine lub Proton, zachowaj sprawdzoną konfigurację dla każdego tytułu i uruchamiaj wszystko z jednego miejsca. WineRift jest darmowy, ma otwarty kod i nie wymaga zakładania konta.
 
-[English](README.md) · **[Pobierz betę v0.1.0-beta.3](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.3)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
+[English](README.md) · **[Pobierz betę v0.1.0-beta.4](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
 
 **[Strona projektu](https://breathworklabs.github.io/winerift/pl.html)** · [Film 48 s](https://breathworklabs.github.io/winerift/pl.html#demo) · [Porównanie launcherów (EN)](docs/COMPARISON.md)
 
@@ -50,7 +50,7 @@ Posortuj bibliotekę według ostatniego uruchomienia, żeby wrócić do przerwan
 
 ### Połączenia sieciowe w becie
 
-**Pakiety testowe 0.1.0-beta.3** blokują wyszukiwanie gier, okładek i wiadomości wydawców w Steam oraz zapytania do HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci.
+**Pakiety testowe 0.1.0-beta.4** blokują wyszukiwanie gier, okładek i wiadomości wydawców w Steam oraz zapytania do HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci. WineRift sprawdza aktualizacje na GitHubie przy starcie, najwyżej raz na 24 godziny. Możesz to wyłączyć w **Ustawieniach → System i aktualizacje**.
 
 Biblioteka i historia sesji zostają na Twoim komputerze, domyślnie w `~/.config/wine-game-manager`. Prefiksy i zapisy mogą znajdować się w innych katalogach. Warto zrobić ich osobną kopię.
 

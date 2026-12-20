@@ -154,6 +154,12 @@ async function discoverRuntimes({
     }
     const key = item.kind + ':' + item.label.toLowerCase();
     if (!choices.has(key)) choices.set(key, item);
+    else {
+      const prior = choices.get(key);
+      if (!prior.label.endsWith(' · ' + prior.path)) prior.label += ' · ' + prior.path;
+      item.label += ' · ' + item.path;
+      choices.set(key + ':' + item.path, item);
+    }
   }
   return [...choices.values()].sort((a, b) => Number(a.kind === 'proton') - Number(b.kind === 'proton'));
 }

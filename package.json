@@ -1,12 +1,14 @@
 {
   "name": "wine-game-manager",
   "version": "0.1.0",
+  "previewVersion": "v0.1.0-beta.4",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "test": "node --test",
+    "test:ui": "bash scripts/test-ui.sh",
     "start": "npm run build && node scripts/start.cjs",
     "start:prototype": "npm start",
     "start:live": "node scripts/dev-electron.cjs",

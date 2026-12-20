@@ -1,5 +1,12 @@
 // Translations of application-generated errors; external error details remain intact.
 export const englishErrors: Record<string, string> = {
+  'Niedokończone przywracanie zapisów. Zamknij gry i uruchom ponownie WineRift.':
+    'Save restoration incomplete. Close games and restart WineRift.',
+  'Nieprawidłowa ścieżka gry.': 'Invalid game path.',
+  'Firejail ukrywa tę ścieżkę w HOME.': 'Firejail hides this path under HOME.',
+  'Nieprawidłowy prywatny katalog gry.': 'Invalid private game directory.',
+  'Nie można dopasować profilu Windows. Uruchom grę i sprawdź folder zapisów.':
+    'Cannot match the Windows profile. Start the game and check the save folder.',
   'Nie można dopasować zapisów. Wskaż wydzielony folder zapisów i sprawdź nazwy plików.':
     'Unable to map saves. Select a dedicated save folder and check the file names.',
   'Sprawdź format i zgodność EXE oraz DLL ReShade (32 lub 64 bity).':

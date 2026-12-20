@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.0-beta.4 · 2026-12-20
+
+- Transfer saves across Wine and Proton profiles, Unreal launchers and manually selected folders. Verify a backup before restoring it and preview library changes.
+- Check the private HOME in the Firejail child before running managed commands. Support game copies under `~/Games/Wine` and recover individual files left by mod sessions.
+- Warn about uncertain process checks and unsaved playtime, offer a retry and keep the window open during file operations.
+- Show missing paths, available disk space and duplicate runtime locations. Limit retained artwork and avoid rescanning unrelated backups when using the trash.
+- Add a game context menu, desktop and application shortcuts, an optional tray icon and local diagnostics.
+- Check GitHub for new WineRift releases on startup at most once every 24 hours. Show newer versions in a dismissible notification. Automatic checks can be disabled and manual checks remain available.
+- Show disk usage per game in Overview, save the last measurement across restarts and refresh it on demand.
+- Sort the library by cached size and see totals by mount point in Settings. Mark measurements that may be outdated after changes to mods, saves or DXVK.
+- Detect changed mod saves even when the filename and size match. Warn before discarding progress and block removal while playtime is pending.
+- Recover interrupted multi-file restores on startup and stop on conflicting external edits.
+- Open game, prefix, save and log folders from the context menu. Refresh generated shortcuts after moving WineRift or renaming a game.
+- Remember window bounds, show the version and last update attempt, and check offline games less frequently while idle.
+- Keep checked and unchecked boxes visually distinct on hover.
+- Run lint, formatting checks and Electron UI scenarios in CI. Exercise migration and disk failures in regression tests.
+
 ## 0.1.0-beta.3 · 2026-12-20
 
 - Restore save backups to a reinstalled game and detect Unreal Engine saves in project folders.

@@ -1,6 +1,20 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('gameManager', {
+  tools: {
+    folder: (id, kind) => ipcRenderer.invoke('desktop:folder', id, kind),
+    status: () => ipcRenderer.invoke('desktop:status'),
+    tray: (enabled) => ipcRenderer.invoke('desktop:tray', enabled),
+    availability: () => ipcRenderer.invoke('desktop:availability'),
+    space: (dir) => ipcRenderer.invoke('desktop:space', dir),
+    updates: () => ipcRenderer.invoke('desktop:updates'),
+    startupUpdate: () => ipcRenderer.invoke('desktop:updates', true),
+    automatic: (enabled) => ipcRenderer.invoke('desktop:automatic', enabled),
+    release: () => ipcRenderer.invoke('desktop:release'),
+    diagnostics: () => ipcRenderer.invoke('desktop:diagnostics'),
+    shortcut: (id, place) => ipcRenderer.invoke('desktop:shortcut', id, place),
+    retry: (id) => ipcRenderer.invoke('game:retry-save', id),
+  },
   portable:
     process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift'
       ? {
@@ -102,12 +116,15 @@ contextBridge.exposeInMainWorld('gameManager', {
     return () => ipcRenderer.removeListener('game:playtime-ended', listener);
   },
   storage: {
+    summary: () => ipcRenderer.invoke('storage:summary'),
+    game: (id, refresh) => ipcRenderer.invoke('storage:game', id, refresh),
     list: () => ipcRenderer.invoke('storage:list'),
     trash: (id) => ipcRenderer.invoke('storage:trash', id),
     history: () => ipcRenderer.invoke('library:history'),
     restore: (id) => ipcRenderer.invoke('library:restore', id),
   },
   saves: {
+    verify: (id) => ipcRenderer.invoke('saves:verify', id),
     history: (id) => ipcRenderer.invoke('saves:history', id),
     scan: (id) => ipcRenderer.invoke('saves:scan', id),
     open: (id) => ipcRenderer.invoke('saves:open', id),

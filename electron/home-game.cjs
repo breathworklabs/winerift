@@ -9,7 +9,8 @@ function inside(root, file) {
 // receives a separate copy, never a mount of the user's home directory.
 async function planHomeGame({ source, home, parent, userData, dialog, uiText }) {
   if (!inside(home, source)) return null;
-  if (inside(home, parent)) throw new Error('Wybierz katalog docelowy poza katalogiem domowym.');
+  if (inside(home, parent) && parent !== path.join(home, 'Games', 'Wine'))
+    throw new Error('Wybierz katalog docelowy poza katalogiem domowym.');
   const selection = await dialog.showOpenDialog({
     title: uiText('Wybierz folder zawierający tylko tę grę', 'Select a folder containing only this game'),
     defaultPath: path.dirname(source),
@@ -21,6 +22,7 @@ async function planHomeGame({ source, home, parent, userData, dialog, uiText }) 
     root === home ||
     !inside(home, root) ||
     !inside(root, source) ||
+    inside(root, parent) ||
     inside(root, userData) ||
     inside(userData, root)
   ) {

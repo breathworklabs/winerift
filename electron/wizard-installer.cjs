@@ -255,7 +255,7 @@ async function runWineInstaller({
       onSpawn,
       onStatus,
       command: firejail,
-      args,
+      args: await require('./private-home.cjs').guarded(args, game),
       cwd: path.dirname(source),
       env: {
         ...process.env,
@@ -378,7 +378,7 @@ async function runProtonInstaller({
     const { interrupted } = await runInstallerProcess({
       onSpawn,
       command: firejail,
-      args,
+      args: await require('./private-home.cjs').guarded(args, game),
       cwd: path.dirname(source),
       env: { ...process.env, ...launch.env },
       logHandle,

@@ -305,75 +305,78 @@ function registerInstallations({
       };
     })
   );
-  ipcMain.handle('wizard:finish-installer', async (_event, request) => {
-    if (
-      !request ||
-      typeof request.contextId !== 'string' ||
-      typeof request.executable !== 'string' ||
-      !path.isAbsolute(request.executable) ||
-      request.executable.includes('\0')
-    )
-      throw new Error('Nieprawidłowe dane zakończenia instalacji.');
-    return serializeLibrary(async () => {
-      const libraryBefore = await readLibrary();
-      const existing = libraryBefore.games.find((game) => game.installerContextId === request.contextId);
-      if (existing) return { completed: true, gameId: existing.id };
-      let context = await wizardSessions.get(request.contextId);
-      if (!context) throw new Error('Sesja instalacji nie jest już dostępna.');
-      if (!['ready', 'interrupted'].includes(context.stage))
-        throw new Error(
-          'Ta instalacja nie jest gotowa do zapisania. Sprawdź log albo uruchom nową instalację.'
+  ipcMain.handle(
+    'wizard:finish-installer',
+    gate.launch(async (_event, request) => {
+      if (
+        !request ||
+        typeof request.contextId !== 'string' ||
+        typeof request.executable !== 'string' ||
+        !path.isAbsolute(request.executable) ||
+        request.executable.includes('\0')
+      )
+        throw new Error('Nieprawidłowe dane zakończenia instalacji.');
+      return serializeLibrary(async () => {
+        const libraryBefore = await readLibrary();
+        const existing = libraryBefore.games.find((game) => game.installerContextId === request.contextId);
+        if (existing) return { completed: true, gameId: existing.id };
+        let context = await wizardSessions.get(request.contextId);
+        if (!context) throw new Error('Sesja instalacji nie jest już dostępna.');
+        if (!['ready', 'interrupted'].includes(context.stage))
+          throw new Error(
+            'Ta instalacja nie jest gotowa do zapisania. Sprawdź log albo uruchom nową instalację.'
+          );
+        await checkInstallation(
+          context,
+          await require('./wizard-runtime.cjs').discoverRuntimes({
+            home: app.getPath('home'),
+            includeLegacy: true,
+          })
         );
-      await checkInstallation(
-        context,
-        await require('./wizard-runtime.cjs').discoverRuntimes({
-          home: app.getPath('home'),
-          includeLegacy: true,
-        })
-      );
-      const executable = await fs.realpath(request.executable);
-      if (!executable.startsWith(context.gameDir + path.sep))
-        throw new Error('Wybierz plik EXE z katalogu tej instalacji.');
-      if (path.extname(executable).toLowerCase() !== '.exe' || !(await fs.stat(executable)).isFile())
-        throw new Error('Wybrany plik nie jest plikiem EXE.');
-      const game = {
-        id: context.gameId || randomUUID(),
-        installerContextId: request.contextId,
-        name: context.name,
-        executable,
-        workingDir: path.dirname(executable),
-        ...(context.runtimeKind === 'proton'
-          ? {
-              runtimeKind: 'proton',
-              protonPath: context.protonPath,
-              protonCompatDataPath: context.protonCompatDataPath,
-            }
-          : { runtimeKind: 'wine', wineBinary: context.wineBinary, winePrefix: context.winePrefix }),
-        installDir: context.gameDir,
-        firejail: { enabled: true, privateDir: context.gameDir, network: context.network },
-        wizardManaged: true,
-        playtimeSeconds: 0,
-      };
-      context = { ...context, gameId: game.id };
-      await wizardSessions.put(context);
-      const library = await readLibrary();
-      const duplicate = library.games.find((item) => item.installerContextId === request.contextId);
-      if (!duplicate) {
-        await require('./game-version.cjs').setInitialVersion(game);
-        library.games.push(game);
-        await writeLibraryUnlocked(library, library.revision);
-      }
-      if (!duplicate) {
-        try {
-          await wizardSessions.put({ ...context, stage: 'saved' });
-          await wizardSessions.remove(request.contextId);
-        } catch (error) {
-          console.error('Gra została zapisana, ale nie udało się posprzątać sesji instalacji:', error);
+        const executable = await fs.realpath(request.executable);
+        if (!executable.startsWith(context.gameDir + path.sep))
+          throw new Error('Wybierz plik EXE z katalogu tej instalacji.');
+        if (path.extname(executable).toLowerCase() !== '.exe' || !(await fs.stat(executable)).isFile())
+          throw new Error('Wybrany plik nie jest plikiem EXE.');
+        const game = {
+          id: context.gameId || randomUUID(),
+          installerContextId: request.contextId,
+          name: context.name,
+          executable,
+          workingDir: path.dirname(executable),
+          ...(context.runtimeKind === 'proton'
+            ? {
+                runtimeKind: 'proton',
+                protonPath: context.protonPath,
+                protonCompatDataPath: context.protonCompatDataPath,
+              }
+            : { runtimeKind: 'wine', wineBinary: context.wineBinary, winePrefix: context.winePrefix }),
+          installDir: context.gameDir,
+          firejail: { enabled: true, privateDir: context.gameDir, network: context.network },
+          wizardManaged: true,
+          playtimeSeconds: 0,
+        };
+        context = { ...context, gameId: game.id };
+        await wizardSessions.put(context);
+        const library = await readLibrary();
+        const duplicate = library.games.find((item) => item.installerContextId === request.contextId);
+        if (!duplicate) {
+          await require('./game-version.cjs').setInitialVersion(game);
+          library.games.push(game);
+          await writeLibraryUnlocked(library, library.revision);
         }
-      }
-      return { completed: true, gameId: duplicate?.id || game.id };
-    });
-  });
+        if (!duplicate) {
+          try {
+            await wizardSessions.put({ ...context, stage: 'saved' });
+            await wizardSessions.remove(request.contextId);
+          } catch (error) {
+            console.error('Gra została zapisana, ale nie udało się posprzątać sesji instalacji:', error);
+          }
+        }
+        return { completed: true, gameId: duplicate?.id || game.id };
+      });
+    })
+  );
 
   ipcMain.handle(
     'wizard:prepare-existing',

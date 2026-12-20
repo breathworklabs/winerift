@@ -196,3 +196,68 @@ test('moved EXE permits removal and disabling but requires explicit reassignment
   await store.change(moved, 'rebind', { ...state, confirm: true });
   assert.equal((await store.change(moved, 'toggle', first)).mods[0].enabled, true);
 });
+
+test('first save in the overlay can be recovered individually after confirmation', async (t) => {
+  const { game, d, root, store, add } = await fixture(t);
+  const saves = require('./save-backups.cjs').createSaveStore(d + '/manager', d + '/home');
+  const { restoreFile } = require('./mod-recovery.cjs');
+  await add('X');
+  const { entry } = await store.prepare(game, saves.scan);
+  const where = entry.stage + '/writes';
+  await fs.mkdir(where + '/Saves');
+  await fs.writeFile(where + '/Saves/slot.sav', 'new');
+  await fs.writeFile(where + '/run.exe', 'no');
+  await fs.symlink('/missing', where + '/Saves/other.sav');
+  assert.equal(await store.finish(game.id, entry), 1);
+  const inspected = await store.inspect(game);
+  assert.equal(inspected.pendingSaves, true);
+  const [session] = inspected.sessions;
+  const legacy = { ...session };
+  delete legacy.recovery;
+  assert.equal(
+    await require('./mod-recovery.cjs').describeSessions([legacy], root, game.firejail.privateDir),
+    true
+  );
+  assert.deepEqual(legacy.recovery, session.recovery);
+  assert.deepEqual(session.recovery, [{ name: 'Saves/slot.sav', size: 3, save: true }]);
+  const restore = (name, ok = true) =>
+    restoreFile(
+      game,
+      store,
+      saves,
+      entry.id,
+      name,
+      async () => ok,
+      async () => true
+    );
+  await assert.rejects(restore('run.exe'));
+  await assert.rejects(restore('../slot.sav'));
+  assert.equal(await restore('Saves/slot.sav', false), false);
+  await assert.rejects(fs.access(root + '/Saves/slot.sav'));
+  assert.equal(await restore('Saves/slot.sav'), true);
+  assert.equal(await fs.readFile(root + '/Saves/slot.sav', 'utf8'), 'new');
+  assert.equal((await store.inspect(game)).pendingSaves, false);
+  await fs.writeFile(root + '/Saves/slot.sav', 'old');
+  assert.equal((await store.inspect(game)).pendingSaves, true);
+  await fs.writeFile(root + '/Saves/slot.sav', 'current');
+  await restore('Saves/slot.sav');
+  const [backup] = await saves.history(game.id);
+  assert.equal(await fs.readFile(saves.location(backup.id) + '/00000/slot.sav', 'utf8'), 'current');
+});
+
+test('under HOME the overlay, working directory and persistent saves use the private mount', async (t) => {
+  const { game, root, add, d } = await fixture(t);
+  await add('Blue');
+  await fs.mkdir(root + '/Saves');
+  const store = storeFor(d + '/manager', d);
+  const result = await store.prepare(game, async () => ({ files: [], saveDirs: [root + '/Saves'] }));
+  const { args, entry } = result;
+  assert.equal(result.executable, d + '/game/Demo.exe');
+  assert.equal(result.cwd, '/');
+  assert.equal(path.dirname(entry.stage), game.firejail.privateDir);
+  assert.equal(args[args.indexOf('--chdir') + 1], d + '/game');
+  assert.equal(args[args.indexOf('--bind') + 1], d + '/game/Saves');
+  assert.ok(!args.some((a) => a.startsWith(game.firejail.privateDir + '/')));
+  await store.finish(game.id, entry);
+  await assert.rejects(fs.access(entry.stage));
+});

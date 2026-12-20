@@ -75,7 +75,12 @@ async function rootFor(game, store) {
       ? parent
       : project;
   }
-  if (!path.isAbsolute(priv) || priv === '/' || !path.isAbsolute(root) || overlap(root, process.env.HOME))
+  if (
+    !path.isAbsolute(priv) ||
+    priv === '/' ||
+    !path.isAbsolute(root) ||
+    (overlap(root, process.env.HOME) && !inside(priv, root))
+  )
     fail('root');
   const prefix = game.runtimeKind === 'proton' ? game.protonCompatDataPath : game.winePrefix;
   if (
@@ -192,6 +197,12 @@ function storeFor(data, home) {
       conflicts = [];
       mods = state.mods.map(({ files, ...mod }) => ({ ...mod, count: files.length, replaced: 0, paths: [] }));
     }
+    const sessions = await listSessions(game.id);
+    const pendingSaves = await require('./mod-recovery.cjs').describeSessions(
+      sessions,
+      root,
+      game.firejail.privateDir
+    );
     return {
       root,
       previousRoot,
@@ -202,7 +213,8 @@ function storeFor(data, home) {
         () => true,
         () => false
       ),
-      sessions: await listSessions(game.id),
+      sessions,
+      pendingSaves,
     };
   }
   async function cancel(id) {
@@ -388,8 +400,9 @@ function storeFor(data, home) {
       fail('SAVE_IN_GAME');
     // Firejail --private hides the manager store. Publish only verified winners
     // to an isolated sibling directory, hidden from the game after mounting.
-    const parent = path.dirname(priv);
-    if (inside(root, parent) || inside(home, parent)) fail('staging');
+    const local = inside(home, priv);
+    const parent = local ? priv : path.dirname(priv);
+    if (inside(root, parent) || priv === home) fail('staging');
     const disk = await fs.statfs(parent);
     const bytes = state.mods.filter((m) => m.enabled).reduce((sum, m) => sum + m.size, 0);
     if (disk.bavail * disk.bsize < bytes) fail('ENOSPC');
@@ -431,28 +444,30 @@ function storeFor(data, home) {
     // The mount exists only in bwrap's namespace. There is no host mount
     // to detach, even when the Electron process dies during play.
     // Bubblewrap resolves bind sources on the host side of the overlay.
+    const visible = (file) =>
+      local && inside(priv, file) ? path.join(home, path.relative(priv, file)) : file;
     const args = [
       '/usr/bin/bwrap',
       '--dev-bind',
       '/',
       '/',
-      ...(target !== root ? ['--ro-bind', root, root] : []),
+      ...(target !== root && !local ? ['--ro-bind', root, root] : []),
       '--overlay-src',
-      root,
+      visible(root),
       '--overlay-src',
-      lower,
+      visible(lower),
       '--overlay',
-      upper,
-      work,
+      visible(upper),
+      visible(work),
       target,
-      ...mounts.flatMap((dir) => ['--bind', dir, map(dir)]),
+      ...mounts.flatMap((dir) => ['--bind', visible(dir), map(dir)]),
       '--tmpfs',
-      stage,
+      visible(stage),
       '--chdir',
       map(cwd),
       '--',
     ];
-    return { entry, args, executable: map(game.executable), cwd: parent };
+    return { entry, args, executable: map(game.executable), cwd: local ? '/' : parent };
   }
 
   async function finish(gameId, entry) {
@@ -488,11 +503,23 @@ function storeFor(data, home) {
       await fs.unlink(record);
     } else {
       const { stdout } = await exec('/usr/bin/du', ['-sb', '--', writes]);
-      await fs.writeFile(record + '.tmp', JSON.stringify({ ...entry, bytes: parseInt(stdout, 10) }), {
-        mode: 0o600,
-        flag: 'wx',
-      });
+      const recovery = await require('./mod-recovery.cjs')
+        .candidates(writes)
+        .catch(() => []);
+      await fs.writeFile(
+        record + '.tmp',
+        JSON.stringify({ ...entry, recovery, bytes: parseInt(stdout, 10) }),
+        {
+          mode: 0o600,
+          flag: 'wx',
+        }
+      );
       await fs.rename(record + '.tmp', record);
+      return (await require('./mod-recovery.cjs')
+        .hasChanges(entry, recovery)
+        .catch(() => true))
+        ? recovery.filter((file) => file.save).length
+        : 0;
     }
   }
   async function recover(game) {
@@ -506,7 +533,9 @@ function storeFor(data, home) {
     for (const entry of await listSessions(game.id)) {
       if (
         entry.bytes !== undefined ||
-        path.dirname(entry.stage) !== path.dirname(game.firejail?.privateDir || '')
+        ![path.dirname(game.firejail?.privateDir || ''), game.firejail?.privateDir].includes(
+          path.dirname(entry.stage)
+        )
       )
         continue;
       await finish(game.id, entry).catch((e) => console.warn('Mods:', e.message));

@@ -2,7 +2,7 @@
 
 **Your Windows game library on Linux.** Install games with Wine or Proton, keep a working setup for each title and launch them from one place. Free and open source, with no WineRift account required.
 
-[Polski](README.pl.md) · **[Download beta v0.1.0-beta.3](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.3)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Polski](README.pl.md) · **[Download beta v0.1.0-beta.4](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **[Website](https://breathworklabs.github.io/winerift/)** · [Watch the 48-second tour](https://breathworklabs.github.io/winerift/#demo) · [Compare launchers](docs/COMPARISON.md)
 
@@ -50,7 +50,7 @@ Sort by last launch to return to a game you paused, or by playtime to see which 
 
 ### What the beta connects to
 
-The **0.1.0-beta.3 preview packages** block Steam library lookups, artwork, publisher news and HowLongToBeat requests, even if a previous installation enabled them. The source build offers these services as opt-ins. Games, installers, browser links and runtime downloads can still use the network.
+The **0.1.0-beta.4 preview packages** block Steam library lookups, artwork, publisher news and HowLongToBeat requests, even if a previous installation enabled them. The source build offers these services as opt-ins. Games, installers, browser links and runtime downloads can still use the network. WineRift checks GitHub for updates at startup at most once every 24 hours. You can turn this off under **Settings → System and updates**.
 
 Your library and session history stay on your computer, normally in `~/.config/wine-game-manager`. Keep a separate backup of your prefixes and saves, which can live elsewhere.
 

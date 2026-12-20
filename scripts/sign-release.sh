@@ -9,7 +9,7 @@ if [[ -t 0 ]]; then export GPG_TTY=$(tty); fi
 identity='BartSo <hello@breathworklabs.com>'
 # Only sign the named build artifacts. Do not regenerate a modified manifest.
 version=$(node -p "require('../package.json').version")
-revision=${DEB_REVISION:-8}
+revision=${DEB_REVISION:-9}
 [[ $revision =~ ^[1-9][0-9]*$ ]]
 files=("wine-game-manager_${version}-${revision}_amd64.deb"
   "WineRift-$version-x86_64.AppImage" "WineRift-$version-runtime-sources.tar.gz"

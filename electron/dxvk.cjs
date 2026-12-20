@@ -376,7 +376,12 @@ async function installDxvk(
         verb,
       ];
       progress('install');
-      await run(firejailPath, args, { cwd: privateDir, env: process.env, timeoutMs, spawnProcess });
+      await run(firejailPath, await require('./private-home.cjs').guarded(args, privateDir), {
+        cwd: privateDir,
+        env: process.env,
+        timeoutMs,
+        spawnProcess,
+      });
       progress('inspect');
       const after = await inspectDxvk(game, tools);
       if (!after.detected || (release && (!after.canUpdate || after.version !== release.version)))

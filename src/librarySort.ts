@@ -1,4 +1,4 @@
-export const sortModes = ['default', 'playtime', 'recent', 'updates'] as const;
+export const sortModes = ['default', 'playtime', 'recent', 'updates', 'disk'] as const;
 export type LibrarySort = (typeof sortModes)[number];
 export function readSort(value: string | null): LibrarySort {
   return sortModes.find((mode) => mode === value) ?? 'default';
@@ -8,10 +8,12 @@ export function sortLibrary<T extends { id: string; playtimeSeconds?: number }>(
   games: T[],
   mode: LibrarySort,
   launches: Record<string, number>,
-  updates: Record<string, string>
+  updates: Record<string, string>,
+  disk: Record<string, number> = {}
 ): T[] {
   if (mode === 'default') return games;
   const score = (game: T) => {
+    if (mode === 'disk') return Number.isFinite(disk[game.id]) ? disk[game.id] : -1;
     if (mode === 'updates') return updates[game.id] ? 1 : 0;
     const n = mode === 'recent' ? launches[game.id] : game.playtimeSeconds;
     return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;

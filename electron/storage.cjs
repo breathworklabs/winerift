@@ -50,10 +50,46 @@ async function disposable(dir, kind) {
     return false;
   }
 }
-async function inventory(games, saves, modStore) {
+async function managedFolders(game, modStore) {
+  const priv = game.firejail?.privateDir;
+  if (!game.wizardManaged || !priv || !path.isAbsolute(priv) || priv === '/') return [];
+  const folders = [{ kind: 'mods', file: modStore.location(game.id), label: '' }];
+  for (const entry of await modStore.listSessions(game.id)) {
+    if (
+      !Number.isSafeInteger(entry?.bytes) ||
+      typeof entry.stage !== 'string' ||
+      !/^[a-f0-9-]{36}$/.test(entry.id) ||
+      !/^\.wgm-mods-[A-Za-z0-9]{6}$/.test(path.basename(entry.stage)) ||
+      ![path.dirname(priv), priv].includes(path.dirname(entry.stage))
+    )
+      continue;
+    folders.push({
+      kind: 'session',
+      file: entry.stage,
+      label: entry.created,
+      session: entry.id,
+      canRemove: true,
+    });
+  }
+  if (game.winePrefix !== path.join(priv, 'prefix')) return folders;
+  const dirs = await fs.readdir(priv, { withFileTypes: true }).catch(() => []);
+  for (const item of dirs) {
+    if (!item.isDirectory() || !/^\.dxvk-(backup|update-[1-9]\d{0,7})$/.test(item.name)) continue;
+    const target = path.join(priv, item.name);
+    folders.push({
+      kind: 'dxvk',
+      file: target,
+      label: item.name,
+      canRemove: item.name.startsWith('.dxvk-update-'),
+    });
+  }
+  return folders;
+}
+async function inventory(games, saves, modStore, only) {
   const items = [];
   async function add(game, kind, file, label, removable = false, session) {
     try {
+      if (only && only.file !== file) return;
       const bytes = await size(file);
       const stat = await fs.lstat(file, { bigint: true });
       const id = createHash('sha256')
@@ -75,44 +111,22 @@ async function inventory(games, saves, modStore) {
     }
   }
   for (const game of games) {
-    const priv = game.firejail?.privateDir;
+    if (only && (only.kind === 'save' || game.id !== only.gameId)) continue;
     const prefix = game.protonCompatDataPath || game.winePrefix;
     if (prefix) await add(game, 'prefix', prefix, prefix);
-    if (!game.wizardManaged || !priv || !path.isAbsolute(priv) || priv === '/') continue;
-    await add(game, 'mods', modStore.location(game.id), '');
-    for (const entry of await modStore.listSessions(game.id)) {
-      if (
-        !Number.isSafeInteger(entry?.bytes) ||
-        typeof entry.stage !== 'string' ||
-        !/^[a-f0-9-]{36}$/.test(entry.id) ||
-        !/^\.wgm-mods-[A-Za-z0-9]{6}$/.test(path.basename(entry.stage)) ||
-        path.dirname(entry.stage) !== path.dirname(priv)
-      )
-        continue;
-      await add(
-        game,
-        'session',
-        entry.stage,
-        entry.created,
-        await disposable(entry.stage, 'session'),
-        entry.id
-      );
-    }
-    if (game.winePrefix !== path.join(priv, 'prefix')) continue;
-    const dirs = await fs.readdir(priv, { withFileTypes: true }).catch(() => []);
-    for (const item of dirs) {
-      if (!item.isDirectory() || !/^\.dxvk-(backup|update-[1-9]\d{0,7})$/.test(item.name)) continue;
-      const target = path.join(priv, item.name);
-      await add(
-        game,
-        'dxvk',
-        target,
-        item.name,
-        item.name.startsWith('.dxvk-update-') && (await disposable(target, 'dxvk'))
-      );
+    for (const { kind, file, label, session, canRemove } of await managedFolders(game, modStore)) {
+      if (only && file !== only.file) continue;
+      await add(game, kind, file, label, !!canRemove && (await disposable(file, kind)), session);
     }
   }
-  for (const item of await saves.history()) {
+  let backups = [];
+  if (!only) backups = await saves.history();
+  else if (only.kind === 'save') {
+    const id = path.basename(only.file);
+    const data = await saves.read(id);
+    backups = [{ ...data, id }];
+  }
+  for (const item of backups) {
     if (item.reason !== 'damaged')
       await add(
         { id: item.gameId, name: item.gameName },
@@ -140,6 +154,7 @@ async function inventory(games, saves, modStore) {
   return items.sort((a, b) => b.bytes - a.bytes);
 }
 function registerStorage({
+  app,
   ipcMain,
   readLibrary,
   modStore,
@@ -151,9 +166,26 @@ function registerStorage({
   verifyGameStopped,
   uiText,
 }) {
-  const list = async () => inventory((await readLibrary()).games, saves, modStore);
+  const usage = require('./game-usage.cjs').createGameUsage({
+    app,
+    readLibrary,
+    saves,
+    folders: (game) => managedFolders(game, modStore),
+  });
+  ipcMain.handle('storage:summary', usage.summary);
+  ipcMain.handle('storage:game', (_, id, refresh) =>
+    usage(id, refresh === 'cached' ? 'cached' : refresh === true)
+  );
+  const candidates = new Map();
+  const list = async (only) => inventory((await readLibrary()).games, saves, modStore, only);
+  const refresh = async () => {
+    const rows = await list();
+    candidates.clear();
+    for (const row of rows) if (row.removable) candidates.set(row.id, row);
+    return rows;
+  };
   ipcMain.handle('storage:list', async () =>
-    (await list()).map(({ id, kind, name, label, bytes, removable }) => ({
+    (await refresh()).map(({ id, kind, name, label, bytes, removable }) => ({
       id,
       kind,
       name,
@@ -166,10 +198,35 @@ function registerStorage({
     'storage:trash',
     gate.write((_, id) =>
       serializeLibrary(async () => {
-        const item = (await list()).find((i) => i.id === id && i.removable);
+        const cached = candidates.get(id);
+        if (!cached) throw invalid();
+        const item = (await list(cached)).find((i) => i.id === id && i.removable);
         if (!item) throw invalid();
-        const message = uiText('Przenieść do kosza?', 'Move to trash?');
+        await saves.ensureReady?.(item.kind === 'save' ? undefined : item.gameId);
+        const changed = async () => {
+          if (item.kind !== 'session') return false;
+          const session = (await modStore.listSessions(item.gameId)).find(
+            (s) => s.id === item.session && s.stage === item.file
+          );
+          if (!session) throw invalid();
+          return require('./mod-recovery.cjs')
+            .hasChanges(session)
+            .catch(() => true);
+        };
+        const risk = await changed();
+        const message = risk
+          ? uiText(
+              'Możesz utracić postęp w grze. Przenieść sesję do kosza?',
+              'You may lose game progress. Move session to trash?'
+            )
+          : uiText('Przenieść do kosza?', 'Move to trash?');
         const detail =
+          (risk
+            ? uiText(
+                'Sesja może zawierać inne zapisy niż folder gry. Sprawdź je w zakładce Mody przed usunięciem.',
+                'Session saves may differ from game files. Review them on the Mods tab before removal.'
+              ) + '\n\n'
+            : '') +
           item.name +
           '\n' +
           item.file +
@@ -187,11 +244,14 @@ function registerStorage({
           defaultId: 1,
         });
         if (answer.response !== 0) return false;
-        const current = (await list()).find((i) => i.id === id && i.removable);
+        const current = (await list(item)).find((i) => i.id === id && i.removable);
         if (!current || current.file !== item.file || current.bytes !== item.bytes) throw invalid();
         if (!(await verifyGameStopped()))
           throw new Error('Zamknij gry, Wine, Proton i Firejail przed zmianą zapisów.');
+        if (!risk && (await changed())) throw invalid();
         await shell.trashItem(item.file);
+        await require('./game-usage.cjs').markUsageDirty(app, item.gameId);
+        candidates.delete(id);
         if (item.session) await modStore.forgetSession(item.gameId, item.session);
         return true;
       })

@@ -118,9 +118,26 @@ function inspectLaunchScript(script) {
     workingDirectoryHint,
     executableHints: uniqueExecutables,
     executablePathHint,
+    prefixHint:
+      gameHome && path.isAbsolute(gameHome) && hasPrivateGameHome
+        ? path.join(
+            gameHome,
+            script.match(/STEAM_COMPAT_DATA_PATH="\$HOME\/([\w-]+)"/)?.[1]?.concat('/pfx') || 'prefix'
+          )
+        : undefined,
     confidence: gameHome && name && uniqueExecutables.length ? 'partial' : 'limited',
     note: 'To są wskazówki odczytane ze składni skryptu. Skrypt nie był wykonywany, a zmienne i logika powłoki nie są rozwijane.',
   };
 }
 
-module.exports = { inspectLaunchScript };
+async function readScriptProfile(file, home) {
+  const fs = require('node:fs/promises');
+  const scriptsDir = await fs.realpath(path.join(home, '.local/bin'));
+  const script = await fs.realpath(file);
+  if (!script.startsWith(scriptsDir + path.sep))
+    throw new Error('Skrypt znajduje się poza katalogiem ~/.local/bin.');
+  const stat = await fs.stat(script);
+  if (!stat.isFile() || stat.size > 256000) throw new Error('Skrypt jest zbyt duży do analizy.');
+  return inspectLaunchScript(await fs.readFile(script, 'utf8'));
+}
+module.exports = { inspectLaunchScript, readScriptProfile };

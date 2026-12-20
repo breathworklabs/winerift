@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
 const { withProfileBackup } = require('./profile-backup.cjs');
 const { validateGames } = require('./library-history.cjs');
-function registerLibrary({ app, ipcMain }) {
+function registerLibrary({ app, ipcMain, beforeEdit }) {
   const DATA_FILE = () => path.join(app.getPath('userData'), 'library.json');
   const MENU_FILE = path.join(app.getPath('home'), '.local/bin/gry-wine-menu');
   let libraryQueue = Promise.resolve();
@@ -42,6 +42,13 @@ function registerLibrary({ app, ipcMain }) {
     if (typeof expectedRevision !== 'string' || expectedRevision !== current.revision)
       throw new Error('Biblioteka została zmieniona. Odśwież widok przed zapisem.');
     validateGames(data);
+    if (beforeEdit) {
+      const byId = new Map(data.games.map((g) => [g.id, g]));
+      for (const old of current.games) {
+        const next = byId.get(old.id);
+        if (!next || JSON.stringify(next) !== JSON.stringify(old)) await beforeEdit(old, next);
+      }
+    }
     const existingById = new Map(current.games.map((game) => [game.id, game]));
     const mergedGames = data.games.map((game) => {
       const previous = existingById.get(game.id);

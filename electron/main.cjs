@@ -21,7 +21,20 @@ ipcMain.on('ui:set-language', (_event, language) => {
 });
 const uiText = (pl, en) => (uiLanguage === 'en' ? en : pl);
 const { readLibrary, writeLibraryUnlocked, serializeLibrary, DATA_FILE } =
-  require('./library.cjs').registerLibrary({ app, ipcMain });
+  require('./library.cjs').registerLibrary({
+    app,
+    ipcMain,
+    async beforeEdit(previous, next) {
+      if (!next && (playtime.pending(previous.id) || running.has(previous.id)))
+        throw Error(
+          uiText(
+            'Zakończ grę i zapisz czas gry przed usunięciem.',
+            'Stop the game and save its playtime before removal.'
+          )
+        );
+      await saves.ensureReady(previous.id);
+    },
+  });
 const policy = require('./integrations.cjs').integrations(
   app.getPath('userData'),
   globalThis.fetch,
@@ -40,13 +53,19 @@ const { registerReshadeIpc } = require('./reshade-ipc.cjs');
 const { graphicsGate, registerGraphics } = require('./graphics.cjs');
 const gate = graphicsGate();
 async function verifyGameStopped() {
-  if (running.size) return false;
-  try {
-    await require('./reshade-process-guard.cjs').assertNoWineActivity();
-    return running.size === 0;
-  } catch {
-    return false;
+  const status = await require('./reshade-process-guard.cjs').inspectWineActivity();
+  if (status.uncertain)
+    throw new Error(
+      uiText('Nie udało się sprawdzić aktywnych procesów.', 'Unable to verify running processes.')
+    );
+  if (status.active || running.size) {
+    const processes = status.processes.slice(0, 8).map((p) => p.comm + ' (PID ' + p.pid + ')');
+    if (!processes.length) processes.push(...[...running.values()].map((s) => 'PID ' + s.pid));
+    throw new Error(
+      uiText('Zamknij aktywne procesy gry', 'Close active game processes') + ' — ' + processes.join(', ')
+    );
   }
+  return true;
 }
 require('./wizard-runtime.cjs').loadRoot?.(app.getPath('userData'), app.getPath('home'));
 require('./runtime-manager.cjs').registerRuntimes({
@@ -58,12 +77,15 @@ require('./runtime-manager.cjs').registerRuntimes({
   uiText,
   verifyGameStopped,
 });
+const saves = require('./save-backups.cjs').createSaveStore(app.getPath('userData'), app.getPath('home'));
 require('./mod-ipc.cjs').registerMods({
+  app,
   ipcMain,
   dialog,
   shell,
   gate,
   store: modStore,
+  saves,
   readLibrary,
   verifyGameStopped,
   uiText,
@@ -74,12 +96,13 @@ registerReshadeIpc(ipcMain, {
   guardWrite: gate.write,
 });
 registerGraphics(ipcMain, {
+  app,
   readLibrary,
   verifyGameStopped,
   gate,
   presetLibrary: path.join(app.getPath('userData'), 'presets'),
 });
-const saves = require('./save-backups.cjs').createSaveStore(app.getPath('userData'), app.getPath('home'));
+
 const snapshots = require('./library-history.cjs');
 ipcMain.handle('library:history', () => snapshots.history(DATA_FILE()));
 ipcMain.handle(
@@ -88,6 +111,28 @@ ipcMain.handle(
     serializeLibrary(async () => {
       const file = DATA_FILE();
       const data = await snapshots.snapshot(file, id);
+      let preview;
+      try {
+        const before = await readLibrary();
+        const { added, removed, changed } = snapshots.compare(before, data);
+        preview = [
+          [uiText('Dodane', 'Added'), added],
+          [uiText('Usunięte', 'Removed'), removed],
+          [uiText('Zmienione', 'Changed'), changed],
+        ]
+          .map(
+            ([title, names]) =>
+              title +
+              ' (' +
+              names.length +
+              ')  ' +
+              names.slice(0, 8).join(', ') +
+              (names.length > 8 ? ' …' : '')
+          )
+          .join('\n');
+      } catch {
+        preview = uiText('Nie można porównać uszkodzonej biblioteki.', 'Cannot compare the damaged library.');
+      }
       const answer = await dialog.showMessageBox({
         type: 'warning',
         defaultId: 1,
@@ -100,12 +145,17 @@ ipcMain.handle(
           uiText(
             ' gier. Zmieni to wpisy, ustawienia i czas gry. Pliki gier pozostaną na dysku.',
             ' games. Entries, settings and playtime will change. Game files will stay on disk.'
-          ),
+          ) +
+          '\n\n' +
+          preview,
         buttons: [uiText('Przywróć', 'Restore'), uiText('Anuluj', 'Cancel')],
       });
       if (answer.response !== 0) return false;
       if (!(await verifyGameStopped()))
         throw new Error('Zamknij gry, Wine, Proton i Firejail przed zmianą zapisów.');
+      if (playtime.outstanding().length)
+        throw new Error(uiText('Najpierw ponów zapis czasu gry.', 'Retry saving playtime first.'));
+      await saves.ensureReady();
       await snapshots.saveLibraryFile(file, data, { restore: true });
       return true;
     })
@@ -127,9 +177,16 @@ const services = {
 };
 require('./installation-ipc.cjs').registerInstallations(services);
 require('./storage.cjs').registerStorage({ ...services, modStore, saves, verifyGameStopped });
-require('./save-ipc.cjs').registerSaves({ ...services, saves, verifyGameStopped });
-const { recoverGames } = require('./launch-ipc.cjs').registerLaunch({
+require('./save-ipc.cjs').registerSaves({
+  modStore,
   ...services,
+  saves,
+  verifyGameStopped,
+  pendingPlaytime: (id) => playtime.pending(id),
+});
+const { recoverGames, playtime } = require('./launch-ipc.cjs').registerLaunch({
+  ...services,
+  onSessionsChanged,
   saves,
   modStore,
   DATA_FILE,
@@ -200,15 +257,6 @@ ipcMain.handle(
       const assets = await sourceReShade(source);
       if (!assets)
         throw new Error('Nie znaleziono kompletnej instalacji ReShade i aktywnego presetu w grze źródłowej.');
-      const verifyGameStopped = async () => {
-        if (running.size) return false;
-        try {
-          await require('./reshade-process-guard.cjs').assertNoWineActivity();
-          return running.size === 0;
-        } catch {
-          return false;
-        }
-      };
       const api = await import('../src/main/reshade.ts');
       const targetExe = await gameBinary(target.executable);
       if ((await api.inspectReShade(targetExe)).installed)
@@ -405,18 +453,30 @@ ipcMain.handle('game:repair-exe', async (_event, id) => {
 ipcMain.handle('game:script-profile', async (_event, id) => {
   const game = (await readLibrary()).games.find((item) => item.id === id);
   if (!game?.launchScript) throw new Error('Gra nie ma skryptu uruchamiającego.');
-  const scriptsDir = await fs.realpath(path.join(app.getPath('home'), '.local/bin'));
-  const script = await fs.realpath(game.launchScript);
-  if (!script.startsWith(scriptsDir + path.sep))
-    throw new Error('Skrypt znajduje się poza katalogiem ~/.local/bin.');
-  const stat = await fs.stat(script);
-  if (stat.size > 256000) throw new Error('Skrypt jest zbyt duży do analizy.');
-  return require('./script-profile.cjs').inspectLaunchScript(await fs.readFile(script, 'utf8'));
+  return require('./script-profile.cjs').readScriptProfile(game.launchScript, app.getPath('home'));
 });
+function onSessionsChanged() {
+  tools.updateTray();
+  if (!running.size && !BrowserWindow.getAllWindows().length && app.isReady()) {
+    if (playtime.outstanding().some((e) => e.volatile)) openWindow();
+    else if (!gate.busy()) app.quit();
+  }
+}
+function openWindow() {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) {
+    createWindow();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+const tools = require('./desktop-tools.cjs').registerDesktop({ ...services, playtime, openWindow, saves });
 function createWindow() {
+  const state = require('./window-state.cjs').windowState(app, require('electron').screen);
   const win = new BrowserWindow({
-    width: 1439,
-    height: 970,
+    ...state.bounds,
     icon: path.join(__dirname, '../public/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -424,6 +484,31 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+  state.track(win);
+  win.on('close', (event) => {
+    if (gate.busy()) {
+      event.preventDefault();
+      dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        message: uiText(
+          'Trwa instalacja, kopiowanie lub zmiana plików. Poczekaj na zakończenie albo anuluj operację w aplikacji.',
+          'Installation, copying or file changes are in progress. Wait for completion or cancel inside the app.'
+        ),
+      });
+    } else if (playtime.outstanding().some((e) => e.volatile)) {
+      const answer = dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        defaultId: 0,
+        cancelId: 0,
+        buttons: [uiText('Wróć', 'Go back'), uiText('Zamknij mimo to', 'Close anyway')],
+        message: uiText(
+          'Czas gry jest tylko w pamięci. Zamknięcie spowoduje jego utratę.',
+          'Unsaved playtime is only in memory. Closing will lose it.'
+        ),
+      });
+      if (answer !== 1) event.preventDefault();
+    }
   });
   // External links go through the allowlisted IPC handler, never the privileged UI.
   win.webContents.on('will-prevent-unload', (event) => {
@@ -451,15 +536,11 @@ app.whenReady().then(async () => {
     app.quit();
     return;
   }
-  app.on('second-instance', () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (!win) {
-      createWindow();
-      return;
-    }
-    if (win.isMinimized()) win.restore();
-    win?.focus();
+  app.on('second-instance', (_, argv) => {
+    openWindow();
+    tools.requestGame(argv);
   });
+  tools.requestGame(process.argv);
   app.on('window-all-closed', () => {
     if (!running.size) app.quit();
   });
@@ -489,10 +570,32 @@ app.whenReady().then(async () => {
     console.error('Nie można odzyskać sesji kreatora:', error);
   }
   await recoverGames();
+  await tools.init();
   try {
     const library = await readLibrary();
-    if (await verifyGameStopped())
-      for (const game of library.games.filter((g) => g.wizardManaged)) await modStore.recover(game);
+    const interrupted = await saves.pendingGames(library.games);
+    const stopped = await verifyGameStopped().catch(() => false);
+    for (const game of library.games) {
+      if (interrupted.has(game.id)) {
+        try {
+          if (stopped && (await saves.recover(game)))
+            await require('./game-usage.cjs').markUsageDirty(app, game.id);
+          await saves.ensureReady(game.id);
+        } catch (error) {
+          console.warn(error.message);
+          dialog.showErrorBox(
+            game.name,
+            uiText(
+              'Nie ukończono przywracania zapisów. Zamknij gry i uruchom ponownie WineRift. Jeśli problem się powtórzy, sprawdź pliki zapisów.',
+              'Save recovery incomplete. Close games and restart WineRift. If this persists, inspect your save files.'
+            )
+          );
+          continue;
+        }
+      }
+      if (stopped && game.wizardManaged)
+        await modStore.recover(game).catch((error) => console.warn(error.message));
+    }
   } catch (e) {
     console.warn(e.message);
   }

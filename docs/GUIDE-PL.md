@@ -6,6 +6,22 @@ Lokalna aplikacja Electron, React i TypeScript do uruchamiania gier Wine i Firej
 
 Kod projektu udostępniany jest na [licencji MIT](../LICENSE). [Informacje o zależnościach](../THIRD_PARTY_NOTICES.txt) można odtworzyć poleceniem `node scripts/notices.cjs`. Do uruchomienia narzędzi użyj Node.js 24 i `npm ci`. W razie potrzeby zainstaluj binaria Electrona poleceniem `npx --no-install install-electron`.
 
+## Skróty, diagnostyka i aktualizacje
+
+Kliknij prawym przyciskiem okładkę lub nazwę gry na pasku bocznym. Z menu możesz uruchomić grę, przejść do konfiguracji lub zapisów, zmienić ulubione oraz utworzyć skrót na pulpicie albo w menu aplikacji. Skrót uruchamia grę z bieżącą konfiguracją WineRift. Na GNOME może być konieczne wybranie **Zezwól na uruchamianie**. Po przeniesieniu AppImage lub zmianie nazwy gry ponownie wybierz utworzenie skrótu. WineRift aktualizuje własne skróty i chroni ręczne poprawki. Przy starszych skrótach bez sumy kontrolnej może poprosić o potwierdzenie.
+
+Z tego samego menu otworzysz folder gry, prefix, zapisy lub logi w systemowym menedżerze plików. Jeśli WineRift zgłasza brak dysku, sprawdź pokazaną ścieżkę i po podłączeniu nośnika wróć do okna aplikacji. W przypadku starszych skryptów aplikacja odczytuje rozpoznane stałe ścieżki bez uruchamiania skryptu.
+
+WineRift zapamiętuje rozmiar i pozycję okna przy zamykaniu. Jeśli używany wcześniej ekran jest niedostępny, okno otworzy się na głównym monitorze.
+
+W **Ustawieniach → System i aktualizacje** możesz włączyć ikonę w zasobniku na czas gry, jeśli środowisko graficzne obsługuje takie ikony. **Diagnostyka komputera** odczytuje lokalne informacje o środowiskach i grafice. Szczegóły GPU i Vulkan mogą wymagać narzędzi `lspci` i `vulkaninfo`.
+
+Przy starcie WineRift sprawdza wydania na GitHubie, jeśli od ostatniej próby minęły co najmniej 24 godziny. Gdy jest nowsza wersja, w prawym górnym rogu pojawia się powiadomienie z numerami obu wersji. Wybierz **Otwórz wydanie**, aby zobaczyć paczki w przeglądarce, albo **×**, aby zamknąć powiadomienie. Aktualizację instalujesz samodzielnie.
+
+Wersję aplikacji i czas ostatniej próby sprawdzenia znajdziesz w sekcji **System i aktualizacje**. Automatyczne sprawdzanie wyłączysz w **Ustawieniach → System i aktualizacje**. Przycisk **Sprawdź aktualizacje WineRift** działa również po wyłączeniu tej opcji i po nieudanej próbie, np. w razie braku internetu.
+
+Jeżeli gra zakończy się w tle i nie uda się utrwalić czasu sesji, WineRift otworzy okno z ostrzeżeniem. Zwolnij miejsce lub podłącz dysk i wybierz **Ponów zapis**. Do chwili zapisania wyniku usunięcie gry jest zablokowane. Gdy czas jest tylko w pamięci, wymuszenie zamknięcia aplikacji spowoduje utratę tego wyniku.
+
 ## Pakiety Linux x86-64
 
 [Instrukcja instalacji i usuwania](../packaging/INSTALL-PL.md) · [Budowanie i wyniki testów](PACKAGING.md)
@@ -72,7 +88,7 @@ Po kompilacji uruchom `xvfb-run -a node scripts/smoke-delete.cjs`. Test używa o
 
 ## Gotowa gra z katalogu domowego
 
-W kreatorze wybierz istniejący EXE i katalog konfiguracji poza HOME. W oknie wyboru folderu wskaż katalog zawierający wyłącznie grę, razem z danymi i podkatalogami. Jeśli EXE jest w podfolderze `bin`, wybierz folder nadrzędny gry. Nie wskazuj całego katalogu pobierania.
+W kreatorze wybierz istniejący EXE i wbudowany katalog `~/Games/Wine` albo lokalizację poza HOME. W oknie wyboru folderu wskaż katalog zawierający wyłącznie grę, razem z danymi i podkatalogami. Jeśli EXE jest w podfolderze `bin`, wybierz folder nadrzędny gry. Nie wskazuj całego katalogu pobierania.
 
 Sprawdź rozmiar oraz ścieżki i wybierz **Kopiuj grę**. Kopia trafi do podkatalogu `game` w nowym katalogu konfiguracji. To jej używa menedżer. Zmiany i aktualizacje w oryginale nie synchronizują się z kopią. Foldery z dowiązaniami lub plikami specjalnymi są blokowane. Instalatory EXE i sam Proton nadal wymagają lokalizacji poza HOME.
 
@@ -96,14 +112,26 @@ Przy zamknięciu gry z Protonem w ciągu 15 sekund aplikacja sprawdza log pod k�
 
 1. Otwórz **Karta gry → Zapisy → Pokaż pliki**. Sprawdź listę przed pierwszą kopią. Menedżer szuka typowych katalogów i rozszerzeń plików w profilach Wine i Protona oraz przy EXE. W przypadku skryptów odczytuje rozpoznane ścieżki bez uruchamiania skryptu.
 2. Jeżeli czegoś brakuje, kliknij **Wybierz folder**. Wskaż katalog zawierający wyłącznie zapisy danej gry. Kopia obejmie też wszystkie zwykłe pliki w jego podkatalogach. Możesz wskazać jeden dodatkowy folder. **Odłącz folder** usuwa powiązanie bez kasowania plików.
-3. Zamknij gry, Wine, Proton i Firejail. Wybierz **Utwórz kopię**. Sprawdź datę, liczbę plików i rozmiar w historii.
+3. Zamknij gry, Wine, Proton i Firejail. Wybierz **Utwórz kopię**. Sprawdź datę, liczbę plików i rozmiar w historii. Opcja **Sprawdź kopię** weryfikuje manifest, rozmiary i sumy kontrolne plików bez przywracania.
 4. Aby wrócić do poprzedniego stanu, wybierz **Przywróć** obok kopii i potwierdź. Menedżer sprawdzi sumy SHA-256, zabezpieczy aktualnie wykryte zapisy i zastąpi pliki z kopii w pierwotnych lokalizacjach. Dodatkowe pliki, których nie ma w kopii, pozostaną na miejscu. Jeśli kopia zawierała ręcznie wskazany folder, musi być nadal podłączony.
+
+Jeżeli aplikacja zamknie się podczas przywracania, zamknij gry i uruchom WineRift ponownie. Aplikacja wycofa niedokończoną podmianę plików lub posprząta po zakończonej operacji. Jeżeli zawartość plików zmieniła się poza aplikacją, odzyskiwanie się zatrzyma. Zachowaj wówczas kopię katalogu zapisów i dziennika w `save-backups` przed dalszymi zmianami.
 
 **Przed usunięciem** menedżer automatycznie kopiuje wykryte pliki, gdy przenosisz katalog gry lub prefix do kosza. Błąd kopiowania zatrzymuje operację. Przy pustej liście zobaczysz ostrzeżenie o usuwaniu bez kopii. Samo usunięcie wpisu z biblioteki nie tworzy kopii.
 
 **Po reinstalacji** dodaj grę do biblioteki, następnie otwórz **Ustawienia → Kopie zapisów wszystkich gier**. Wybierz grę docelową i kliknij **Przywróć do gry** przy odpowiedniej kopii. Przed potwierdzeniem porównaj ścieżki. Program najpierw zabezpieczy aktualne zapisy. Gdy starej kopii nie da się dopasować, wskaż wydzielony folder zapisów albo użyj **Otwórz folder** i sprawdź ścieżki w `manifest.json`. Skanowanie obejmuje również katalog projektu Unreal z `Saved/SaveGames` przy rozpoznanym pliku Shipping.
 
-**Historia biblioteki** w ustawieniach zawiera do pięciu poprzednich wersji biblioteki, w tym ścieżki, ustawienia i czas gry. Przywrócenie nie odtwarza usuniętych plików gry. W sekcji **Miejsce na dysku** wybierz **Sprawdź zajęte miejsce**. Do kosza można przenieść wybraną kopię zapisów, pozostałości zakończonej sesji modów lub kopię aktualizacji DXVK. Podstawowa kopia DXVK jest chroniona.
+Przy zmianie Wine na Proton lub odwrotnie najpierw uruchom grę i zamknij ją, aby utworzyć profil docelowy. WineRift dopasuje katalog `steamuser` lub profil użytkownika Wine. Jeżeli korzystasz z ręcznie wskazanego folderu, wybierz także folder docelowy w nowej grze.
+
+**Miejsce na dysku** na dole zakładki **Przegląd** pokazuje ostatni pomiar dla wybranej gry. Przy jednej kategorii widzisz tylko nagłówek z rozmiarem i przyciskiem **Odśwież**. Najedź na rozmiar, aby zobaczyć nazwę kategorii i datę pomiaru. Pierwszy pomiar zaczyna się, gdy sekcja pojawi się na ekranie. Wynik i data pozostają zapisane lokalnie po zamknięciu aplikacji. Po zmianie plików, zapisów lub modów wybierz **Odśwież**. Zmiana ścieżki instalacji, EXE, skryptu lub prefixu w bibliotece powoduje nowy pomiar przy kolejnym wyświetleniu sekcji.
+
+Jeśli gra jest zainstalowana w prefixie, ich łączny rozmiar znajdziesz pod nazwą **Gra i prefix**. Przy istniejącym EXE bez wskazanego katalogu instalacji **Folder EXE** oznacza rozmiar folderu zawierającego program. Może nie uwzględniać danych z sąsiednich katalogów. Pasek pokazuje udział poszczególnych składników w zajętym miejscu. Kopie zapisów, mody, sesje modów i kopie DXVK są wyszczególnione, gdy aplikacja rozpoznaje ich lokalizacje.
+
+W **Ustawieniach → Miejsce na dysku** zobaczysz sumę ostatnich pomiarów, podział według punktów montowania i gry od największej. Kreska oznacza brak pomiaru. **Odśwież pomiary gier** mierzy gry po kolei. **Przerwij** kończy pracę po bieżącej grze. Jeśli dysk jest niedostępny, pozostaje poprzedni wynik. Dla starszego pomiaru bez informacji o dysku wybierz odświeżenie. Suma uwzględnia pomiary poszczególnych gier, więc współdzielone pliki mogą zostać policzone wielokrotnie.
+
+W bibliotece wybierz sortowanie **Najwięcej miejsca na dysku**. Sortowanie korzysta wyłącznie z zapamiętanych rozmiarów. Gry bez pomiaru znajdziesz na końcu. Po zmianach modów, zapisów lub DXVK WineRift może oznaczyć wynik jako nieaktualny. Odśwież wybraną grę w **Przeglądzie**.
+
+**Historia biblioteki** w ustawieniach zawiera do pięciu poprzednich wersji biblioteki, w tym ścieżki, ustawienia i czas gry. Przed zatwierdzeniem zobaczysz liczbę dodanych, usuniętych i zmienionych wpisów wraz z przykładami. Przywrócenie nie odtwarza usuniętych plików gry. W sekcji **Miejsce na dysku** wybierz **Sprawdź zajęte miejsce**. Do kosza można przenieść wybraną kopię zapisów, pozostałości zakończonej sesji modów lub kopię aktualizacji DXVK. Podstawowa kopia DXVK jest chroniona.
 
 **Zmiana katalogu gry** wymaga potwierdzenia w zakładce Mody. Sprawdź obie ścieżki przed użyciem **Przypisz mody do nowego katalogu**. Przy zmianie katalogu nowych instalacji w ustawieniach wybierz lokalizację poza katalogiem domowym dla WineHQ i kopii Protona. Istniejące gry pozostają w dotychczasowych lokalizacjach.
 
@@ -172,5 +200,7 @@ Menedżer zapisuje czas rozpoczęcia i długość rozgrywki w pliku biblioteki p
 W grze dodanej przez kreator z Firejail otwórz **Mody** i zrób kopię zapisów. Przeciągnij ZIP lub folder z zaufanego źródła, sprawdź ścieżki i wybierz **Dodaj i włącz**. Przy konflikcie wygrywa ostatni włączony mod na liście. **Graj bez modów** pomija zestaw na jeden start.
 
 Jeśli gra zapisuje postęp w instalacji, sprawdź zakładkę kopii zapisów. WineRift udostępnia grze z modami te same foldery zapisów, np. `Saves`, co przy zwykłym starcie. Dla niestandardowej lokalizacji użyj opcji **Wybierz folder** i wskaż istniejący podkatalog przeznaczony wyłącznie na zapisy. Przy konflikcie z modem lub wykryciu luźnych zapisów poza tymi folderami wybierz **Graj bez modów**. Pozostałe zmiany w instalacji trafiają do sekcji **Zmiany pozostawione przez grę** i nie przechodzą automatycznie do następnej sesji.
+
+Jeżeli podczas pierwszej sesji z modami gra utworzyła zapisy w swojej instalacji, sprawdź **Mody → Zmiany pozostawione przez grę**. Gwiazdka oznacza prawdopodobny zapis. WineRift porównuje też zawartość plików o tej samej nazwie i ostrzega przed wyrzuceniem sesji z różniącymi się zapisami. Wersja w sesji może być starsza od tej w grze. Przy zamkniętej grze wybierz **Przywróć** przy pliku i sprawdź ścieżkę. Przed zastąpieniem rozpoznanego zapisu powstaje kopia. Pozostałe obsługiwane pliki można odzyskać tylko w wolne miejsce. Lista obejmuje do 500 plików na sesję. Kliknięcie daty otwiera cały katalog zmian.
 
 Import wymaga Python 3, a uruchomienie z modami wymaga Bubblewrap z obsługą OverlayFS. Beta obsługuje zasoby, np. tekstury i paczki PAK. Odrzuca DLL, EXE i skrypty. Nie sprawdza zawartości wewnętrznej PAK. Gry uruchamiane z zewnętrznych skryptów pozostają poza obsługą modów. [Wyniki testów i ograniczenia](MODS.md).

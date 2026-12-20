@@ -38,4 +38,7 @@ app.once('browser-window-created', (_, win) => {
     }
   });
 });
+global.fetch = async () => {
+  throw Error('offline');
+};
 require('../electron/main.cjs');

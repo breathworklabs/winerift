@@ -1,3 +1,4 @@
+import { Space } from './DesktopTools';
 import { inPrivateTemp } from './firejailPaths';
 import { tr, localizeError } from './i18n';
 import { FirejailHelp } from './FirejailHelp';
@@ -761,6 +762,7 @@ export function AddGameWizard({
                     >
                       {installDirOverride ? tr('Użyj ścieżki wyliczanej z nazwy') : tr('Zmień katalog…')}
                     </button>
+                    <Space folder={gameDir} />
                     {installDirOverride && (
                       <input
                         aria-label={tr('Katalog gry')}

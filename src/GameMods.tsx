@@ -16,13 +16,21 @@ type Pack = {
 };
 type Preview = Pack & { strip: number; target: string; folders: string[]; conflicts: Conflict[] };
 type State = {
+  pendingSaves: boolean;
   root: string;
   previousRoot?: string;
   warning?: string;
   available: boolean;
   mods: Pack[];
   conflicts: Conflict[];
-  sessions: { id: string; created: number; bytes?: number; mods: string[] }[];
+  sessions: {
+    id: string;
+    root: string;
+    created: number;
+    bytes?: number;
+    recovery?: { name: string; size: number; save: boolean }[];
+    mods: string[];
+  }[];
 };
 export type ModsApi = {
   list: (id: string) => Promise<State>;
@@ -76,6 +84,7 @@ export function GameMods({
   running,
   backup,
   changed,
+  offline,
   vanilla,
 }: {
   api: ModsApi;
@@ -83,6 +92,7 @@ export function GameMods({
   running: boolean;
   backup: () => Promise<boolean>;
   changed: () => void;
+  offline: boolean;
   vanilla: () => void;
 }) {
   const [state, setState] = useState<State>();
@@ -166,7 +176,7 @@ export function GameMods({
         <button className="secondary" disabled={locked} onClick={() => perform('backup')}>
           {tr('Kopia zapisów')}
         </button>
-        <button className="secondary" disabled={locked} onClick={vanilla}>
+        <button className="secondary" disabled={locked || offline} onClick={vanilla}>
           {tr('Graj bez modów')}
         </button>
       </div>
@@ -342,21 +352,52 @@ export function GameMods({
             </div>
           ))}
           {state.sessions.some((s) => s.bytes) && (
-            <details>
+            <details open={state.sessions.some((s) => s.recovery?.some((f) => f.save))}>
               <summary>{tr('Zmiany pozostawione przez grę')}</summary>
               {state.sessions
                 .filter((s) => s.bytes)
                 .map((s) => (
-                  <button
-                    className="secondary"
-                    key={s.id}
-                    disabled={locked}
-                    onClick={() =>
-                      api.change(id, 'open', { id: s.id }).catch((e) => setError(localizeError(e)))
-                    }
-                  >
-                    {new Date(s.created).toLocaleString()} · {s.mods.join(', ')} · {size(s.bytes!)}
-                  </button>
+                  <div key={s.id}>
+                    <button
+                      className="secondary"
+                      disabled={locked}
+                      onClick={() =>
+                        api.change(id, 'open', { id: s.id }).catch((e) => setError(localizeError(e)))
+                      }
+                    >
+                      {new Date(s.created).toLocaleString()} · {s.mods.join(', ')} · {size(s.bytes!)}
+                    </button>
+                    {s.recovery?.map((f) => (
+                      <div className="mod-recovery" key={f.name}>
+                        <code>
+                          {f.save ? '★ ' : ''}
+                          {f.name} · {size(f.size)}
+                        </code>
+                        <button
+                          className="secondary"
+                          disabled={locked || s.root !== state.root}
+                          onClick={async () => {
+                            setBusy(true);
+                            setNotice('');
+                            setError('');
+                            try {
+                              const result = await api.change(id, 'recover', { id: s.id, name: f.name });
+                              if (result) {
+                                setNotice(tr('Przywrócono plik') + ' · ' + f.name);
+                                changed();
+                              }
+                            } catch (e) {
+                              setError(localizeError(e));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          {tr('Przywróć')}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 ))}
             </details>
           )}

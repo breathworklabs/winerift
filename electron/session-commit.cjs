@@ -2,6 +2,7 @@ const sessions = require('./active-session.cjs');
 
 function createSessionCommit(save, store = sessions) {
   const pending = new Map();
+  const volatile = new Set();
 
   async function retry(gameId) {
     const entry = pending.get(gameId);
@@ -10,6 +11,7 @@ function createSessionCommit(save, store = sessions) {
     // addPlaytime deduplicates by startedAt if we crashed after the commit.
     const total = await save({ gameId, startedAt, seconds });
     pending.delete(gameId);
+    volatile.delete(gameId);
     await store.clear(logFile).catch((error) => console.warn(error.message));
     return { id: gameId, recorded: true, seconds, totalSeconds: total, trackingReliable: true };
   }
@@ -21,6 +23,7 @@ function createSessionCommit(save, store = sessions) {
       await store.markCompleted(logFile, startedAt, seconds);
       durable = true;
     } catch (error) {
+      volatile.add(gameId);
       console.warn('Cannot persist completed session:', error.message);
     }
     try {
@@ -41,6 +44,8 @@ function createSessionCommit(save, store = sessions) {
   return {
     finish,
     retry,
+    outstanding: () =>
+      [...pending].map(([id, item]) => ({ id, seconds: item.seconds, volatile: volatile.has(id) })),
     pending: (gameId) => pending.has(gameId),
     restore(gameId, entry) {
       pending.set(gameId, entry);

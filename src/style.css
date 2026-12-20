@@ -1500,13 +1500,17 @@ input[type='checkbox']::before {
   transform: scale(0);
   transition: transform 0.12s ease-in-out;
 }
-input[type='checkbox']:hover:not(:disabled) {
+input[type='checkbox']:enabled:hover:not(:checked) {
   border-color: #86cde5;
   background: #203d4c;
 }
 input[type='checkbox']:checked {
   background: #75c5df;
   border-color: #75c5df;
+}
+input[type='checkbox']:enabled:hover:checked {
+  background: #96def4;
+  border-color: #b5eaff;
 }
 input[type='checkbox']:checked::before {
   transform: scale(1);
@@ -2542,4 +2546,34 @@ select:not([multiple]):not([size]) {
 .game-row img.local-logo {
   object-fit: contain;
   background: #001230;
+}
+.hero-content {
+  min-width: 0;
+}
+.hero h1 {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+@media (max-height: 650px), (max-width: 850px) {
+  .hero h1 {
+    font-size: 30px;
+    -webkit-line-clamp: 2;
+  }
+  .game-toolbar {
+    flex-wrap: wrap;
+  }
+}
+[data-theme='light'] .grid .card .sort-detail {
+  color: #415865;
+}
+.grid .card > strong,
+.poster-placeholder span {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }

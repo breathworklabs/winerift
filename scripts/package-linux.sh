@@ -4,7 +4,7 @@ umask 022
 cd "$(dirname "$0")/.."
 [[ $(uname -m) == x86_64 && $(uname) == Linux ]]
 version=$(node -p "require('./package.json').version")
-revision=${DEB_REVISION:-8}
+revision=${DEB_REVISION:-9}
 [[ $revision =~ ^[1-9][0-9]*$ ]]
 out="$PWD/release"
 if [[ ${WINERIFT_PREVIEW:-0} == 1 ]]; then out="$PWD/release-preview"; fi
@@ -40,7 +40,7 @@ find electron -maxdepth 1 -type f -name '*.cjs' ! -name '*.test.cjs' -exec cp {}
 cp electron/mod-import.py "$app/electron/"
 cp src/{updates,metadata}.ts "$app/src/"
 cp src/main/reshade.ts "$app/src/main/"
-node -e 'const {name,version,type,main,license,author}=require("./package.json");console.log(JSON.stringify({name,version,type,main,license,author,libraryIntegrations:process.env.WINERIFT_PREVIEW!=="1"}))' >"$app/package.json"
+node -e 'const {name,version,previewVersion,type,main,license,author}=require("./package.json");console.log(JSON.stringify({name,version,previewVersion,type,main,license,author,libraryIntegrations:process.env.WINERIFT_PREVIEW!=="1"}))' >"$app/package.json"
 test -z "$(find "$bin" ! -type f ! -type d -print -quit)"
 chmod -R go-w,a+rX "$bin"
 mkdir -p "$deb/DEBIAN" "$deb/usr/bin" "$deb/usr/share/doc/$name"

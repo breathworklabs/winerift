@@ -41,6 +41,34 @@ function assertNoSharedTargets(game, games, targets) {
   }
 }
 
+async function managedHomeTarget(game, canonical, home) {
+  const priv = game.firejail?.privateDir;
+  if (
+    !game.wizardManaged ||
+    game.launchScript ||
+    !priv ||
+    path.dirname(priv) !== path.join(home, 'Games', 'Wine') ||
+    (await fs.realpath(priv)) !== priv
+  )
+    return false;
+  const proton = game.runtimeKind === 'proton';
+  const prefix = path.join(priv, proton ? 'proton-prefix' : 'prefix');
+  if (
+    (proton ? game.protonCompatDataPath : game.winePrefix) !== prefix ||
+    !(canonical === prefix || (canonical === priv && game.installDir === priv))
+  )
+    return false;
+  try {
+    const file = path.join(prefix, '.wizard-prefix-state.json');
+    if ((await fs.realpath(file)) !== file || !(await fs.lstat(file)).isFile()) return false;
+    const data = JSON.parse(await fs.readFile(file, 'utf8'));
+    return (
+      data.version === 1 && data.status === 'ready' && typeof data.runtime === 'string' && !!data.runtime
+    );
+  } catch {
+    return false;
+  }
+}
 async function validateTrashTargets({ game, games, installDir = false, winePrefix = false, home, userData }) {
   if (typeof installDir !== 'boolean' || typeof winePrefix !== 'boolean')
     throw new Error('Nieprawidłowy wybór usuwania.');
@@ -75,7 +103,10 @@ async function validateTrashTargets({ game, games, installDir = false, winePrefi
     if (!stat || !stat.isDirectory() || stat.isSymbolicLink())
       throw new Error(`Katalog nie istnieje lub nie jest bezpiecznym katalogiem: ${lexical}`);
     const canonical = await fs.realpath(lexical);
-    if (canonical === path.parse(canonical).root || overlaps(canonical, home))
+    if (
+      canonical === path.parse(canonical).root ||
+      (overlaps(canonical, home) && !(await managedHomeTarget(game, canonical, home)))
+    )
       throw new Error(`Odmowa przeniesienia katalogu domowego lub jego zawartości do kosza: ${canonical}`);
     if (
       overlaps(canonical, userData) ||

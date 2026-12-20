@@ -15,13 +15,20 @@ function registerSaves({
   serializeLibrary,
   wizardSessions,
   saves,
+  modStore,
+  pendingPlaytime,
   verifyGameStopped,
 }) {
+  function canRemove(id) {
+    if (pendingPlaytime?.(id))
+      throw new Error(uiText('Najpierw ponów zapis czasu gry.', 'Retry saving playtime first.'));
+  }
   async function saveGameById(id) {
     const game = (await readLibrary()).games.find((item) => item.id === id);
     if (!game) throw new Error('Nie znaleziono gry.');
     return game;
   }
+  ipcMain.handle('saves:verify', (_, id) => saves.verify(id));
   ipcMain.handle('saves:history', (_event, id) => saves.history(id));
   ipcMain.handle('saves:scan', async (_event, id) => saves.scan(await saveGameById(id)));
   ipcMain.handle('saves:open', async (_event, id) => {
@@ -85,6 +92,7 @@ function registerSaves({
         else if (action === 'backup') {
           if (!(await saves.backup(game, 'manual'))) throw new Error('Nie znaleziono plików zapisów.');
         } else throw new Error('Nieprawidłowa operacja na zapisach.');
+        await require('./game-usage.cjs').markUsageDirty(app, id);
         return true;
       })
     )
@@ -102,11 +110,48 @@ function registerSaves({
           (deletePrefix !== true && deletePrefix !== false)
         )
           throw new Error('Nieprawidłowe żądanie usunięcia.');
+        canRemove(id);
+        await saves.ensureReady?.(id);
         if (running.has(id))
           throw new Error('Nie można usuwać gry podczas jej uruchamiania. Zakończ grę i spróbuj ponownie.');
         const library = await readLibrary();
         const game = library.games.find((g) => g.id === id);
         if (!game) throw new Error('Nie znaleziono gry.');
+        if (game.wizardManaged && modStore) {
+          const sessions = await modStore.listSessions(id);
+          for (const session of sessions) {
+            const priv = game.firejail?.privateDir;
+            if (
+              !session.bytes ||
+              !priv ||
+              typeof session.stage !== 'string' ||
+              ![priv, path.dirname(priv)].includes(path.dirname(session.stage))
+            )
+              continue;
+            if (
+              !(await require('./mod-recovery.cjs')
+                .hasChanges(session)
+                .catch(() => true))
+            )
+              continue;
+            const answer = await dialog.showMessageBox({
+              type: 'warning',
+              message: uiText('Usunąć grę z nieodzyskanymi zapisami?', 'Remove game with unrecovered saves?'),
+              detail:
+                game.name +
+                ' · ' +
+                uiText(
+                  'Po usunięciu wpisu nie odzyskasz plików sesji przez zakładkę Mody. Sprawdź je przed usunięciem.',
+                  'Removing this entry will disable recovery from the Mods tab. Review your session files first.'
+                ),
+              buttons: [uiText('Kontynuuj', 'Continue'), uiText('Anuluj', 'Cancel')],
+              cancelId: 1,
+              defaultId: 1,
+            });
+            if (answer.response !== 0) return { cancelled: true };
+            break;
+          }
+        }
         const options = {
           game,
           games: library.games,
@@ -175,6 +220,7 @@ function registerSaves({
             throw new Error('Nie znaleziono plików zapisów.');
           if (!(await verifyGameStopped()))
             throw new Error('Zamknij gry, Wine, Proton i Firejail przed zmianą zapisów.');
+          canRemove(id);
           const moved = [];
           try {
             for (const [index, target] of targets.entries()) {
@@ -195,6 +241,7 @@ function registerSaves({
           }
           return { removed: true, trashed: targets };
         }
+        canRemove(id);
         library.games = library.games.filter((g) => g.id !== id);
         await writeLibraryUnlocked(library, library.revision);
         return { removed: true, trashed: [] };

@@ -54,7 +54,11 @@ function graphicsGate() {
       }
     };
   }
-  return { write: (handler) => wrap(handler, true), launch: (handler) => wrap(handler, false) };
+  return {
+    busy: () => writing || starting > 0,
+    write: (handler) => wrap(handler, true),
+    launch: (handler) => wrap(handler, false),
+  };
 }
 
 async function matchingPreset(file, library) {
@@ -71,7 +75,7 @@ async function matchingPreset(file, library) {
   }
 }
 
-function registerGraphics(ipcMain, { readLibrary, verifyGameStopped, gate, presetLibrary }) {
+function registerGraphics(ipcMain, { app, readLibrary, verifyGameStopped, gate, presetLibrary }) {
   async function getGame(id) {
     const game = (await readLibrary()).games.find((item) => item.id === id);
     if (!game?.executable || !path.isAbsolute(game.executable))
@@ -160,6 +164,7 @@ function registerGraphics(ipcMain, { readLibrary, verifyGameStopped, gate, prese
             progress('restore');
             await dxvk.restoreDxvk(game);
           }
+          await require('./game-usage.cjs').markUsageDirty(app, id);
           break;
         }
         default:

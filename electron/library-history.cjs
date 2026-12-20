@@ -134,4 +134,15 @@ async function history(file) {
   }
   return result;
 }
-module.exports = { saveLibraryFile, snapshot, history, validateGames };
+function compare(current, target) {
+  const before = new Map(current.games.map((g) => [g.id, g])),
+    after = new Map(target.games.map((g) => [g.id, g]));
+  return {
+    added: target.games.filter((g) => !before.has(g.id)).map((g) => g.name),
+    removed: current.games.filter((g) => !after.has(g.id)).map((g) => g.name),
+    changed: target.games
+      .filter((g) => before.has(g.id) && !require('node:util').isDeepStrictEqual(g, before.get(g.id)))
+      .map((g) => (before.get(g.id).name === g.name ? g.name : before.get(g.id).name + ' → ' + g.name)),
+  };
+}
+module.exports = { compare, saveLibraryFile, snapshot, history, validateGames };

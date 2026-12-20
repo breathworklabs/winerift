@@ -1,3 +1,4 @@
+import { Space } from './DesktopTools';
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { tr, localizeError } from './i18n';
@@ -75,6 +76,7 @@ export function RuntimeManager({ api, onRoot }: { api: RuntimeAPI; onRoot: () =>
       {data && (
         <>
           <small>{data.root}</small>
+          <Space folder={data.root} />
           {data.hidden && (
             <p role="alert">
               {tr(

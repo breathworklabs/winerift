@@ -51,10 +51,61 @@ export function readLanguage(value: string | null): Language {
 
 // Static interface strings not yet migrated to semantic keys.
 const englishText: Record<string, string> = {
+  'Wolne miejsce': 'Free space',
+  'System i aktualizacje': 'System and updates',
+  'Dostępna aktualizacja WineRift': 'WineRift update available',
+  'Sprawdzaj aktualizacje WineRift przy starcie, najwyżej raz na 24 godziny':
+    'Check for WineRift updates on startup, at most once every 24 hours',
+  'Pokazuj ikonę w zasobniku podczas gry': 'Show a tray icon while playing',
+  'Sprawdzenie wersji łączy się z GitHubem. Aktualizację instalujesz samodzielnie.':
+    'Checking for updates contacts GitHub. Install updates manually.',
+  'Diagnostyka komputera': 'System diagnostics',
+  'Sprawdź aktualizacje WineRift': 'Check for WineRift updates',
+  'Otwórz wydanie': 'Open release',
+  'Brak nowszego wydania': 'No newer release',
+  'Nie wykryto lub brak narzędzia diagnostycznego': 'Not detected or diagnostic tool unavailable',
+  Graj: 'Play',
+  'Szczegóły gry': 'Game details',
+  'Usuń z ulubionych': 'Remove from favorites',
+  'Skrót na pulpicie': 'Desktop shortcut',
+  'Skrót w menu aplikacji': 'Applications menu shortcut',
+  'Przywrócono plik': 'File restored',
+  Niedostępna: 'Unavailable',
+  'Sprawdzono pliki kopii': 'Backup files verified',
+  'Sprawdź kopię': 'Verify backup',
+  'Zapisy w sesji modów różnią się od zapisów gry. Sprawdź je w zakładce Mody.':
+    'Mod session saves differ from game saves. Review them on the Mods tab.',
+  'Skrót jest gotowy': 'Shortcut ready',
+  'Brak dostępu do pliku lub dysku': 'File or drive unavailable',
+  'Nie można potwierdzić działania gry. Ponawiam sprawdzanie procesów.':
+    'Cannot confirm whether the game is running. Retrying process checks.',
+  'Czas gry jest tylko w pamięci.': 'Playtime is only in memory.',
+  'Oczekuje na zapis czasu gry.': 'Waiting to save playtime.',
+  'Ponów zapis': 'Retry save',
   'Historia biblioteki': 'Library history',
   'Do pięciu poprzednich wersji wpisów, ustawień i czasu gry. Kopie zapisów gier są osobne.':
     'Up to five previous versions of your games, settings and playtime. Save backups are separate.',
   'Miejsce na dysku': 'Disk usage',
+  'Najwięcej miejsca na dysku': 'Largest on disk',
+  'Suma pomiarów': 'Measured total',
+  'Zmierzone gry': 'Games measured',
+  Przerwij: 'Stop',
+  'Odśwież pomiary gier': 'Refresh game sizes',
+  'Nie udało się zmierzyć gier': 'Games that could not be measured',
+  'Dysk nieznany': 'Unknown drive',
+  'Pomiar może być nieaktualny': 'Size may be outdated',
+  'Ostatnia próba sprawdzenia aktualizacji': 'Last update check attempt',
+  'Otwórz folder gry': 'Open game folder',
+  'Otwórz prefix': 'Open prefix',
+  'Otwórz folder zapisów': 'Open save folder',
+  'Otwórz folder logów': 'Open log folder',
+  'Pliki gry': 'Game files',
+  'Gra i prefix': 'Game and prefix',
+  'Folder EXE': 'EXE folder',
+  'Sesje modów': 'Mod sessions',
+  'Kopie zapisów': 'Save backups',
+  'Kopie DXVK': 'DXVK backups',
+  'Ostatni pomiar': 'Last measured',
   'Prefix usuniesz w oknie usuwania gry, a paczki modów w zakładce Mody. Podstawowa kopia DXVK jest chroniona.':
     'Remove prefixes in the game removal dialog and mod packs on the Mods tab. The original DXVK backup is protected.',
   'Sprawdź zajęte miejsce': 'Check disk usage',
@@ -749,8 +800,8 @@ const englishText: Record<string, string> = {
   'Nie udało się zapisać czasu gry': 'Could not save playtime',
   'WineRift ponowi zapis przy następnym starcie aplikacji lub gry.':
     'WineRift will retry when you next open the app or launch the game.',
-  'Wynik jest tylko w pamięci. Zwolnij miejsce i ponownie uruchom grę przed zamknięciem WineRift.':
-    'Playtime is only in memory. Free up space and relaunch the game before closing WineRift.',
+  'Wynik jest tylko w pamięci. Zwolnij miejsce i ponów zapis przed zamknięciem WineRift.':
+    'Playtime is only in memory. Free up space and retry saving before closing WineRift.',
   'Nie udało się zmierzyć czasu': 'Could not track playtime',
   'Obsługa instalatora jest w przygotowaniu.': 'Installer support is in preparation.',
   'Okładka i połączenie ze Steam zostały zapisane.': 'Artwork and Steam link saved.',

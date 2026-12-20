@@ -139,17 +139,20 @@ async function install(game, key, { confirm, verifyStopped }) {
     if (wine !== before.wine) throw invalid();
     await run(
       '/usr/bin/firejail',
-      [
-        '--noprofile',
-        '--net=none',
-        '--private=' + dir,
-        '--env=WINEPREFIX=' + path.join(process.env.HOME, 'prefix'),
-        '--env=WINE=' + wine,
-        '--env=W_CACHE=' + root,
-        tool,
-        '-q',
-        key,
-      ],
+      await require('./private-home.cjs').guarded(
+        [
+          '--noprofile',
+          '--net=none',
+          '--private=' + dir,
+          '--env=WINEPREFIX=' + path.join(process.env.HOME, 'prefix'),
+          '--env=WINE=' + wine,
+          '--env=W_CACHE=' + root,
+          tool,
+          '-q',
+          key,
+        ],
+        dir
+      ),
       { cwd: dir, env: process.env }
     );
     if (!(await validate(game, key)).installed)

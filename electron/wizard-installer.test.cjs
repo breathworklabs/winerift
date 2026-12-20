@@ -31,9 +31,13 @@ async function fixture(t, wineBody = '') {
     `#!/bin/sh\ntest "$PWD" = "${sourceDir}" || exit 31\ntest -f fg-01.bin || exit 32\ntest -n "$WINEPREFIX" || exit 33\n${wineBody}\n`,
     { mode: 0o700 }
   );
-  await fs.writeFile(firejail, '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n', {
-    mode: 0o700,
-  });
+  await fs.writeFile(
+    firejail,
+    '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do case "$1" in --private=*) export HOME="${1#--private=}";; esac; shift; done\nexec "$@"\n',
+    {
+      mode: 0o700,
+    }
+  );
   const home = path.join(root, 'home');
   await fs.mkdir(home);
   await fs.symlink(prefix, path.join(home, 'prefix'));

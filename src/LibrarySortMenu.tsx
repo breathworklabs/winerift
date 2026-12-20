@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  HardDrive,
   ArrowDownWideNarrow,
   Check,
   ChevronDown,
@@ -15,6 +16,7 @@ const choices = {
   default: { label: 'Domyślna kolejność', icon: LayoutGrid },
   playtime: { label: 'Najdłuższy czas gry', icon: Clock3 },
   recent: { label: 'Ostatnio uruchamiane', icon: History },
+  disk: { label: 'Najwięcej miejsca na dysku', icon: HardDrive },
   updates: { label: 'Najpierw z aktualizacją', icon: ArrowUpCircle },
 };
 

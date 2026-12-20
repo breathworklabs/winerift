@@ -2,9 +2,11 @@ import type { Game, API } from './desktop';
 import { tr, libraryCount, type Language } from './i18n';
 import { LibrarySortMenu } from './LibrarySortMenu';
 import { GameHover } from './components/GameHover';
+import { formatDiskSize } from './StoragePanel';
 import type { LibrarySort } from './librarySort';
 import type { useArtwork } from './useArtwork';
 type Props = Pick<ReturnType<typeof useArtwork>, 'artwork' | 'localCovers'> & {
+  offline: Record<string, string>;
   api?: API;
   games: Game[];
   visibleGames: Game[];
@@ -12,12 +14,14 @@ type Props = Pick<ReturnType<typeof useArtwork>, 'artwork' | 'localCovers'> & {
   language: Language;
   addGame: () => void;
   pick: (game: Game) => void;
+  diskSizes: Record<string, number>;
   sortMode: LibrarySort;
   setSortMode: (mode: LibrarySort) => void;
   launching: Record<string, string>;
   coverUpdates: Record<string, string>;
 };
 export function LibraryGrid({
+  offline,
   api,
   games,
   visibleGames,
@@ -25,6 +29,7 @@ export function LibraryGrid({
   language,
   addGame,
   pick,
+  diskSizes,
   sortMode,
   setSortMode,
   launching,
@@ -84,6 +89,11 @@ export function LibraryGrid({
                   onClick={() => pick(g)}
                 >
                   <div className="poster">
+                    {offline[g.id] && (
+                      <span title={offline[g.id]} className="missing-path">
+                        ⚠ {tr('Niedostępna')}
+                      </span>
+                    )}
                     {coverUpdates[g.id] && !launching[g.id] && (
                       <span className="cover-update" title={coverUpdates[g.id]}>
                         ↑ {tr('Nowsza wersja')}
@@ -116,6 +126,11 @@ export function LibraryGrid({
                     {overlay}
                   </div>
                   <strong>{g.name}</strong>
+                  {sortMode === 'disk' && (
+                    <small className="sort-detail">
+                      {Number.isFinite(diskSizes[g.id]) ? formatDiskSize(diskSizes[g.id]) : '—'}
+                    </small>
+                  )}
                 </button>
               )}
             </GameHover>

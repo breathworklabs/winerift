@@ -1,6 +1,6 @@
 # Installing WineRift on Linux x86-64
 
-Download the [signed preview packages](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.3). For a source checkout, follow [the development guide](../CONTRIBUTING.md). For packages, close WineRift and back up your library, Wine prefixes and saves before upgrading. Both formats share `~/.config/wine-game-manager` by default.
+Download the [signed preview packages](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4). For a source checkout, follow [the development guide](../CONTRIBUTING.md). For packages, close WineRift and back up your library, Wine prefixes and saves before upgrading. Both formats share `~/.config/wine-game-manager` by default.
 
 Run the commands from the complete release directory. Check integrity with `sha256sum -c SHA256SUMS`. Checksums alone cannot authenticate a download. Use only trusted builds.
 
@@ -11,7 +11,7 @@ Source and AppImage builds can use `wmctrl` and `x11-utils` to bring hidden Wine
 The Debian package includes an AppArmor profile for Electron and installs the desktop entry. Install Wine for running games and Firejail for game isolation.
 
 ```sh
-sudo apt install wine firejail ./wine-game-manager_0.1.0-8_amd64.deb
+sudo apt install wine firejail ./wine-game-manager_0.1.0-9_amd64.deb
 winerift
 ```
 

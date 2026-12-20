@@ -25,9 +25,13 @@ async function fixture(t, winebootBody) {
   await fs.symlink(path.join(gameDir, 'prefix'), path.join(home, 'prefix'));
   await fs.writeFile(wine, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
   await fs.writeFile(wineboot, `#!/bin/sh\n${winebootBody}\n`, { mode: 0o700 });
-  await fs.writeFile(firejail, '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n', {
-    mode: 0o700,
-  });
+  await fs.writeFile(
+    firejail,
+    '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do case "$1" in --private=*) export HOME="${1#--private=}";; esac; shift; done\nexec "$@"\n',
+    {
+      mode: 0o700,
+    }
+  );
   return {
     root,
     gameDir,

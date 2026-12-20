@@ -273,7 +273,7 @@ async function initializeWinePrefix({
     );
     await runWineboot({
       command: launchSpec.command,
-      args: launchSpec.args,
+      args: await require('./private-home.cjs').guarded(launchSpec.args, launchSpec.privateDir),
       cwd: launchSpec.cwd,
       // Prefix creation must not wait for interactive Mono/Gecko downloads,
       // especially in the default network-isolated sandbox. This override is

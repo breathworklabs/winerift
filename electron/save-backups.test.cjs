@@ -151,3 +151,154 @@ test('explicit transfer to a reinstalled game preserves current files and reject
   await store.restore(target, (await store.history(target.id))[0].id);
   assert.equal(await fs.readFile(dest, 'utf8'), 'recent');
 });
+
+test('Wine ↔ Proton maps profile names without copying a second Windows user', async (t) => {
+  const { store, game, slot, root } = await fixture(t);
+  const proton = { id: 'two', name: 'Proton', protonCompatDataPath: root + '/compat' };
+  const dest = slot.replace(
+    game.winePrefix + '/drive_c/users/bart',
+    root + '/compat/pfx/drive_c/users/steamuser'
+  );
+  await fs.mkdir(root + '/compat/pfx/drive_c/users/steamuser', { recursive: true });
+  const id = await store.backup(game, 'manual');
+  assert.equal(await store.verify(id), 1);
+  assert.deepEqual(await store.planTransfer(proton, id), [dest]);
+  await store.restore(proton, id, [dest]);
+  assert.equal(await fs.readFile(dest, 'utf8'), 'level 1');
+  const back = await store.backup(proton, 'manual');
+  assert.deepEqual(await store.planTransfer(game, back), [slot]);
+});
+test('transfer preserves the Unreal project root in either launcher direction', async (t) => {
+  const { root, store } = await fixture(t);
+  async function make(dir) {
+    const project = dir + '/Demo',
+      shipping = project + '/Binaries/Win64/Demo-Win64-Shipping.exe';
+    await fs.mkdir(path.dirname(shipping), { recursive: true });
+    await fs.writeFile(shipping, 'demo');
+    await fs.writeFile(dir + '/Demo.exe', 'stub');
+    return [dir + '/Demo.exe', shipping];
+  }
+  const old = await make(root + '/old'),
+    next = await make(root + '/next');
+  const slot = '/Demo/Saved/SaveGames/slot.sav';
+  await fs.mkdir(path.dirname(root + '/old' + slot), { recursive: true });
+  await fs.writeFile(root + '/old' + slot, 'one');
+  for (const i of [0, 1]) {
+    const id = await store.backup({ id: 'old', executable: old[i] }, 'manual');
+    const game = { id: 'next', executable: next[1 - i] };
+    const plan = await store.planTransfer(game, id);
+    assert.deepEqual(plan, [root + '/next' + slot]);
+    await store.restore(game, id, plan);
+    assert.equal(await fs.readFile(plan[0], 'utf8'), 'one');
+  }
+});
+test('explicit folder wins over an overlapping installation when transferring nested data', async (t) => {
+  const { root, store } = await fixture(t);
+  const a = root + '/old/slots',
+    b = root + '/new/progress';
+  await fs.mkdir(a + '/01', { recursive: true });
+  await fs.mkdir(b, { recursive: true });
+  await fs.writeFile(a + '/01/player.dat', 'value');
+  await store.setFolder('old', a);
+  await store.setFolder('next', b);
+  const id = await store.backup({ id: 'old', executable: root + '/old/demo.exe' }, 'manual');
+  const game = { id: 'next', executable: root + '/new/demo.exe' };
+  assert.deepEqual(await store.planTransfer(game, id), [b + '/01/player.dat']);
+  await store.restore(game, id, [b + '/01/player.dat']);
+  assert.equal(await fs.readFile(b + '/01/player.dat', 'utf8'), 'value');
+});
+test('verification detects same-size corruption without attempting a restore', async (t) => {
+  const { store, game, slot } = await fixture(t);
+  const id = await store.backup(game, 'manual');
+  await fs.writeFile(store.location(id) + '/00000/slot.sav', 'level 2');
+  await assert.rejects(store.verify(id));
+  assert.equal(await fs.readFile(slot, 'utf8'), 'level 1');
+});
+test('low space and I/O errors during restore leave the current slot and backup intact', async (t) => {
+  const { store, game, slot, dir } = await fixture(t);
+  const id = await store.backup(game, 'manual');
+  await fs.writeFile(slot, 'live');
+  const disk = t.mock.method(fs, 'statfs', async () => ({ bavail: 0, bsize: 4096 }));
+  await assert.rejects(store.restore(game, id), /Brak miejsca/);
+  disk.mock.restore();
+  const copy = fs.copyFile;
+  t.mock.method(fs, 'copyFile', async (...args) => {
+    await copy(...args);
+    if (args[1].includes('/.restore-')) throw Object.assign(Error('disk'), { code: 'EIO' });
+  });
+  await assert.rejects(store.restore(game, id), { code: 'EIO' });
+  assert.deepEqual(await fs.readdir(dir), ['slot.sav']);
+  assert.equal(await fs.readFile(slot, 'utf8'), 'live');
+  assert.equal(await store.verify(id), 1);
+});
+
+test('beta.3 overlapping roots retain the selected source subfolder during migration', async (t) => {
+  const { store, root } = await fixture(t);
+  const source = root + '/demo/Data',
+    target = root + '/new/slots';
+  await fs.mkdir(source, { recursive: true });
+  await fs.mkdir(target, { recursive: true });
+  await fs.writeFile(source + '/old.sav', 'legacy');
+  const id = await store.backup({ id: 'old', executable: root + '/demo/Test.exe' }, 'manual');
+  assert.equal((await store.read(id)).entries[0].mode, 'game');
+  await store.setFolder('old', source);
+  await store.setFolder('new', target);
+  const plan = await store.planTransfer({ id: 'new', executable: root + '/new/Test.exe' }, id);
+  assert.deepEqual(plan, [target + '/old.sav']);
+});
+test('transfer stops when the Proton user has not been created', async (t) => {
+  const { store, root, game } = await fixture(t);
+  const id = await store.backup(game, 'manual');
+  await fs.mkdir(root + '/compat/pfx/drive_c/users/Public', { recursive: true });
+  await assert.rejects(
+    store.planTransfer({ id: 'next', protonCompatDataPath: root + '/compat' }, id),
+    /profilu Windows/
+  );
+});
+test('a killed restore rolls back every slot on restart and preserves unexpected edits', async (t) => {
+  const { store, game, slot, dir, data, root } = await fixture(t);
+  const second = path.join(dir, 'z.sav');
+  await fs.writeFile(second, 'old');
+  const id = await store.backup(game, 'manual');
+  await fs.writeFile(slot, 'before');
+  await fs.writeFile(second, 'other');
+  const script = [
+    "const fs=require('node:fs/promises'),rename=fs.rename;",
+    "fs.rename=async (src,dst)=>{await rename(src,dst);if(src===process.argv[1]&&dst.includes('/.previous-'))process.exit(71)};",
+    "require('./save-backups.cjs').createSaveStore(process.argv[2],process.argv[3]).restore(JSON.parse(process.argv[4]),process.argv[5]);",
+  ].join('\n');
+  const child = require('node:child_process').spawnSync(
+    process.execPath,
+    ['-e', script, second, data, root + '/home', JSON.stringify(game), id],
+    { cwd: __dirname, timeout: 10000 }
+  );
+  assert.equal(child.status, 71, String(child.stderr));
+  const restarted = createSaveStore(data, root + '/home');
+  await assert.rejects(restarted.ensureReady(game.id));
+  await fs.writeFile(slot, 'outside edit');
+  await assert.rejects(restarted.recover(game));
+  assert.equal(await fs.readFile(slot, 'utf8'), 'outside edit');
+  await fs.writeFile(slot, 'level 1');
+  assert.equal(await restarted.recover(game), true);
+  assert.equal(await restarted.recover(game), false);
+  assert.deepEqual((await fs.readdir(dir)).sort(), ['slot.sav', 'z.sav']);
+  assert.equal(await fs.readFile(slot, 'utf8'), 'before');
+  assert.equal(await fs.readFile(second, 'utf8'), 'other');
+});
+test('restart completes cleanup after the committed restore without undoing it', async (t) => {
+  const { store, slot, game, root, data, dir } = await fixture(t);
+  const id = await store.backup(game, 'manual');
+  await fs.writeFile(slot, 'replace this');
+  const unlink = fs.unlink;
+  const stub = t.mock.method(fs, 'unlink', async (file) => {
+    if (file.includes('/.previous-')) throw Error('stop cleanup');
+    return unlink(file);
+  });
+  await assert.rejects(store.restore(game, id), /stop cleanup/);
+  stub.mock.restore();
+  const next = createSaveStore(data, root + '/home');
+  assert.ok((await next.pendingGames([game])).has(game.id));
+  await next.recover(game);
+  assert.deepEqual(await fs.readdir(dir), ['slot.sav']);
+  assert.equal(await fs.readFile(slot, 'utf8'), 'level 1');
+});

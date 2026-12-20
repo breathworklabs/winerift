@@ -12,6 +12,8 @@ const games = ['Test', 'Other'].map((name, i) => ({
   steam: { appId: i + 1, headerImage: 'https://cdn.akamai.steamstatic.com/header.jpg', name },
 }));
 fs.writeFileSync(dir + '/library.json', JSON.stringify({ version: 1, games }), { flag: 'wx' });
+// A user who opted out of update checks must be able to start fully offline.
+fs.writeFileSync(dir + '/updates-disabled', '', { flag: 'wx' });
 const calls = [];
 global.fetch = async (url) => {
   calls.push(String(url));

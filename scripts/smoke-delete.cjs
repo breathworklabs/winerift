@@ -98,7 +98,9 @@ if (!process.versions.electron) {
         await until('document.querySelector(".game-row")');
         await run('document.querySelector(".game-row").click()');
         await until('document.querySelector(".side-link.muted")');
-        await run('document.querySelectorAll(".detail-tabs button")[4].click()');
+        await run(
+          '[...document.querySelectorAll(".detail-tabs button")].find(b=>b.textContent.trim()==="Zapisy").click()'
+        );
         await until('document.querySelector(".save-create:enabled")');
         await run('document.querySelector(".save-create").click()');
         await until('document.querySelector(".save-history button:last-child:enabled")');
@@ -114,13 +116,13 @@ if (!process.versions.electron) {
         await until('document.querySelector(".delete-dialog")');
         assert.equal(await run('document.querySelectorAll(".delete-option input:checked").length'), 0);
         await run('document.querySelector(".delete-option input").click()');
-        await until('document.querySelector(".delete-actions button:last-child:disabled")');
+        await until('document.querySelector(".delete-dialog .delete-actions button:last-child:disabled")');
         await run('document.querySelectorAll(".delete-option input")[1].click()');
-        const submit = 'document.querySelector(".delete-actions button:last-child:enabled")';
+        const submit = 'document.querySelector(".delete-dialog .delete-actions button:last-child:enabled")';
         await until(submit);
         await run(submit + '.click()');
         await until(submit);
-        assert.equal(confirmations, 1);
+        assert.equal(confirmations, 1, await run('document.querySelector(".delete-dialog").innerText'));
         assert.equal(moves, 0);
         await run(submit + '.click()');
         await until('document.querySelector(".delete-dialog [role=alert]")');

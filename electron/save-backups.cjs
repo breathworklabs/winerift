@@ -98,6 +98,7 @@ function createSaveStore(userData, home) {
     }
   }
   async function setFolder(id, dir) {
+    await journal.ensureReady(id);
     await init();
     if (!dir) {
       await fs.rm(setting(id), { force: true });
@@ -121,6 +122,7 @@ function createSaveStore(userData, home) {
       for (const item of await fs.readdir(dir, { withFileTypes: true })) {
         if (++visited > 100000) throw new Error('Za dużo plików do sprawdzenia. Wybierz mniejszy katalog.');
         const file = path.join(dir, item.name);
+        if (/^\.(restore|previous)-[\da-f-]{36}$/.test(item.name)) continue;
         if (item.isSymbolicLink()) {
           if (mode === 'manual' || saveFolder) throw unsafe();
           continue;
@@ -196,7 +198,11 @@ function createSaveStore(userData, home) {
           sha !== (await digest(file.path))
         )
           throw corrupt();
-        const source = sources.find((s) => inside(s.dir, file.path));
+        const source =
+          sources.find((s) => s.mode === 'manual' && inside(s.dir, file.path)) ??
+          sources.find((s) => s.mode === 'unreal' && inside(s.dir, file.path)) ??
+          sources.find((s) => s.mode === 'profile' && inside(s.dir, file.path)) ??
+          sources.filter((s) => inside(s.dir, file.path)).sort((a, b) => b.dir.length - a.dir.length)[0];
         if (!source) throw unsafe();
         entries.push({
           ...file,
@@ -254,32 +260,85 @@ function createSaveStore(userData, home) {
     return list.sort((a, b) => b.created - a.created);
   }
   async function backup(game, reason) {
+    await journal.ensureReady(game.id);
     const { files } = await scan(game);
     return snapshot(game, reason, files, true);
+  }
+  async function verify(id) {
+    const info = await read(id);
+    for (const entry of info.entries) {
+      if (!/^\d{5,6}\/[^/]+$/.test(entry.name)) throw corrupt();
+      const file = path.join(location(id), entry.name);
+      const stat = await fs.lstat(file);
+      if (
+        !stat.isFile() ||
+        stat.size !== entry.size ||
+        (await fs.realpath(file)) !== file ||
+        (await digest(file)) !== entry.sha
+      )
+        throw corrupt();
+    }
+    return info.entries.length;
+  }
+  async function profileRelative(game, dir, relative) {
+    const [user, ...parts] = relative.split('/');
+    if (!parts.length || /^(public|default|all users|default user)$/i.test(user)) return relative;
+    const profiles = (
+      await fs.readdir(dir, { withFileTypes: true }).catch((error) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      })
+    )
+      .filter((e) => e.isDirectory() && !/^(public|default|all users|default user)$/i.test(e.name))
+      .map((e) => e.name);
+    const target = game.protonCompatDataPath
+      ? 'steamuser'
+      : profiles.includes(require('node:os').userInfo().username)
+        ? require('node:os').userInfo().username
+        : profiles.includes(user)
+          ? user
+          : profiles.length === 1
+            ? profiles[0]
+            : null;
+    if (!target || !profiles.includes(target))
+      throw new Error('Nie można dopasować profilu Windows. Uruchom grę i sprawdź folder zapisów.');
+    return [target, ...parts].join('/');
   }
   async function planTransfer(game, id) {
     const info = await read(id);
     const sources = await roots(game, home);
     const selected = await manual(game.id);
     if (selected) sources.push({ mode: 'manual', dir: selected });
+    const sourceFolder = info.gameId ? await manual(info.gameId) : '';
     const mapped = new Set();
     const paths = [];
     for (const entry of info.entries) {
-      const same = sources.find((s) => inside(s.dir, entry.path));
       const profile = entry.path.split('/drive_c/users/');
-      const mode = entry.mode ?? (profile.length === 2 ? 'profile' : undefined);
+      let mode = entry.mode ?? (profile.length === 2 ? 'profile' : undefined);
+      let relative = entry.relative ?? (profile.length === 2 ? profile[1] : undefined);
+      // Older manifests chose the first containing root, even for a manually selected subfolder.
+      if (selected && sourceFolder && mode !== 'manual' && inside(sourceFolder, entry.path)) {
+        mode = 'manual';
+        relative = path.relative(sourceFolder, entry.path);
+      }
+      const unreal = sources.find((s) => s.mode === 'unreal');
+      // Older bootstrapper backups were relative to the directory above the project.
+      if (unreal && mode === 'game' && relative?.startsWith(path.basename(unreal.dir) + '/Saved/')) {
+        mode = 'unreal';
+        relative = relative.slice(relative.indexOf('/') + 1);
+      }
       const target = sources.find((s) => s.mode === mode);
-      const relative = entry.relative ?? (profile.length === 2 ? profile[1] : undefined);
       let file;
-      if (same) file = entry.path;
-      else if (
+      if (
         target &&
         relative &&
         !path.isAbsolute(relative) &&
         !relative.split('/').some((p) => !p || p === '.' || p === '..')
       ) {
+        if (mode === 'profile') relative = await profileRelative(game, target.dir, relative);
         file = path.join(target.dir, relative);
-      } else if (selected && !entry.mode) file = path.join(selected, path.basename(entry.path));
+      } else if (sources.some((s) => inside(s.dir, entry.path))) file = entry.path;
+      else if (selected && !entry.mode) file = path.join(selected, path.basename(entry.path));
       if (
         !file ||
         mapped.has(file) ||
@@ -306,7 +365,36 @@ function createSaveStore(userData, home) {
     }
     return paths;
   }
+  const journal = require('./restore-journal.cjs').createJournal({
+    vault,
+    hash,
+    digest,
+    stat,
+    directory,
+    unsafe,
+    async targets(game, id, transfer) {
+      const info = await read(id);
+      if (!transfer && info.gameId !== game.id) throw unsafe();
+      const mapped = transfer ? await planTransfer(game, id) : null;
+      const allowed = await roots(game, home);
+      const folder = await manual(game.id);
+      if (folder) allowed.push({ dir: folder });
+      return info.entries.map((e, i) => {
+        const file = mapped?.[i] ?? e.path;
+        if (
+          !allowed.some((r) => inside(r.dir, file)) ||
+          path.resolve(file) !== file ||
+          overlaps(file, userData) ||
+          path.basename(file) !== path.basename(e.name)
+        )
+          throw unsafe();
+        return { ...e, path: file };
+      });
+    },
+  });
   async function restore(game, id, transferPaths) {
+    await init();
+    await journal.ensureReady(game.id);
     const info = await read(id);
     if (transferPaths) {
       const paths = await planTransfer(game, id);
@@ -319,8 +407,7 @@ function createSaveStore(userData, home) {
     const allowed = await roots(game, home);
     if (folder) allowed.push({ dir: folder });
     const staged = [];
-    const restored = [];
-    const previous = [];
+
     // Validate every payload before touching any live save.
     for (const entry of info.entries) {
       const root = allowed.find((r) => inside(r.dir, entry.path));
@@ -349,40 +436,50 @@ function createSaveStore(userData, home) {
         let parent = root.dir;
         for (const part of path.relative(root.dir, path.dirname(file)).split(path.sep).filter(Boolean)) {
           parent = path.join(parent, part);
-          if (!(await stat(parent))) await fs.mkdir(parent, { mode: 0o700 });
+          if (!(await stat(parent))) {
+            await fs.mkdir(parent, { mode: 0o700 });
+            await journal.sync(path.dirname(parent));
+          }
           await directory(parent);
         }
         const current = await stat(file);
-        if (current && (!current.isFile() || !files.some((f) => f.path === file))) throw unsafe();
+        if (current && (!current.isFile() || current.nlink !== 1 || !files.some((f) => f.path === file)))
+          throw unsafe();
         await free(path.dirname(file), entry.size);
-        const tmp = path.join(path.dirname(file), '.restore-' + randomUUID());
-        await fs.copyFile(src, tmp, fs.constants.COPYFILE_EXCL);
-        staged.push({ tmp, file, current });
+        const nonce = randomUUID();
+        const { tmp, old } = journal.paths(file, nonce);
+        const before = current ? await digest(file) : null;
+        try {
+          await fs.copyFile(src, tmp, fs.constants.COPYFILE_EXCL);
+        } catch (e) {
+          if (e.code !== 'EEXIST') await fs.rm(tmp, { force: true });
+          throw e;
+        }
+        staged.push({ tmp, old, file, current, before, nonce });
+        await journal.sync(tmp);
         if ((await digest(tmp)) !== entry.sha) throw corrupt();
       }
       await snapshot(game, 'restore', files);
-      for (const item of staged) {
-        await directory(path.dirname(item.file));
-        const now = await stat(item.file);
-        if (now?.ino !== item.current?.ino || now?.ctimeMs !== item.current?.ctimeMs) throw unsafe();
-        if (now) {
-          const old = path.join(path.dirname(item.file), '.previous-' + randomUUID());
-          await fs.rename(item.file, old);
-          previous.push({ file: item.file, old });
-        }
-        await fs.rename(item.tmp, item.file);
-        restored.push(item.file);
-      }
-    } catch (error) {
-      const replaced = new Set(previous.map((item) => item.file));
-      for (const file of restored.reverse()) if (!replaced.has(file)) await fs.rm(file, { force: true });
-      for (const { file, old } of previous.reverse()) await fs.rename(old, file);
-      throw error;
+      await journal.apply(game, id, !!transferPaths, staged);
     } finally {
-      for (const item of staged) await fs.rm(item.tmp, { force: true });
+      if (!(await journal.pending(game.id)))
+        for (const item of staged) await fs.rm(item.tmp, { force: true });
     }
-    for (const { old } of previous) await fs.unlink(old);
   }
-  return { scan, backup, history, planTransfer, restore, setFolder, read, location };
+  return {
+    recover: journal.recover,
+    pending: journal.pending,
+    pendingGames: journal.pendingGames,
+    ensureReady: journal.ensureReady,
+    scan,
+    backup,
+    history,
+    verify,
+    planTransfer,
+    restore,
+    setFolder,
+    read,
+    location,
+  };
 }
 module.exports = { createSaveStore };

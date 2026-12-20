@@ -10,9 +10,10 @@ const { spawnWithHandlers } = require('./launch-process.cjs');
 const { elapsedSeconds, addPlaytime, setPlaytime } = require('./playtime.cjs');
 function registerLaunch({
   app,
+  BrowserWindow,
+  onSessionsChanged,
   ipcMain,
   dialog,
-  BrowserWindow,
   gate,
   uiText,
   running,
@@ -39,8 +40,12 @@ function registerLaunch({
         pgid: session.pid,
         graceMs: 5000,
         intervalMs: 1000,
-        onUncertain: (error) => console.warn('Retrying game process check:', error.message),
+        onUncertain: (error) => {
+          session.uncertain = true;
+          console.warn('Retrying game process check:', error.message);
+        },
         onAlive: (time) => {
+          session.uncertain = false;
           if (
             session.stoppedAt ||
             session.finished ||
@@ -112,8 +117,12 @@ function registerLaunch({
           ),
         });
     }
+    let newSaves = 0;
     if (session.modEntry && reason !== 'process-check-failed')
-      await modStore.finish(gameId, session.modEntry).catch((error) => console.warn('Mods:', error.message));
+      newSaves = await modStore
+        .finish(gameId, session.modEntry)
+        .catch((error) => console.warn('Mods:', error.message));
+    if (session.modEntry) await require('./game-usage.cjs').markUsageDirty(app, gameId);
     launchRoots.delete(gameId);
     if (session.protonLog && elapsed <= 15 && reason === 'process-group-exited') {
       const failure = earlyLaunchFailure(await readTail(session.protonLog).catch(() => ''), elapsed);
@@ -139,10 +148,10 @@ function registerLaunch({
       }
     } finally {
       running.delete(gameId);
-      if (!running.size && !BrowserWindow.getAllWindows().length) app.quit();
+      onSessionsChanged();
     }
     const target = sender || session.sender;
-    if (target && !target.isDestroyed()) target.send('game:playtime-ended', result);
+    if (target && !target.isDestroyed()) target.send('game:playtime-ended', { ...result, newSaves });
     return result;
   }
 
@@ -183,6 +192,12 @@ function registerLaunch({
     const library = await readLibrary();
     game = library.games.find((item) => item.id === game.id);
     if (!game) throw new Error('Nie znaleziono zapisanej gry.');
+    await saves.ensureReady?.(game.id);
+    const [missing] = await require('./desktop-tools.cjs').unavailable([game], app.getPath('home'));
+    if (missing)
+      throw Error(
+        uiText('Brak dostępu do pliku lub dysku', 'File or drive unavailable') + ' · ' + missing.file
+      );
     if (running.has(game.id)) throw new Error('Ta gra jest już śledzona jako uruchomiona.');
     if (game.wizardManaged && !game.launchScript) {
       const checks = await inspectLaunch(game);
@@ -316,6 +331,23 @@ function registerLaunch({
         args.splice(index, 0, ...setup.args);
         options.cwd = setup.cwd;
       }
+      if (command === 'firejail' && game.firejail?.enabled && game.firejail.privateDir) {
+        const { guarded, visiblePath } = require('./private-home.cjs');
+        const priv = game.firejail.privateDir,
+          home = app.getPath('home');
+        let cwd = '';
+        if (!setup) {
+          const index =
+            args.findIndex((arg) => !arg.startsWith('--')) +
+            fps.prefix.length +
+            (game.runtimeKind === 'proton' ? 2 : 1);
+          if (args[index] !== game.executable) throw new Error('Nieprawidłowa konfiguracja Firejail.');
+          args[index] = visiblePath(game.executable, priv, home);
+          cwd = visiblePath(options.cwd, priv, home);
+          if (cwd !== options.cwd) options.cwd = '/';
+        }
+        args = await guarded(args, priv, cwd);
+      }
       log = await fs.open(logFile, 'w', 0o600);
       const startedAt = Date.now();
       let session;
@@ -351,6 +383,7 @@ function registerLaunch({
         exitSignal: null,
       };
       running.set(game.id, session);
+      onSessionsChanged();
       trackSession(game.id, session);
       session.persisting = sessions
         .persist(session)
@@ -500,6 +533,7 @@ function registerLaunch({
                 .catch(() => path.dirname(game.executable))
             );
           running.set(game.id, session);
+          onSessionsChanged();
           trackSession(game.id, session);
           const entries = session.modId ? await modStore.listSessions(game.id).catch(() => []) : [];
           session.modEntry = entries.find((entry) => entry.id === session.modId);
@@ -509,6 +543,16 @@ function registerLaunch({
       console.warn(e.message);
     }
   }
-  return { recoverGames };
+  ipcMain.handle(
+    'game:retry-save',
+    gate.write(async (event, id) => {
+      if (running.has(id) || !playtime.pending(id)) return false;
+      const result = await playtime.retry(id);
+      if (!event.sender.isDestroyed())
+        event.sender.send('game:playtime-ended', { ...result, reason: 'save-recovered' });
+      return true;
+    })
+  );
+  return { recoverGames, playtime };
 }
 module.exports = { registerLaunch };

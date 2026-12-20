@@ -51,10 +51,12 @@ test('when both writes fail the result warns about memory-only time and retries 
   });
   const result = await queue.finish('demo', session, 8);
   assert.equal(result.reason, 'save-memory-only');
+  assert.deepEqual(queue.outstanding(), [{ id: 'demo', seconds: 8, volatile: true }]);
   await assert.rejects(queue.retry('demo'), { code: 'ENOSPC' });
   assert.equal(queue.pending('demo'), true);
   blocked = false;
   await queue.retry('demo');
+  assert.deepEqual(queue.outstanding(), []);
   assert.equal(queue.pending('demo'), false);
   assert.equal((await game()).playtimeSeconds, 38);
 });

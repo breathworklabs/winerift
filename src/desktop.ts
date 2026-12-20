@@ -43,6 +43,7 @@ export type Game = GameLaunchSettings & {
 };
 import type { PrivacyAPI } from './Integrations';
 export type API = {
+  tools: import('./DesktopTools').ToolsAPI;
   localCover(id: string, kind?: 'logo' | 'poster'): Promise<string | null>;
   getSteamArtwork(id: number): Promise<Pick<SteamMatch, 'portraitImage' | 'heroImage'>>;
   privacy: PrivacyAPI;
@@ -118,7 +119,13 @@ export type API = {
   getDiagnostics(id: string): Promise<Array<{ source: string; text: string }>>;
   getScriptProfile(id: string): Promise<ScriptProfile>;
   onPlaytimeEnded(
-    cb: (result: { id: string; seconds?: number; trackingReliable?: boolean; reason?: string }) => void
+    cb: (result: {
+      id: string;
+      seconds?: number;
+      newSaves?: number;
+      trackingReliable?: boolean;
+      reason?: string;
+    }) => void
   ): () => void;
   onLaunchError(cb: (e: { id: string; message: string }) => void): () => void;
 };

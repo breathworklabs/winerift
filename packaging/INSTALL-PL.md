@@ -20,7 +20,7 @@ Wersja ze źródeł i AppImage korzystają z pakietów `wmctrl` i `x11-utils`, a
 W katalogu wydania wykonaj:
 
 ```sh
-sudo apt install ./wine-game-manager_0.1.0-8_amd64.deb
+sudo apt install ./wine-game-manager_0.1.0-9_amd64.deb
 winerift
 ```
 

@@ -1,6 +1,17 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
-function registerMods({ ipcMain, dialog, shell, gate, store, readLibrary, verifyGameStopped, uiText }) {
+function registerMods({
+  app,
+  ipcMain,
+  dialog,
+  shell,
+  gate,
+  store,
+  saves,
+  readLibrary,
+  verifyGameStopped,
+  uiText,
+}) {
   async function find(id) {
     const game = (await readLibrary()).games.find((g) => g.id === id);
     if (!game?.wizardManaged || game.launchScript) throw new Error('Nie znaleziono zapisanej gry.');
@@ -39,6 +50,38 @@ function registerMods({ ipcMain, dialog, shell, gate, store, readLibrary, verify
         }
         return store.preview(game, source);
       }
+      await saves.ensureReady?.(id);
+      if (action === 'recover') {
+        const restored = await require('./mod-recovery.cjs').restoreFile(
+          game,
+          store,
+          saves,
+          arg?.id,
+          arg?.name,
+          async (file, exists) => {
+            const result = await dialog.showMessageBox({
+              type: 'warning',
+              cancelId: 1,
+              defaultId: 1,
+              buttons: [uiText('Przywróć', 'Restore'), uiText('Anuluj', 'Cancel')],
+              message: uiText('Przywrócić plik z sesji modów?', 'Restore file from mod session?'),
+              detail:
+                file +
+                (exists
+                  ? '\n' +
+                    uiText(
+                      'Najpierw powstanie kopia obecnych zapisów.',
+                      'Current saves will be backed up first.'
+                    )
+                  : ''),
+            });
+            return result.response === 0;
+          },
+          verifyGameStopped
+        );
+        if (restored) await require('./game-usage.cjs').markUsageDirty(app, id);
+        return restored ? store.inspect(game) : null;
+      }
       if (action === 'open') {
         const session = (await store.listSessions(id)).find((s) => s.id === arg?.id);
         if (!session || !session.bytes) throw new Error('Nieprawidłowa ścieżka lokalnego zasobu.');
@@ -48,7 +91,9 @@ function registerMods({ ipcMain, dialog, shell, gate, store, readLibrary, verify
         if (error) throw new Error(error);
         return;
       }
-      return store.change(game, action, arg);
+      const state = await store.change(game, action, arg);
+      if (['add', 'remove'].includes(action)) await require('./game-usage.cjs').markUsageDirty(app, id);
+      return state;
     })
   );
 }

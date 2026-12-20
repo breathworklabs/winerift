@@ -6,6 +6,14 @@ Biblioteka, ścieżki gier, historia sesji, ustawienia, logi i dopasowania tytu�
 
 Przy zmianach biblioteki aplikacja przechowuje lokalnie do pięciu poprzednich wersji w katalogu `library-history`. Mogą zawierać usunięte wpisy, ścieżki i historię gry. Przy odzyskiwaniu uszkodzony plik zachowuje się osobno pod nazwą zaczynającą się od `damaged-`. Kopie zapisów gier są przechowywane oddzielnie. Elementy przeniesione do kosza mogą nadal zajmować miejsce do czasu jego opróżnienia.
 
+W katalogu `disk-usage` aplikacja przechowuje ostatni pomiar zajętego miejsca dla poszczególnych gier. Plik zawiera datę, rozmiary według kategorii i punktów montowania dysków, skrót konfiguracji ścieżek oraz znacznik zmian. W pliku `window-state.json` WineRift zapamiętuje położenie, rozmiar i stan maksymalizacji okna. Podczas przywracania zapisów w katalogu `save-backups` powstaje tymczasowy dziennik zawierający ścieżki i sumy kontrolne plików. Po zakończeniu operacji lub jej wycofaniu aplikacja usuwa dziennik.
+
+## Diagnostyka i wersja aplikacji
+
+Diagnostyka komputera działa lokalnie. Domyślnie przy uruchomieniu aplikacja pobiera listę wydań projektu z `api.github.com` najwyżej raz na 24 godziny. W katalogu danych aplikacji zapisuje czas ostatniej próby. Dotyczy to też wersji preview. Automatyczne sprawdzanie możesz wyłączyć w **Ustawieniach → System i aktualizacje**. Przycisk **Sprawdź aktualizacje WineRift** pozwala w dowolnej chwili wykonać to samo zapytanie ręcznie. GitHub widzi adres IP i nagłówki żądania, w tym nazwę WineRift. Aplikacja porównuje wersje lokalnie. Nie wysyła biblioteki, ścieżek, wyników diagnostyki ani numeru zainstalowanej wersji. Wybranie **Otwórz wydanie** otwiera stronę wydania GitHub w przeglądarce.
+
+Skrót zapisany na pulpicie lub w menu aplikacji zawiera nazwę gry, ścieżkę programu i identyfikator utworzony na podstawie wpisu w bibliotece.
+
 ## Połączenia opcjonalne
 
 Przy pierwszym uruchomieniu integracje biblioteki są wyłączone. Zmienisz je w **Ustawienia → Integracje zewnętrzne**. Po włączeniu usługi komputer łączy się bezpośrednio z dostawcą, który widzi adres IP, czas, parametry żądania i nagłówki.
