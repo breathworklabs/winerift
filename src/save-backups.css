@@ -1,19 +1,104 @@
-.save-panel{margin:20px 0;padding:20px;background:#182836;border:1px solid #314657;border-radius:8px;color:#d7e6f0;overflow-wrap:anywhere}
-.save-panel header,.save-row,.save-panel h3,.save-panel button,.save-files>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.save-panel header>div,.save-row>:first-child,.save-files code{flex:1 1 175px;min-width:0}
-.save-panel h2,.save-panel h3{margin:0;font-size:19px;color:#edf7ff}
-.save-panel h3{font-size:15px;margin:22px 0 12px}
-.save-panel p,.save-panel small{font-size:12px;line-height:1.55;color:#a6bdce;margin:5px 0}
-.save-panel button{background:#243a4b;color:#cce3f1;border:1px solid #415869;border-radius:6px;padding:8px 11px;font-size:12px}
-.save-panel button:hover:enabled{border-color:#7aceef;color:#fff}
-.save-panel button:disabled{opacity:.55;cursor:not-allowed}
-.save-panel .save-create{background:#7cd6f8;color:#102636;font-weight:700}
-.save-panel .save-create:hover:enabled{color:#102636;background:#a6e6ff}
-.save-panel .error{color:#ffb397;white-space:pre-wrap}
-.save-panel [role=status]{color:#8bdfc3}
-.save-source{margin:16px 0;background:#1e3343;border-radius:7px;padding:14px}
-.save-row{font-size:13px;padding:6px 0}
-.save-history{border-top:1px solid #32485b;padding:12px 0}
-.save-panel summary{color:#8ed9fb;font-size:13px;cursor:pointer;padding:8px 0}
-.save-files{max-height:245px;overflow:auto;font-size:12px;padding-right:8px}
-.save-files>div{border-top:1px solid #354d5e;padding:5px 0}
+.save-panel {
+  margin: 20px 0;
+  padding: 20px;
+  background: #182836;
+  border: 1px solid #314657;
+  border-radius: 8px;
+  color: #d7e6f0;
+  overflow-wrap: anywhere;
+}
+.save-panel header,
+.save-row,
+.save-panel h3,
+.save-panel button,
+.save-files > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.save-panel header > div,
+.save-row > :first-child,
+.save-files code {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+.save-panel h2,
+.save-panel h3 {
+  margin: 0;
+  font-size: 19px;
+  color: #edf7ff;
+}
+.save-panel h3 {
+  font-size: 15px;
+  margin: 22px 0 12px;
+}
+.save-panel p,
+.save-panel small {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #a6bdce;
+  margin: 5px 0;
+}
+.save-panel button {
+  background: #243a4b;
+  color: #cce3f1;
+  border: 1px solid #415869;
+  border-radius: 6px;
+  padding: 8px 11px;
+  font-size: 12px;
+}
+.save-panel button:hover:enabled {
+  border-color: #7aceef;
+  color: #fff;
+}
+.save-panel button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.save-panel .save-create {
+  background: #7cd6f8;
+  color: #102636;
+  font-weight: 700;
+}
+.save-panel .save-create:hover:enabled {
+  color: #102636;
+  background: #a6e6ff;
+}
+.save-panel .error {
+  color: #ffb397;
+  white-space: pre-wrap;
+}
+.save-panel [role='status'] {
+  color: #8bdfc3;
+}
+.save-source {
+  margin: 16px 0;
+  background: #1e3343;
+  border-radius: 7px;
+  padding: 14px;
+}
+.save-row {
+  font-size: 13px;
+  padding: 6px 0;
+}
+.save-history {
+  border-top: 1px solid #32485b;
+  padding: 12px 0;
+}
+.save-panel summary {
+  color: #8ed9fb;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.save-files {
+  max-height: 245px;
+  overflow: auto;
+  font-size: 12px;
+  padding-right: 8px;
+}
+.save-files > div {
+  border-top: 1px solid #354d5e;
+  padding: 5px 0;
+}

@@ -15,6 +15,8 @@ gpg --homedir "$keyring" --verify SHA256SUMS.asc SHA256SUMS && sha256sum -c SHA2
 
 ## Ubuntu — zalecany pakiet .deb
 
+Wersja ze źródeł i AppImage korzystają z pakietów `wmctrl` i `x11-utils`, aby przywrócić ukryte okna instalatora Wine na pasku zadań w zgodnych środowiskach X11.
+
 W katalogu wydania wykonaj:
 
 ```sh

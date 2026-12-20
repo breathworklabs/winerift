@@ -6,6 +6,8 @@ Run the commands from the complete release directory. Check integrity with `sha2
 
 ## Ubuntu
 
+Source and AppImage builds can use `wmctrl` and `x11-utils` to bring hidden Wine setup dialogs back to the taskbar on compatible X11 desktops.
+
 The Debian package includes an AppArmor profile for Electron and installs the desktop entry. Install Wine for running games and Firejail for game isolation.
 
 ```sh

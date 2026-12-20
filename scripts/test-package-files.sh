@@ -29,7 +29,11 @@ test -x "$bin/wine-game-manager"
 test "$(readlink "$root/usr/bin/winerift")" = /opt/wine-library/wine-game-manager
 grep -qx 'Name=WineRift' "$root/usr/share/applications/wine-game-manager.desktop"
 test -s "$bin/LICENSES.chromium.html"
-test -s "$bin/resources/app/THIRD_PARTY_NOTICES.txt"
+cmp node_modules/electron/dist/LICENSE "$bin/LICENSE"
+cmp node_modules/electron/dist/LICENSES.chromium.html "$bin/LICENSES.chromium.html"
+cmp THIRD_PARTY_NOTICES.txt "$bin/resources/app/THIRD_PARTY_NOTICES.txt"
+cmp LICENSE "$bin/resources/app/LICENSE"
+cat LICENSE THIRD_PARTY_NOTICES.txt | cmp - "$root/usr/share/doc/wine-game-manager/copyright"
 node -e 'require("node:assert/strict").equal(require(process.argv[1]).libraryIntegrations,process.env.WINERIFT_PREVIEW!=="1")' "$bin/resources/app/package.json"
 test -z "$(find "$bin" \( -name '*.test.*' -o -name 'library.json' -o -name '*.log' -o -name 'node_modules' -o -perm /6000 \) -print -quit)"
 desktop-file-validate "$root/usr/share/applications/wine-game-manager.desktop"
@@ -44,6 +48,14 @@ cp "$image" "$home/WineRift.AppImage"
 (cd "$work"; "$home/WineRift.AppImage" --appimage-extract >/dev/null)
 diff -qr "$bin" "$work/squashfs-root/usr/lib/wine-library"
 test -x "$work/squashfs-root/AppRun"
+cmp packaging/AppImage-runtime.LICENSE "$work/squashfs-root/AppImage-runtime.LICENSE"
+archive=$(awk '/-runtime-sources.tar.gz$/ {print $2}' "$out/SHA256SUMS")
+tar -xzf "$out/$archive" -C "$work" runtime-sources
+diff -qr "$work/runtime-sources/licenses" "$work/squashfs-root/runtime-licenses"
+(cd "$work/runtime-sources"; awk '{print $1 "  " $2}' runtime-sources.txt | sha256sum -c -)
+offset=$("$image" --appimage-offset)
+head -c "$offset" "$image" > "$work/runtime-x86_64"
+(cd "$work"; sha256sum -c runtime-sources/runtime.sha256)
 unlink "$home/WineRift.AppImage"
 dpkg_test --remove wine-game-manager
 test ! -e "$bin/wine-game-manager"

@@ -23,7 +23,12 @@ export async function inspectReShadeBadge({
   if (!exe && hasLaunchScript && getScriptProfile) {
     try {
       const profile = await getScriptProfile(gameId);
-      if (profile && typeof profile === 'object' && 'executablePathHint' in profile && typeof profile.executablePathHint === 'string') {
+      if (
+        profile &&
+        typeof profile === 'object' &&
+        'executablePathHint' in profile &&
+        typeof profile.executablePathHint === 'string'
+      ) {
         exe = profile.executablePathHint;
       }
       inferredPath = !!exe;

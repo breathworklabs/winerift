@@ -17,7 +17,7 @@ function buildProtonLaunchSpec({
       throw new Error(`${label} musi być bezwzględną ścieżką.`);
     }
   }
-  if (!Array.isArray(args) || args.some(arg => typeof arg !== 'string' || arg.includes('\0'))) {
+  if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string' || arg.includes('\0'))) {
     throw new Error('Argumenty Protona muszą być listą tekstów bez znaków NUL.');
   }
   if (appId !== undefined && (!Number.isSafeInteger(appId) || appId <= 0)) {
@@ -39,7 +39,8 @@ function buildProtonLaunchSpec({
 
 function buildProtonSandboxArgs({ protonPath, steamClientPath, privateDir, home, network = false } = {}) {
   for (const [label, value] of Object.entries({ protonPath, steamClientPath, privateDir, home })) {
-    if (typeof value !== 'string' || !path.isAbsolute(value) || value.includes('\0')) throw new Error(`${label} musi być bezwzględną ścieżką.`);
+    if (typeof value !== 'string' || !path.isAbsolute(value) || value.includes('\0'))
+      throw new Error(`${label} musi być bezwzględną ścieżką.`);
   }
   if (typeof network !== 'boolean') throw new Error('Ustawienie sieci musi być wartością logiczną.');
   const args = ['--noprofile', `--private=${privateDir}`];
@@ -49,7 +50,13 @@ function buildProtonSandboxArgs({ protonPath, steamClientPath, privateDir, home,
   // selected runtime would otherwise be hidden inside HOME. Firejail does not
   // reliably expose Steam Proton from HOME even with --whitelist, so reject it.
   const relativeRuntime = path.relative(home, protonPath);
-  if (!relativeRuntime || (!path.isAbsolute(relativeRuntime) && relativeRuntime !== '..' && !relativeRuntime.startsWith(`..${path.sep}`))) throw new Error('Proton znajduje się w katalogu HOME ukrytym przez Firejail. Użyj runtime poza HOME.');
+  if (
+    !relativeRuntime ||
+    (!path.isAbsolute(relativeRuntime) &&
+      relativeRuntime !== '..' &&
+      !relativeRuntime.startsWith(`..${path.sep}`))
+  )
+    throw new Error('Proton znajduje się w katalogu HOME ukrytym przez Firejail. Użyj runtime poza HOME.');
   return args;
 }
 

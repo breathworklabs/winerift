@@ -4,6 +4,8 @@
 
 Biblioteka, ścieżki gier, historia sesji, ustawienia, logi i dopasowania tytułów są przechowywane na Twoim komputerze. Domyślna lokalizacja danych programu to `~/.config/wine-game-manager`. Gry, prefiksy i kopie zapisów mogą znajdować się również na innych dyskach. Kraj przechowywania danych lokalnych zależy od lokalizacji Twojego urządzenia i wybranych nośników. Projekt nie prowadzi serwera do synchronizacji biblioteki.
 
+Przy zmianach biblioteki aplikacja przechowuje lokalnie do pięciu poprzednich wersji w katalogu `library-history`. Mogą zawierać usunięte wpisy, ścieżki i historię gry. Przy odzyskiwaniu uszkodzony plik zachowuje się osobno pod nazwą zaczynającą się od `damaged-`. Kopie zapisów gier są przechowywane oddzielnie. Elementy przeniesione do kosza mogą nadal zajmować miejsce do czasu jego opróżnienia.
+
 ## Połączenia opcjonalne
 
 Przy pierwszym uruchomieniu integracje biblioteki są wyłączone. Zmienisz je w **Ustawienia → Integracje zewnętrzne**. Po włączeniu usługi komputer łączy się bezpośrednio z dostawcą, który widzi adres IP, czas, parametry żądania i nagłówki.

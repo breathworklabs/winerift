@@ -62,7 +62,7 @@ Maintainer: BartSo <hello@breathworklabs.com>
 Section: games
 Priority: optional
 Installed-Size: $(du -sk "$deb"|cut -f1)
-Depends: firejail, python3, libgtk-3-0t64 | libgtk-3-0, libnss3, libasound2t64 | libasound2, libgbm1, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libcups2t64 | libcups2, libxkbcommon0, libxcomposite1, libxdamage1, libxfixes3, libxrandr2, libatomic1, libudev1, libdbus-1-3, libnspr4
+Depends: firejail, python3, wmctrl, x11-utils, libgtk-3-0t64 | libgtk-3-0, libnss3, libasound2t64 | libasound2, libgbm1, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libcups2t64 | libcups2, libxkbcommon0, libxcomposite1, libxdamage1, libxfixes3, libxrandr2, libatomic1, libudev1, libdbus-1-3, libnspr4
 Recommends: bubblewrap, wine, cabextract
 Suggests: mangohud, winetricks
 Description: WineRift desktop game manager

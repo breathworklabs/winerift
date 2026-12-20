@@ -29,19 +29,64 @@
   font-weight: 800;
 }
 
-.reshade-status-copy { display: grid; min-width: 0; gap: 3px; }
-.reshade-status-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.reshade-status-copy small { overflow: hidden; color: #9db0bb; font-size: 9px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.reshade-status-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.reshade-status-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.reshade-status-copy small {
+  overflow: hidden;
+  color: #9db0bb;
+  font-size: 9px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
-.reshade-status-badge.is-detected { border-color: #3b7055; background: #192e28; color: #c4ead2; }
-.reshade-status-badge.is-detected .reshade-status-indicator { background: #28523a; color: #8cdaaa; }
-.reshade-status-badge.is-absent { border-color: #45545e; background: #202b33; color: #c0cbd1; }
-.reshade-status-badge.is-absent .reshade-status-indicator { background: #35434c; color: #b7c3ca; }
-.reshade-status-badge.is-unknown { border-color: #746543; background: #2b281f; color: #ebd9aa; }
-.reshade-status-badge.is-unknown .reshade-status-indicator { background: #51472c; color: #e4c978; }
-.reshade-status-badge.is-checking .reshade-status-indicator { background: #203d4b; color: #87cbe3; }
+.reshade-status-badge.is-detected {
+  border-color: #3b7055;
+  background: #192e28;
+  color: #c4ead2;
+}
+.reshade-status-badge.is-detected .reshade-status-indicator {
+  background: #28523a;
+  color: #8cdaaa;
+}
+.reshade-status-badge.is-absent {
+  border-color: #45545e;
+  background: #202b33;
+  color: #c0cbd1;
+}
+.reshade-status-badge.is-absent .reshade-status-indicator {
+  background: #35434c;
+  color: #b7c3ca;
+}
+.reshade-status-badge.is-unknown {
+  border-color: #746543;
+  background: #2b281f;
+  color: #ebd9aa;
+}
+.reshade-status-badge.is-unknown .reshade-status-indicator {
+  background: #51472c;
+  color: #e4c978;
+}
+.reshade-status-badge.is-checking .reshade-status-indicator {
+  background: #203d4b;
+  color: #87cbe3;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .reshade-status-badge.is-checking .reshade-status-indicator { animation: reshade-status-pulse 1.4s ease-in-out infinite alternate; }
-  @keyframes reshade-status-pulse { to { opacity: .55; } }
+  .reshade-status-badge.is-checking .reshade-status-indicator {
+    animation: reshade-status-pulse 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes reshade-status-pulse {
+    to {
+      opacity: 0.55;
+    }
+  }
 }

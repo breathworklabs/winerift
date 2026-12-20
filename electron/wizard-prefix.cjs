@@ -18,7 +18,9 @@ async function assertExecutable(file, label) {
     const stat = await fs.stat(real);
     if (!stat.isFile()) throw new Error('to nie jest plik');
   } catch (error) {
-    throw new Error(`${label} nie jest dostępnym plikiem wykonywalnym: ${file} (${safeMessage(error)})`);
+    throw new Error(`${label} nie jest dostępnym plikiem wykonywalnym: ${file} (${safeMessage(error)})`, {
+      cause: error,
+    });
   }
   // Keep the selected path after validating its target. Some Wine packages
   // use argv[0] (often through a wineboot -> wine symlink) to choose behavior.
@@ -44,23 +46,28 @@ function runWineboot({ command, args, cwd, env, logHandle, timeoutMs, spawnProce
       logWrite = logWrite.then(() => logHandle.write(line));
       logWrite.catch(() => {});
     };
-    const finish = async error => {
+    const finish = async (error) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      try { await logWrite; } catch (writeError) {
+      try {
+        await logWrite;
+      } catch (writeError) {
         error ||= new Error(`Nie udało się zapisać pełnego logu: ${safeMessage(writeError)}`);
       }
       if (error) reject(error);
       else resolve();
     };
-    const killProcessTree = signal => {
+    const killProcessTree = (signal) => {
       if (!child || child.exitCode !== null || child.signalCode !== null) return;
       // On Linux Wine may start several helper processes. The detached child
       // owns a process group, so stop the group on timeout instead of leaving
       // a background wineboot descendant running against the new prefix.
-      try { process.kill(-child.pid, signal); }
-      catch { child.kill(signal); }
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+        child.kill(signal);
+      }
     };
 
     const timer = setTimeout(() => {
@@ -87,12 +94,21 @@ function runWineboot({ command, args, cwd, env, logHandle, timeoutMs, spawnProce
       return;
     }
 
-    child.stdout?.on('data', chunk => record('stdout', chunk));
-    child.stderr?.on('data', chunk => record('stderr', chunk));
-    child.once('error', error => void finish(new Error(`Nie udało się uruchomić wineboot: ${safeMessage(error)}`)));
+    child.stdout?.on('data', (chunk) => record('stdout', chunk));
+    child.stderr?.on('data', (chunk) => record('stderr', chunk));
+    child.once(
+      'error',
+      (error) => void finish(new Error(`Nie udało się uruchomić wineboot: ${safeMessage(error)}`))
+    );
     child.once('close', (code, signal) => {
-      if (timedOut) return void finish(new Error(`wineboot przekroczył limit ${timeoutMs} ms (sygnał ${signal || 'brak'}).`));
-      if (code !== 0) return void finish(new Error(`wineboot zakończył się kodem ${code ?? 'brak'} (sygnał ${signal || 'brak'}).`));
+      if (timedOut)
+        return void finish(
+          new Error(`wineboot przekroczył limit ${timeoutMs} ms (sygnał ${signal || 'brak'}).`)
+        );
+      if (code !== 0)
+        return void finish(
+          new Error(`wineboot zakończył się kodem ${code ?? 'brak'} (sygnał ${signal || 'brak'}).`)
+        );
       void finish();
     });
   });
@@ -100,16 +116,25 @@ function runWineboot({ command, args, cwd, env, logHandle, timeoutMs, spawnProce
 
 function visiblePrefixPath(prefix, privateDir, home) {
   const relativePrefix = path.relative(privateDir, prefix);
-  if (!relativePrefix || relativePrefix === '..' || relativePrefix.startsWith(`..${path.sep}`) || path.isAbsolute(relativePrefix)) {
+  if (
+    !relativePrefix ||
+    relativePrefix === '..' ||
+    relativePrefix.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativePrefix)
+  ) {
     throw new Error('Prefix musi znajdować się wewnątrz prywatnego katalogu Firejail.');
   }
-  if (!path.isAbsolute(home) || home.includes('\0')) throw new Error('Brak prawidłowego katalogu HOME widocznego w Firejail.');
+  if (!path.isAbsolute(home) || home.includes('\0'))
+    throw new Error('Brak prawidłowego katalogu HOME widocznego w Firejail.');
   return path.join(home, relativePrefix);
 }
 
 function isWithin(parent, candidate) {
   const relative = path.relative(parent, candidate);
-  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  );
 }
 
 function visibleRuntimePath(runtimePath, privateDir, home) {
@@ -118,23 +143,36 @@ function visibleRuntimePath(runtimePath, privateDir, home) {
   // creating the prefix rather than letting wineboot fail halfway through.
   if (isWithin(home, runtimePath)) {
     if (!isWithin(privateDir, runtimePath)) {
-      throw new Error(`Runtime Wine jest w ukrytym katalogu HOME (${runtimePath}). Wybierz runtime systemowe albo umieść kopię w katalogu gry.`);
+      throw new Error(
+        `Runtime Wine jest w ukrytym katalogu HOME (${runtimePath}). Wybierz runtime systemowe albo umieść kopię w katalogu gry.`
+      );
     }
     return path.join(home, path.relative(privateDir, runtimePath));
   }
   return runtimePath;
 }
 
-async function buildWinebootLaunchSpec({ wineBinary, wineboot, prefix, gameDir, sandbox, home = process.env.HOME } = {}) {
-  if (!sandbox || sandbox.enabled !== true) throw new Error('Przygotowanie prefixu wymaga włączonego Firejail.');
+async function buildWinebootLaunchSpec({
+  wineBinary,
+  wineboot,
+  prefix,
+  gameDir,
+  sandbox,
+  home = process.env.HOME,
+} = {}) {
+  if (!sandbox || sandbox.enabled !== true)
+    throw new Error('Przygotowanie prefixu wymaga włączonego Firejail.');
   if (typeof sandbox.firejailPath !== 'string' || !path.isAbsolute(sandbox.firejailPath)) {
     throw new Error('Wybierz bezwzględną ścieżkę do Firejail.');
   }
   const firejail = await assertExecutable(sandbox.firejailPath, 'Firejail');
   const privateDir = await fs.realpath(sandbox.privateDir || gameDir);
-  if (privateDir !== gameDir) throw new Error('W tym kroku prywatny katalog Firejail musi być nowym katalogiem gry.');
-  if (sandbox.network !== undefined && typeof sandbox.network !== 'boolean') throw new Error('Ustawienie sieci Firejail musi być wartością logiczną.');
-  if (!path.isAbsolute(home) || home.includes('\0')) throw new Error('Brak prawidłowego katalogu HOME widocznego w Firejail.');
+  if (privateDir !== gameDir)
+    throw new Error('W tym kroku prywatny katalog Firejail musi być nowym katalogiem gry.');
+  if (sandbox.network !== undefined && typeof sandbox.network !== 'boolean')
+    throw new Error('Ustawienie sieci Firejail musi być wartością logiczną.');
+  if (!path.isAbsolute(home) || home.includes('\0'))
+    throw new Error('Brak prawidłowego katalogu HOME widocznego w Firejail.');
   const visibleWineboot = visibleRuntimePath(wineboot, privateDir, home);
   const visibleWineBinary = visibleRuntimePath(wineBinary, privateDir, home);
   const visiblePrefix = visiblePrefixPath(prefix, privateDir, home);
@@ -161,13 +199,27 @@ async function buildWinebootLaunchSpec({ wineBinary, wineboot, prefix, gameDir, 
  * A failed attempt deliberately leaves its directory and log in place so the
  * caller can show the error and offer a safe resume/inspection path.
  */
-async function initializeWinePrefix({ gameDir, runtime, sandbox, timeoutMs, spawnProcess = spawn, home = process.env.HOME } = {}) {
+async function initializeWinePrefix({
+  gameDir,
+  runtime,
+  sandbox,
+  timeoutMs,
+  spawnProcess = spawn,
+  home = process.env.HOME,
+} = {}) {
   const limit = validateTimeout(timeoutMs);
   if (typeof gameDir !== 'string' || !path.isAbsolute(gameDir) || gameDir.includes('\0')) {
     throw new Error('Katalog gry musi być podany jako bezwzględna ścieżka.');
   }
-  if (!runtime || runtime.kind !== 'wine' || typeof runtime.path !== 'string' || !path.isAbsolute(runtime.path)) {
-    throw new Error('Wybierz wykryty runtime Wine. Inicjalizacja Protona nie jest obsługiwana przez ten krok.');
+  if (
+    !runtime ||
+    runtime.kind !== 'wine' ||
+    typeof runtime.path !== 'string' ||
+    !path.isAbsolute(runtime.path)
+  ) {
+    throw new Error(
+      'Wybierz wykryty runtime Wine. Inicjalizacja Protona nie jest obsługiwana przez ten krok.'
+    );
   }
 
   const realGameDir = await fs.realpath(gameDir);
@@ -179,7 +231,14 @@ async function initializeWinePrefix({ gameDir, runtime, sandbox, timeoutMs, spaw
   const prefix = path.join(realGameDir, 'prefix');
 
   // Resolve and validate sandbox settings before creating any prefix data.
-  const launchSpec = await buildWinebootLaunchSpec({ wineBinary, wineboot, prefix, gameDir: realGameDir, sandbox, home });
+  const launchSpec = await buildWinebootLaunchSpec({
+    wineBinary,
+    wineboot,
+    prefix,
+    gameDir: realGameDir,
+    sandbox,
+    home,
+  });
 
   // mkdir without recursive is the atomic guard: never initialize or alter an
   // existing prefix, symlink, or similarly named user directory.
@@ -188,9 +247,11 @@ async function initializeWinePrefix({ gameDir, runtime, sandbox, timeoutMs, spaw
   let logHandle;
   let stateHandle;
   const stateFile = path.join(prefix, '.wizard-prefix-state.json');
-  const writeState = async status => {
+  const writeState = async (status) => {
     if (!stateHandle) return;
-    const data = Buffer.from(`${JSON.stringify({ version: 1, status, runtime: wineBinary, updatedAt: new Date().toISOString(), logFile }, null, 2)}\n`);
+    const data = Buffer.from(
+      `${JSON.stringify({ version: 1, status, runtime: wineBinary, updatedAt: new Date().toISOString(), logFile }, null, 2)}\n`
+    );
     const { bytesWritten } = await stateHandle.write(data, 0, data.length, 0);
     if (bytesWritten !== data.length) throw new Error('Zapisano niepełny stan kreatora.');
     await stateHandle.truncate(bytesWritten);
@@ -200,14 +261,16 @@ async function initializeWinePrefix({ gameDir, runtime, sandbox, timeoutMs, spaw
     stateHandle = await fs.open(stateFile, 'wx', 0o600);
     await writeState('initializing');
     logHandle = await fs.open(logFile, 'wx', 0o600);
-    await logHandle.writeFile([
-      `Czas: ${new Date().toISOString()}`,
-      `Runtime: ${wineBinary}`,
-      `Firejail: ${launchSpec.command} ${launchSpec.args.join(' ')}`,
-      `wineboot: ${wineboot} --init`,
-      `Prefix: ${prefix}`,
-      '',
-    ].join('\n'));
+    await logHandle.writeFile(
+      [
+        `Czas: ${new Date().toISOString()}`,
+        `Runtime: ${wineBinary}`,
+        `Firejail: ${launchSpec.command} ${launchSpec.args.join(' ')}`,
+        `wineboot: ${wineboot} --init`,
+        `Prefix: ${prefix}`,
+        '',
+      ].join('\n')
+    );
     await runWineboot({
       command: launchSpec.command,
       args: launchSpec.args,
@@ -215,17 +278,34 @@ async function initializeWinePrefix({ gameDir, runtime, sandbox, timeoutMs, spaw
       // Prefix creation must not wait for interactive Mono/Gecko downloads,
       // especially in the default network-isolated sandbox. This override is
       // scoped to wineboot and does not change the game's launch settings.
-      env: { ...process.env, WINEDLLOVERRIDES: 'mscoree,mshtml=', WINEPREFIX: launchSpec.winePrefix, PATH: `${path.dirname(launchSpec.wineBinary)}${path.delimiter}${process.env.PATH || ''}` },
+      env: {
+        ...process.env,
+        WINEDLLOVERRIDES: 'mscoree,mshtml=',
+        WINEPREFIX: launchSpec.winePrefix,
+        PATH: `${path.dirname(launchSpec.wineBinary)}${path.delimiter}${process.env.PATH || ''}`,
+      },
       logHandle,
       timeoutMs: limit,
       spawnProcess,
     });
     await logHandle.writeFile('\nInicjalizacja prefixu zakończona powodzeniem.\n');
     await writeState('ready');
-    return { gameDir: realGameDir, winePrefix: prefix, runtimeWinePrefix: launchSpec.winePrefix, runtimeKind: 'wine', wineBinary, firejailPath: launchSpec.firejailPath, network: launchSpec.network, logFile, stateFile };
+    return {
+      gameDir: realGameDir,
+      winePrefix: prefix,
+      runtimeWinePrefix: launchSpec.winePrefix,
+      runtimeKind: 'wine',
+      wineBinary,
+      firejailPath: launchSpec.firejailPath,
+      network: launchSpec.network,
+      logFile,
+      stateFile,
+    };
   } catch (error) {
     await writeState('failed').catch(() => {});
-    const wrapped = new Error(`Nie udało się przygotować prefixu Wine: ${safeMessage(error)}. Katalog zachowano: ${prefix}. Log: ${logFile}`);
+    const wrapped = new Error(
+      `Nie udało się przygotować prefixu Wine: ${safeMessage(error)}. Katalog zachowano: ${prefix}. Log: ${logFile}`
+    );
     wrapped.code = error.code;
     wrapped.logFile = logFile;
     wrapped.winePrefix = prefix;
@@ -240,26 +320,62 @@ async function initializeWinePrefix({ gameDir, runtime, sandbox, timeoutMs, spaw
 /** Prepare a fresh Proton compatdata root. Proton itself creates pfx on its
  * first `run`; it must not be initialized with wineboot/WINEPREFIX. */
 async function initializeProtonPrefix({ gameDir, runtime, sandbox, home = process.env.HOME } = {}) {
-  if (!runtime || runtime.kind !== 'proton' || typeof runtime.path !== 'string' || !path.isAbsolute(runtime.path)) throw new Error('Wybierz wykryty runtime Proton.');
-  if (!sandbox || sandbox.enabled !== true) throw new Error('Przygotowanie prefixu wymaga włączonego Firejail.');
+  if (
+    !runtime ||
+    runtime.kind !== 'proton' ||
+    typeof runtime.path !== 'string' ||
+    !path.isAbsolute(runtime.path)
+  )
+    throw new Error('Wybierz wykryty runtime Proton.');
+  if (!sandbox || sandbox.enabled !== true)
+    throw new Error('Przygotowanie prefixu wymaga włączonego Firejail.');
   const firejail = await assertExecutable(sandbox.firejailPath, 'Firejail');
   const privateDir = await fs.realpath(sandbox.privateDir || gameDir);
   if (privateDir !== gameDir) throw new Error('Prywatny katalog Firejail musi być katalogiem gry.');
-  if (sandbox.network !== undefined && typeof sandbox.network !== 'boolean') throw new Error('Ustawienie sieci Firejail musi być wartością logiczną.');
-  if (!path.isAbsolute(home) || home.includes('\0')) throw new Error('Brak prawidłowego katalogu HOME widocznego w Firejail.');
+  if (sandbox.network !== undefined && typeof sandbox.network !== 'boolean')
+    throw new Error('Ustawienie sieci Firejail musi być wartością logiczną.');
+  if (!path.isAbsolute(home) || home.includes('\0'))
+    throw new Error('Brak prawidłowego katalogu HOME widocznego w Firejail.');
   const proton = await assertExecutable(runtime.path, 'Proton');
-  if (isWithin(await fs.realpath(home), await fs.realpath(proton))) throw new Error('Runtime Proton znajduje się w katalogu HOME ukrytym przez Firejail. Wybierz runtime poza HOME.');
+  if (isWithin(await fs.realpath(home), await fs.realpath(proton)))
+    throw new Error(
+      'Runtime Proton znajduje się w katalogu HOME ukrytym przez Firejail. Wybierz runtime poza HOME.'
+    );
   const compatDataPath = path.join(privateDir, 'proton-prefix');
   const clientPath = path.join(privateDir, 'proton-client');
   // mkdir without recursive is the atomic guard: never reuse another prefix.
   await fs.mkdir(compatDataPath, { mode: 0o700 });
-  try { await fs.mkdir(clientPath, { mode: 0o700 }); }
-  catch (error) { await fs.rmdir(compatDataPath).catch(() => {}); throw error; }
+  try {
+    await fs.mkdir(clientPath, { mode: 0o700 });
+  } catch (error) {
+    await fs.rmdir(compatDataPath).catch(() => {});
+    throw error;
+  }
   const stateFile = path.join(compatDataPath, '.wizard-prefix-state.json');
-  const data = { version: 1, status: 'ready', runtime: proton, runtimeKind: 'proton', updatedAt: new Date().toISOString() };
-  try { await fs.writeFile(stateFile, `${JSON.stringify(data, null, 2)}\n`, { flag: 'wx', mode: 0o600 }); }
-  catch (error) { await fs.rmdir(clientPath).catch(() => {}); await fs.rm(compatDataPath, { recursive: true, force: true }); throw error; }
-  return { gameDir: privateDir, protonCompatDataPath: compatDataPath, protonClientPath: clientPath, runtimeKind: 'proton', protonPath: proton, firejailPath: firejail, network: sandbox.network === true, stateFile };
+  const data = {
+    version: 1,
+    status: 'ready',
+    runtime: proton,
+    runtimeKind: 'proton',
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    await fs.writeFile(stateFile, `${JSON.stringify(data, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    await fs.rmdir(clientPath).catch(() => {});
+    await fs.rm(compatDataPath, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    gameDir: privateDir,
+    protonCompatDataPath: compatDataPath,
+    protonClientPath: clientPath,
+    runtimeKind: 'proton',
+    protonPath: proton,
+    firejailPath: firejail,
+    network: sandbox.network === true,
+    stateFile,
+  };
 }
 
 module.exports = { initializeWinePrefix, initializeProtonPrefix, buildWinebootLaunchSpec };

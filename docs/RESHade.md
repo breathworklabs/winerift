@@ -19,7 +19,9 @@ Nowy plik INI otrzymuje **Delete** do otwierania menu i **End** do przełączani
 | Vivid | Oryginalny wariant Domyślny z CAS, Levels 16–235, DPX i Technicolor2 |
 | Sharp | Wyłącznie CAS |
 
-ReShade można skopiować z innej gry albo wskazać zaufany lokalny ReShade64.dll oraz bibliotekę z katalogami Shaders i Textures. Własne instalacje aplikacji mają znacznik w .steam-reshade-backup. Przy wykryciu znacznika i dxgi.dll aplikacja dodaje dxgi=n,b do środowiska procesu Wine lub Proton dla gry z kreatora. Nie zmienia globalnych ustawień Wine. Instalacja i usuwanie ReShade mają osobną kopię plików sprzed instalacji.
+Przed instalacją wybierz wersję Direct3D gry docelowej. Domyślne DXGI obsługuje Direct3D 10–12. Dla Direct3D 9 wybierz `d3d9.dll`. Skopiuj ReShade z gry o tej samej architekturze lub wskaż zaufany ReShade32.dll albo ReShade64.dll i bibliotekę z katalogami Shaders i Textures. Wybór Direct3D dotyczy obu metod. W grze z kreatora WineRift dodaje odpowiednio `dxgi=n,b` albo `d3d9=n,b` tylko do środowiska procesu Wine lub Proton.
+
+Przy usuwaniu aplikacja sprawdza znacznik w `.steam-reshade-backup` oraz obecność każdej wymaganej pozycji albo potwierdzenia, że przed instalacją jej nie było. Braki i sprzeczne oznaczenia zatrzymują operację przed zmianą plików. W takim przypadku zachowaj kopię i sprawdź jej zawartość.
 
 ## DXVK
 
@@ -38,3 +40,9 @@ Uruchom `npm test`, `npm run build` oraz `xvfb-run -a node scripts/smoke-graphic
 - Dave the Diver 1.0.6.2018 na kopii prefixu Wine 11.23 z DXVK 3.2.1 i Firejail bez sieci. Gra dwa razy dotarła do menu, a Delete otworzył panel w obu sesjach. Po ustawieniu KeyEffects na 35 w kopii klawisz End przełączał efekty. Oryginał miał KeyEffects ustawione na 0 i pozostał bez zmian.
 - Timberborn na Proton Experimental 11.0 z dodatkowej biblioteki Steam. Delete otworzył panel, a End wyłączył i ponownie włączył efekty na ekranie języka.
 - Kopia Dave na Proton Experimental z osobnym prefixem kończyła pracę przed menu. Log wskazywał brak steamclient64.dll podczas SteamAPI_Init. Sama inicjalizacja ReShade w logu nie potwierdza działania gry.
+
+## Kontrola kopii i architektury
+
+Nowe instalacje wymagają zgodności architektury pliku EXE i biblioteki DLL. Przed przywróceniem program sprawdza sumę SHA-256 kopii, w tym plików shaderów. Zachowaj starsze kopie bez sumy kontrolnej do ręcznej weryfikacji. Jeśli brakuje zainstalowanej biblioteki DLL, panel pozwala nadal przywrócić stan sprzed instalacji zarządzanej przez WineRift.
+
+[Próba renderowania Direct3D 9 i ograniczenia testu skrótów](QA-2026-12-20.md)

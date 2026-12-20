@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
 const { buildProtonLaunchSpec, buildProtonSandboxArgs } = require('./proton-wizard.cjs');
 
 const base = {
@@ -34,10 +33,26 @@ test('rejects relative paths and malformed arguments before creating a launch pl
 });
 
 test('preserves network isolation without masking sibling game files for external Proton', () => {
-  const spec = buildProtonSandboxArgs({ protonPath:base.protonPath, steamClientPath:base.steamClientPath, privateDir:'/media/games/new-game', home:'/home/user', network:false });
-  assert.deepEqual(spec, ['--noprofile','--private=/media/games/new-game','--net=none']);
+  const spec = buildProtonSandboxArgs({
+    protonPath: base.protonPath,
+    steamClientPath: base.steamClientPath,
+    privateDir: '/media/games/new-game',
+    home: '/home/user',
+    network: false,
+  });
+  assert.deepEqual(spec, ['--noprofile', '--private=/media/games/new-game', '--net=none']);
 });
 
 test('rejects a Proton runtime hidden inside HOME', () => {
-  assert.throws(() => buildProtonSandboxArgs({ protonPath:'/home/user/.steam/compatibilitytools.d/Proton/proton', steamClientPath:'/home/user/proton-client', privateDir:'/media/games/new-game', home:'/home/user', network:true }), /ukrytym przez Firejail/);
+  assert.throws(
+    () =>
+      buildProtonSandboxArgs({
+        protonPath: '/home/user/.steam/compatibilitytools.d/Proton/proton',
+        steamClientPath: '/home/user/proton-client',
+        privateDir: '/media/games/new-game',
+        home: '/home/user',
+        network: true,
+      }),
+    /ukrytym przez Firejail/
+  );
 });

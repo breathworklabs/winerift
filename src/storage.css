@@ -1,0 +1,37 @@
+.storage h2:not(:first-child) {
+  margin-top: 24px;
+}
+.storage-list {
+  max-height: 380px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.storage-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid #7491a330;
+  font-size: 14px;
+}
+.storage-row span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.storage-row small {
+  display: block;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+.storage button {
+  background: #234d63;
+  color: #fff;
+  border: 1px solid #477488;
+  padding: 8px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.storage button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

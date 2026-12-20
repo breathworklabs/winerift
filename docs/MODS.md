@@ -1,6 +1,6 @@
 # Mody do gier Wine i Proton
 
-## Stan bety 2026-12-13
+## Stan kodu 2026-12-19
 
 Wdrożono import lokalny i uruchamianie przez Bubblewrap z OverlayFS jądra wewnątrz Firejail. Montowanie istnieje tylko w przestrzeni nazw procesów gry. Import korzysta z Python 3 i ogranicza paczkę do 10 000 wpisów oraz 2 GiB po rozpakowaniu. Menedżer przechowuje kopie pod `mods/<SHA-256 identyfikatora gry>/` w danych aplikacji.
 
@@ -9,11 +9,14 @@ Wdrożono import lokalny i uruchamianie przez Bubblewrap z OverlayFS jądra wewn
 | Instalacja w drive_c, układ prywatnej kopii i zewnętrzny EXE | OK | OK |
 | Odwrócenie kolejności dwóch paczek, oryginały i zapis w prefiksie | OK | OK |
 | Widoczna zmiana pytania w testowej grze i powrót do oryginału | OK | OK |
+| Zapisy w katalogu Saves, odczyt po zmianie kolejności i przywrócenie kopii w trzech układach | OK | OK |
 | Intro na kopii Timberborn | czarny ekran | pasy kontrolne |
 
 Test `node scripts/smoke-mods.cjs <katalog-testowy> <ścieżka-do-proton>` mierzył pełne wykonanie programu pomocniczego. Wyniki wyniosły około 5,0–5,2 s dla Wine i 1,8–1,9 s dla Protona. Test układu kopii zakładał już skopiowaną grę. W teście `WGM_TEST_MODS=1 node scripts/smoke-restart.cjs` Electron odzyskał aktywną sesję WineMine po awarii i pozwolił zagrać bez modów po jej zakończeniu.
 
-Poniżej zachowano pierwotny plan i kryteria odbioru. Otwarte pozostają trwałe mapowanie zapisów wewnątrz gry, testy FPS i ReShade oraz potwierdzenie zgodności konkretnych gier.
+Test 19.12.2026 objął 12 uruchomień pomocniczego programu w Firejail. Bubblewrap montuje istniejące foldery zapisów nad nakładką. Postęp pozostaje w oryginalnej lokalizacji, dostępnej bez modów i dla kopii zapasowych. Folder musi być wykryty przez skaner lub wskazany ręcznie. Gra z luźnym plikiem zapisu w katalogu głównym albo modem nadpisującym zapis nadal wymaga uruchomienia bez modów.
+
+Poniżej zachowano pierwotny plan i kryteria odbioru. Otwarte pozostają testy FPS i ReShade oraz potwierdzenie zgodności konkretnych gier.
 
 ## Jak użytkownik doda mod
 

@@ -101,7 +101,13 @@ Przy zamknięciu gry z Protonem w ciągu 15 sekund aplikacja sprawdza log pod k�
 
 **Przed usunięciem** menedżer automatycznie kopiuje wykryte pliki, gdy przenosisz katalog gry lub prefix do kosza. Błąd kopiowania zatrzymuje operację. Przy pustej liście zobaczysz ostrzeżenie o usuwaniu bez kopii. Samo usunięcie wpisu z biblioteki nie tworzy kopii.
 
-**Po usunięciu wpisu** otwórz **Ustawienia → Kopie zapisów wszystkich gier → Otwórz folder**. W Nemo znajdziesz numerowane katalogi z oryginalnymi nazwami plików. Plik `manifest.json` zawiera mapowanie nazw w kopii (`name`) na pierwotne ścieżki (`path`). Skopiuj potrzebne pliki do właściwych katalogów nowej instalacji przy wyłączonej grze. Przycisk przywracania działa dla oryginalnego wpisu.
+**Po reinstalacji** dodaj grę do biblioteki, następnie otwórz **Ustawienia → Kopie zapisów wszystkich gier**. Wybierz grę docelową i kliknij **Przywróć do gry** przy odpowiedniej kopii. Przed potwierdzeniem porównaj ścieżki. Program najpierw zabezpieczy aktualne zapisy. Gdy starej kopii nie da się dopasować, wskaż wydzielony folder zapisów albo użyj **Otwórz folder** i sprawdź ścieżki w `manifest.json`. Skanowanie obejmuje również katalog projektu Unreal z `Saved/SaveGames` przy rozpoznanym pliku Shipping.
+
+**Historia biblioteki** w ustawieniach zawiera do pięciu poprzednich wersji biblioteki, w tym ścieżki, ustawienia i czas gry. Przywrócenie nie odtwarza usuniętych plików gry. W sekcji **Miejsce na dysku** wybierz **Sprawdź zajęte miejsce**. Do kosza można przenieść wybraną kopię zapisów, pozostałości zakończonej sesji modów lub kopię aktualizacji DXVK. Podstawowa kopia DXVK jest chroniona.
+
+**Zmiana katalogu gry** wymaga potwierdzenia w zakładce Mody. Sprawdź obie ścieżki przed użyciem **Przypisz mody do nowego katalogu**. Przy zmianie katalogu nowych instalacji w ustawieniach wybierz lokalizację poza katalogiem domowym dla WineHQ i kopii Protona. Istniejące gry pozostają w dotychczasowych lokalizacjach.
+
+**Zamknięcie okna** podczas gry pozostawia pomiar czasu w tle. Przy awarii i zakończeniu gry przed ponownym uruchomieniem aplikacji WineRift może odzyskać czas do ostatniego potwierdzonego pomiaru, zapisywanego co około 15 sekund. Ręczne zatrzymanie licznika ma pierwszeństwo.
 
 Kopie znajdują się w `save-backups` w katalogu danych aplikacji, domyślnie `~/.config/wine-game-manager/save-backups`. To kopie lokalne, bez synchronizacji z chmurą. Wykrywanie może pominąć nietypowe ścieżki, zapisy w rejestrze i pliki za dowiązaniami. Może też objąć ustawienia oraz zapisy innych gier ze wspólnego prefixu. Zawsze sprawdź listę plików.
 
@@ -157,12 +163,14 @@ Otwórz „Statystyki” na pasku bocznym dla całej biblioteki lub w zakładkac
 
 „Cały okres” uwzględnia dotychczasowy licznik i ręczne korekty czasu. Średnia, rekord i historia obejmują tylko zapisane sesje. Widoki 7 i 30 dni obejmują dzień bieżący i przypisują całą sesję do lokalnej daty rozpoczęcia, także gdy kończy się po północy.
 
+**Zakończ pomiar** zatrzymuje licznik. Gra nadal działa, a przycisk **Wymuś zatrzymanie** pozostaje dostępny. Czas do chwili zatrzymania licznika zapisze się po wyjściu z gry.
+
 Menedżer zapisuje czas rozpoczęcia i długość rozgrywki w pliku biblioteki po zakończeniu wiarygodnie zmierzonej sesji trwającej co najmniej 2 sekundy. Starsze liczniki nie są zamieniane na fikcyjne sesje. Usunięcie gry z biblioteki usuwa także jej historię.
 
 ## Mody (beta)
 
 W grze dodanej przez kreator z Firejail otwórz **Mody** i zrób kopię zapisów. Przeciągnij ZIP lub folder z zaufanego źródła, sprawdź ścieżki i wybierz **Dodaj i włącz**. Przy konflikcie wygrywa ostatni włączony mod na liście. **Graj bez modów** pomija zestaw na jeden start.
 
-Potwierdź położenie zapisów tylko wtedy, gdy wiesz, że gra zapisuje postęp poza katalogiem instalacji. Wykrycie zapisów w instalacji blokuje mody. Pliki zmienione tam podczas sesji znajdziesz w sekcji **Zmiany pozostawione przez grę**. Nie przechodzą automatycznie do następnej sesji.
+Jeśli gra zapisuje postęp w instalacji, sprawdź zakładkę kopii zapisów. WineRift udostępnia grze z modami te same foldery zapisów, np. `Saves`, co przy zwykłym starcie. Dla niestandardowej lokalizacji użyj opcji **Wybierz folder** i wskaż istniejący podkatalog przeznaczony wyłącznie na zapisy. Przy konflikcie z modem lub wykryciu luźnych zapisów poza tymi folderami wybierz **Graj bez modów**. Pozostałe zmiany w instalacji trafiają do sekcji **Zmiany pozostawione przez grę** i nie przechodzą automatycznie do następnej sesji.
 
 Import wymaga Python 3, a uruchomienie z modami wymaga Bubblewrap z obsługą OverlayFS. Beta obsługuje zasoby, np. tekstury i paczki PAK. Odrzuca DLL, EXE i skrypty. Nie sprawdza zawartości wewnętrznej PAK. Gry uruchamiane z zewnętrznych skryptów pozostają poza obsługą modów. [Wyniki testów i ograniczenia](MODS.md).

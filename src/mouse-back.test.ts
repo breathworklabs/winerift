@@ -12,9 +12,12 @@ function mouse(type: string, button: number) {
 test('routes hardware Back and Forward clicks once across pointer, mouse, and aux events', () => {
   const target = new FakeWindow();
   const directions: NavigationDirection[] = [];
-  bindMouseNavigation(direction => directions.push(direction), target as unknown as Window);
+  bindMouseNavigation((direction) => directions.push(direction), target as unknown as Window);
 
-  for (const [button, direction] of [[3, 'back'], [4, 'forward']] as const) {
+  for (const [button, direction] of [
+    [3, 'back'],
+    [4, 'forward'],
+  ] as const) {
     const down = mouse('pointerdown', button);
     const up = mouse('pointerup', button);
     const mouseUp = mouse('mouseup', button);
@@ -34,7 +37,13 @@ test('deduplicates Electron commands with DOM events while allowing the other di
   const target = new FakeWindow();
   const directions: NavigationDirection[] = [];
   let native!: (direction: NavigationDirection) => void;
-  bindMouseNavigation(direction => directions.push(direction), target as unknown as Window, callback => { native = callback; });
+  bindMouseNavigation(
+    (direction) => directions.push(direction),
+    target as unknown as Window,
+    (callback) => {
+      native = callback;
+    }
+  );
 
   native('back');
   target.dispatchEvent(mouse('mouseup', 3));
@@ -48,7 +57,13 @@ test('removes DOM and Electron handlers on cleanup', () => {
   const target = new FakeWindow();
   const directions: NavigationDirection[] = [];
   let unsubscribed = false;
-  const dispose = bindMouseNavigation(direction => directions.push(direction), target as unknown as Window, () => () => { unsubscribed = true; });
+  const dispose = bindMouseNavigation(
+    (direction) => directions.push(direction),
+    target as unknown as Window,
+    () => () => {
+      unsubscribed = true;
+    }
+  );
   dispose();
   target.dispatchEvent(mouse('mouseup', 3));
   assert.deepEqual(directions, []);

@@ -2,7 +2,6 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 
 const MAX_LOG_BYTES = 8 * 1024 * 1024;
-const markerText = 'firejail-game-manager\n';
 
 async function regularFile(file, root) {
   if (!file || !isWithin(root, file)) return null;
@@ -15,8 +14,8 @@ async function regularFile(file, root) {
 
 async function readLocal(file, root, maxBytes = 1024 * 1024) {
   const stat = await regularFile(file, root);
-  if (!stat || stat.size > maxBytes) return {stat, text: ''};
-  return {stat, text: await fs.readFile(file, 'utf8').catch(() => '')};
+  if (!stat || stat.size > maxBytes) return { stat, text: '' };
+  return { stat, text: await fs.readFile(file, 'utf8').catch(() => '') };
 }
 
 function parseIni(text) {
@@ -24,7 +23,10 @@ function parseIni(text) {
   let section = '';
   for (const line of text.split(/\r?\n/)) {
     const header = line.match(/^\s*\[([^\]]+)\]\s*$/);
-    if (header) { section = header[1].toLowerCase(); continue; }
+    if (header) {
+      section = header[1].toLowerCase();
+      continue;
+    }
     const entry = line.match(/^\s*([^=;#]+?)\s*=\s*(.*?)\s*$/);
     if (entry) values.set(`${section}.${entry[1].trim().toLowerCase()}`, entry[2]);
   }
@@ -40,19 +42,16 @@ function keyCode(values, name) {
 
 function expectedEffects(presetValues) {
   const techniques = presetValues.get('general.techniques') || presetValues.get('.techniques') || '';
-  return [...new Set(techniques.split(',').map(item => item.trim()).filter(Boolean)
-    .map(item => (item.includes('@') ? item.slice(item.lastIndexOf('@') + 1) : item).toLowerCase())
-    .filter(item => /^[a-z0-9_. -]+\.fx$/.test(item)))];
-}
-
-async function readManagedMarker(root) {
-  const backup = path.join(root, '.steam-reshade-backup');
-  const backupStat = await fs.lstat(backup).catch(() => null);
-  if (!backupStat?.isDirectory() || backupStat.isSymbolicLink()) return false;
-  const marker = path.join(backup, 'installed');
-  const stat = await fs.lstat(marker).catch(() => null);
-  if (!stat?.isFile() || stat.isSymbolicLink() || stat.size > 128) return false;
-  return (await fs.readFile(marker, 'utf8').catch(() => '')) === markerText;
+  return [
+    ...new Set(
+      techniques
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((item) => (item.includes('@') ? item.slice(item.lastIndexOf('@') + 1) : item).toLowerCase())
+        .filter((item) => /^[a-z0-9_. -]+\.fx$/.test(item))
+    ),
+  ];
 }
 
 function isWithin(root, target) {
@@ -61,7 +60,8 @@ function isWithin(root, target) {
 }
 
 async function resolvePreset(root, iniValues) {
-  const configured = iniValues.get('general.currentpresetpath') || iniValues.get('general.presetpath') || 'ReShadePreset.ini';
+  const configured =
+    iniValues.get('general.currentpresetpath') || iniValues.get('general.presetpath') || 'ReShadePreset.ini';
   if (configured.includes('\0')) return null;
   const candidate = path.resolve(root, configured.replaceAll('\\', path.sep));
   if (!isWithin(root, candidate)) return null;
@@ -69,7 +69,12 @@ async function resolvePreset(root, iniValues) {
 }
 
 async function report(exe) {
-  if (typeof exe !== 'string' || !path.isAbsolute(exe) || path.extname(exe).toLowerCase() !== '.exe' || exe.includes('\0')) {
+  if (
+    typeof exe !== 'string' ||
+    !path.isAbsolute(exe) ||
+    path.extname(exe).toLowerCase() !== '.exe' ||
+    exe.includes('\0')
+  ) {
     throw new Error('Nieprawidłowa ścieżka pliku EXE gry.');
   }
   const actualExe = await fs.realpath(exe);
@@ -77,15 +82,18 @@ async function report(exe) {
   if (!exeStat.isFile()) throw new Error('Plik EXE gry nie jest zwykłym plikiem.');
   const root = path.dirname(actualExe);
   const iniPath = path.join(root, 'ReShade.ini');
-  const dllPath = path.join(root, 'dxgi.dll');
+  const marker = await (await import('../src/main/reshade.ts')).managedProxy(root);
+  const proxy = marker ?? 'dxgi.dll';
+  const dllPath = path.join(root, proxy);
   const logPath = path.join(root, 'ReShade.log');
-  const [ini, dllStat, log, marker] = await Promise.all([
-    readLocal(iniPath, root), regularFile(dllPath, root), readLocal(logPath, root, MAX_LOG_BYTES),
-    readManagedMarker(root),
+  const [ini, dllStat, log] = await Promise.all([
+    readLocal(iniPath, root),
+    regularFile(dllPath, root),
+    readLocal(logPath, root, MAX_LOG_BYTES),
   ]);
   const iniValues = parseIni(ini.text);
   const presetPath = await resolvePreset(root, iniValues);
-  const preset = presetPath ? await readLocal(presetPath, root) : {stat: null, text: ''};
+  const preset = presetPath ? await readLocal(presetPath, root) : { stat: null, text: '' };
   const presetValues = parseIni(preset.text);
   const expected = expectedEffects(presetValues);
 
@@ -104,22 +112,41 @@ async function report(exe) {
       if (errors.length < 100) errors.push(line.slice(0, 1000));
     }
   }
-  const compiled = expected.filter(effect => compiledSet.has(effect));
+  const compiled = expected.filter((effect) => compiledSet.has(effect));
   const logTime = log.stat ? log.stat.mtime.toISOString() : undefined;
   const newestConfigTime = Math.max(ini.stat?.mtimeMs || 0, preset.stat?.mtimeMs || 0, dllStat?.mtimeMs || 0);
-  const normalizeWinPath = value => path.win32.normalize(value.replaceAll('/', '\\')).replace(/\\+$/, '').toLowerCase();
-  const expectedWinExe = normalizeWinPath(logExe ? path.win32.dirname(logExe) + '\\' + path.basename(actualExe) : actualExe);
+  const normalizeWinPath = (value) =>
+    path.win32.normalize(value.replaceAll('/', '\\')).replace(/\\+$/, '').toLowerCase();
+  const expectedWinExe = normalizeWinPath(
+    logExe ? path.win32.dirname(logExe) + '\\' + path.basename(actualExe) : actualExe
+  );
   const otherExe = logExe && normalizeWinPath(logExe) !== expectedWinExe;
-  const stale = !log.stat || log.stat.size > MAX_LOG_BYTES || (newestConfigTime > log.stat.mtimeMs + 1000) || !!otherExe;
-  const managed = marker && !!dllStat;
+  const stale =
+    !log.stat || log.stat.size > MAX_LOG_BYTES || newestConfigTime > log.stat.mtimeMs + 1000 || !!otherExe;
+  const managed = !!marker && !!dllStat;
   const installed = managed || (!!dllStat && !!ini.stat && !!preset.stat);
 
   return {
-    ...(version ? {version} : {}),
-    ...(presetPath && preset.stat ? {preset: presetPath} : {}),
-    ...(keyCode(iniValues, 'input.keyoverlay') !== undefined ? {overlay: keyCode(iniValues, 'input.keyoverlay')} : keyCode(iniValues, 'general.keyoverlay') !== undefined ? {overlay: keyCode(iniValues, 'general.keyoverlay')} : {}),
-    ...(keyCode(iniValues, 'input.keyeffects') !== undefined ? {effects: keyCode(iniValues, 'input.keyeffects')} : keyCode(iniValues, 'general.keyeffects') !== undefined ? {effects: keyCode(iniValues, 'general.keyeffects')} : {}),
-    compiled, expected, errors, ...(logTime ? {logTime} : {}), stale, managed, installed,
+    ...(version ? { version } : {}),
+    ...(presetPath && preset.stat ? { preset: presetPath } : {}),
+    ...(keyCode(iniValues, 'input.keyoverlay') !== undefined
+      ? { overlay: keyCode(iniValues, 'input.keyoverlay') }
+      : keyCode(iniValues, 'general.keyoverlay') !== undefined
+        ? { overlay: keyCode(iniValues, 'general.keyoverlay') }
+        : {}),
+    ...(keyCode(iniValues, 'input.keyeffects') !== undefined
+      ? { effects: keyCode(iniValues, 'input.keyeffects') }
+      : keyCode(iniValues, 'general.keyeffects') !== undefined
+        ? { effects: keyCode(iniValues, 'general.keyeffects') }
+        : {}),
+    compiled,
+    expected,
+    errors,
+    ...(logTime ? { logTime } : {}),
+    stale,
+    managed,
+    installed,
+    proxy,
   };
 }
 
