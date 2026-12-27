@@ -3,7 +3,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const wizard = require('./wizard-runtime.cjs');
 const prefix = require('./wizard-prefix.cjs');
-const { save, read } = require('./store-tools.cjs');
+const { read } = require('./store-tools.cjs');
 const { identity, inspect } = require('./store-catalog.cjs');
 const fail = () => {
   throw Error('Sprawdź katalog instalacji i podłączenie dysku.');
@@ -127,7 +127,7 @@ async function prepare(job, home, archived) {
     await canonical(prev);
     const kind = runtime.kind === 'wine' ? 'prefix' : 'proton-prefix';
     await canonical(path.join(prev, kind));
-    await fs.mkdir(path.join(prev, 'Files'));
+    await fs.mkdir(path.join(prev, 'game'));
     return {
       ...archived,
       firejail: { enabled: true, privateDir: prev, network: options.network },
@@ -146,12 +146,12 @@ async function prepare(job, home, archived) {
   const sandbox = { enabled: true, firejailPath: '/usr/bin/firejail', network: options.network };
   const init = runtime.kind === 'wine' ? prefix.initializeWinePrefix : prefix.initializeProtonPrefix;
   const result = await init({ gameDir, runtime, sandbox, home });
-  await fs.mkdir(path.join(gameDir, 'Files'));
+  await fs.mkdir(path.join(gameDir, 'game'));
   return {
     id: entry.id,
     name: entry.name,
     wizardManaged: true,
-    installDir: path.join(gameDir, 'Files'),
+    installDir: path.join(gameDir, 'game'),
     runtimeKind: runtime.kind,
     firejail: { enabled: true, network: options.network, privateDir: gameDir },
     ...(runtime.kind === 'wine'
@@ -161,14 +161,14 @@ async function prepare(job, home, archived) {
     playSessions: archived?.playSessions,
     lastLaunchedAt: archived?.lastLaunchedAt,
     hltb: archived?.hltb,
-    favorite: archived?.favorite,
+    favorite: options.favorite || archived?.favorite,
   };
 }
 async function verifyTarget(game) {
   const dir = game.installDir;
   if (
     identity(game.store?.store, game.store?.key).id !== game.id ||
-    dir !== path.join(game.firejail.privateDir, 'Files')
+    dir !== path.join(game.firejail.privateDir, 'game')
   )
     fail();
   await canonical(dir);
@@ -185,6 +185,9 @@ async function install({ job, client, report, signal, persist, services, archive
     job.profile = await prepare(job, app.getPath('home'), await read(archive, null));
     job.profile.store = {
       ...identity(entry.store, entry.key),
+      name: entry.name,
+      portrait: entry.portrait,
+      header: entry.header,
       language: job.options.language,
       dlcs: job.options.dlcs,
     };
@@ -226,6 +229,6 @@ async function install({ job, client, report, signal, persist, services, archive
     else throw Error('Gra została zmieniona. Ponów operację.');
     await writeLibraryUnlocked(library, library.revision);
   });
-  await fs.rm(archive, { force: true });
+  await fs.rm(archive, { force: true }).catch(() => {});
 }
 module.exports = { program, install, verifyTarget, downloadArgs };

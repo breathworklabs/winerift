@@ -85,8 +85,9 @@ export type Collection = {
   symbol: (typeof symbols)[number];
   ids: string[];
 };
-export type Shelves = { collections: Collection[]; stars: number[] };
-export type Page = 'all' | 'favorites' | 'recent' | 'wine' | 'steam' | `collection-${string}`;
+export type Shelves = { collections: Collection[]; stars: number[]; storeStars?: string[] };
+export type Page =
+  'all' | 'favorites' | 'recent' | 'wine' | 'steam' | 'gog' | 'epic' | `collection-${string}`;
 export type Quick = 'all' | 'installed' | 'available' | 'updates';
 export type Group = 'collection' | 'source' | 'status' | 'time' | 'feature' | 'runtime' | 'drive';
 export type Filters = Partial<Record<Group, string[]>>;
@@ -106,6 +107,8 @@ export type Fact = {
   directory?: string;
 };
 export type Entry = {
+  product?: import('./stores').Product;
+  remote?: boolean;
   id: string;
   name: string;
   favorite: boolean;

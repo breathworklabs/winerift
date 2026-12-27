@@ -12,6 +12,7 @@ import { StoragePanel, GameDiskUsage } from './StoragePanel';
 import { GameMods } from './GameMods';
 import { statisticsGame, reportedBySteam, rankedBySteam } from './catalog/steamTime';
 import { PlayStats } from './PlayStats';
+import { StoreAccount, StoreDialogs, StoreControls, StoreArt } from './catalog/StoreViews';
 import { useCatalog } from './catalog/useCatalog';
 import { clearSteamArt } from './catalog/steamArtwork';
 import { CatalogSidebar } from './catalog/Sidebar';
@@ -444,7 +445,7 @@ function App() {
     setSteamId(undefined);
     if (activeView.page !== page) {
       const filters = { ...activeView.filters };
-      if (page === 'steam' || page === 'wine') delete filters.source;
+      if (['steam', 'wine', 'epic', 'gog'].includes(page)) delete filters.source;
       const quick = page === 'wine' && activeView.quick === 'updates' ? 'all' : activeView.quick;
       catalog.change({ page, filters, quick });
     } else content.current?.scrollTo(0, 0);
@@ -453,6 +454,11 @@ function App() {
     setError('');
   }
   function chooseEntry(entry: Entry) {
+    if (entry.remote) {
+      if (entry.state === 'installing') catalog.stores.show(true);
+      else catalog.stores.open(entry.product);
+      return;
+    }
     navigate(() => {
       if (entry.game) {
         pick(entry.game);
@@ -468,6 +474,13 @@ function App() {
     });
   }
   function playEntry(entry: Entry) {
+    if (entry.remote) return chooseEntry(entry);
+    if (entry.product && entry.state === 'updating') return catalog.stores.show(true);
+    if (entry.product && entry.state === 'update') {
+      pick(entry.game!);
+      setDetailTab('updates');
+      return;
+    }
     if (entry.game) {
       void launch(entry.game);
       return;
@@ -496,6 +509,13 @@ function App() {
       setRefreshFailure(localizeError(reason));
     }
   }
+  useEffect(
+    () =>
+      api?.stores?.onChange((library) => {
+        if (library) void refresh().catch((e) => setError(localizeError(e)));
+      }),
+    [api]
+  );
   async function refresh() {
     if (api) {
       const library = await api.getLibrary();
@@ -901,7 +921,14 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!prefs.metadata || !api || !selected || selected.steam || steamAutoAttempted.current.has(selected.id))
+    if (
+      !prefs.metadata ||
+      !api ||
+      !selected ||
+      selected.store ||
+      selected.steam ||
+      steamAutoAttempted.current.has(selected.id)
+    )
       return;
     const game = selected;
     steamAutoAttempted.current.add(game.id);
@@ -1132,6 +1159,12 @@ function App() {
           return;
         }
         const el = (event.target as Element).closest<HTMLElement>('[data-art]');
+        const remote = catalog.byId.get(el?.dataset.art || '');
+        if (remote?.remote) {
+          event.preventDefault();
+          setCollection({ entryId: remote.id });
+          return;
+        }
         const game = games.find((g) => g.id === el?.dataset.art);
         if (!game || !el) return;
         event.preventDefault();
@@ -1139,6 +1172,7 @@ function App() {
         setPopup({ game, x: event.clientX || box.left, y: event.clientY || box.top });
       }}
     >
+      <StoreDialogs catalog={catalog} collect={(entryId) => setCollection({ entryId })} />
       {collection && (
         <CollectionDialog request={collection} close={() => setCollection(undefined)} catalog={catalog} />
       )}
@@ -1333,7 +1367,9 @@ function App() {
         <div className="brand">
           <img className="brand-icon" src="./icon.png" alt="" />
           <div>
-            <strong>WINERIFT</strong>
+            <strong>
+              WINERIFT <small style={{ display: 'inline', color: 'var(--aqua)' }}>DEV</small>
+            </strong>
             <small>{t('collection')}</small>
           </div>
         </div>
@@ -1626,6 +1662,8 @@ function App() {
               />
             )}
             <SteamAccount catalog={catalog} settings />
+            <StoreAccount catalog={catalog} store="gog" />
+            <StoreAccount catalog={catalog} store="epic" />
             {api?.tools && (
               <DesktopPanel
                 api={api.tools}
@@ -1687,7 +1725,9 @@ function App() {
               language={language}
               onGame={(id) => {
                 const entry = catalog.byId.get(id);
-                if (entry?.steam) {
+                if (entry?.remote) {
+                  chooseEntry(entry);
+                } else if (entry?.steam) {
                   chooseEntry(entry);
                   setDetailTab('stats');
                 } else if (entry?.game) {
@@ -1762,6 +1802,9 @@ function App() {
                   : undefined
               }
             >
+              {selected.store && (
+                <StoreArt kind="header" product={catalog.byId.get(selected.id)?.product || selected.store} />
+              )}
               <div className="hero-content">
                 <div className="eyebrow">{tr('TWOJA BIBLIOTEKA')}</div>
                 <h1 title={selected.name}>{selected.name}</h1>
@@ -1907,6 +1950,9 @@ function App() {
                   {tr('Anuluj')}
                 </button>
               </div>
+            )}
+            {current?.store && detailTab !== 'updates' && (
+              <StoreControls catalog={catalog} product={current.store} />
             )}
             <div className="game-navigation">
               {api && current?.wizardManaged && !current.launchScript && (
@@ -2073,20 +2119,24 @@ function App() {
                         <h2>{tr('Aktualizacje')}</h2>
                       </div>
                     </div>
-                    <GameUpdates
-                      enabled={prefs.news}
-                      cache={prefs.cache}
-                      key={selected.id + '-' + current?.steam?.appId}
-                      gameId={selected.id}
-                      source={current?.versionSource}
-                      versionDate={current?.versionDate}
-                      checkLocal={() => checkLocalVersion(selected.id)}
-                      appId={current?.steam?.appId}
-                      version={current?.installedVersion}
-                      onSave={(value) => saveVersion(selected.id, value)}
-                      getNews={(id) => api!.getSteamNews(id)}
-                      openLink={(url) => api!.openExternalLink(url)}
-                    />
+                    {current?.store ? (
+                      <StoreControls catalog={catalog} product={current.store} />
+                    ) : (
+                      <GameUpdates
+                        enabled={prefs.news}
+                        cache={prefs.cache}
+                        key={selected.id + '-' + current?.steam?.appId}
+                        gameId={selected.id}
+                        source={current?.versionSource}
+                        versionDate={current?.versionDate}
+                        checkLocal={() => checkLocalVersion(selected.id)}
+                        appId={current?.steam?.appId}
+                        version={current?.installedVersion}
+                        onSave={(value) => saveVersion(selected.id, value)}
+                        getNews={(id) => api!.getSteamNews(id)}
+                        openLink={(url) => api!.openExternalLink(url)}
+                      />
+                    )}
                   </>
                 )}
                 {detailTab === 'completion' && (

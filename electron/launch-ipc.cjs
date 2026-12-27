@@ -124,6 +124,7 @@ function registerLaunch({
         .finish(gameId, session.modEntry)
         .catch((error) => console.warn('Mods:', error.message));
     if (session.modEntry) await require('./game-usage.cjs').markUsageDirty(app, gameId);
+    await stores?.release(gameId);
     launchRoots.delete(gameId);
     if (session.streaming && session.exitCode === 125) {
       trackingReliable = false;
@@ -170,7 +171,10 @@ function registerLaunch({
       return await startGame(event, game, stream);
     } finally {
       startingGames.delete(game.id);
-      if (!running.has(game.id)) launchRoots.delete(game.id);
+      if (!running.has(game.id)) {
+        await stores?.release(game.id);
+        launchRoots.delete(game.id);
+      }
     }
   });
   // Renderer arguments can never turn an ordinary launch into a streaming launch.

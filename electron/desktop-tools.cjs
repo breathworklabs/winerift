@@ -2,7 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const run = require('node:util').promisify(require('node:child_process').execFile);
-const { previewVersion } = require('../package.json');
+const { previewVersion, version } = require('../package.json');
+const displayVersion = version.endsWith('-dev') ? 'v' + version : previewVersion;
 const owner = 'breathworklabs/winerift';
 const token = (id) => createHash('sha256').update(id).digest('hex');
 const tagPattern = /^v(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
@@ -419,7 +420,7 @@ function registerDesktop({
       uncertain: [...running].filter(([, s]) => s.uncertain).map(([id]) => id),
       tray: enabled,
       automatic: updates.automatic,
-      version: previewVersion,
+      version: displayVersion,
       lastCheck: updates.lastCheck,
     };
   });

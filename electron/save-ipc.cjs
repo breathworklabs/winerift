@@ -223,7 +223,7 @@ function registerSaves({
           if (!(await verifyGameStopped()))
             throw new Error('Zamknij gry, Wine, Proton i Firejail przed zmianą zapisów.');
           canRemove(id);
-          if (game.store) await stores.removing(currentGame, !deletePrefix);
+          const forgetStore = game.store ? await stores.removing(currentGame, !deletePrefix) : null;
           const moved = [];
           try {
             for (const [index, target] of targets.entries()) {
@@ -233,6 +233,7 @@ function registerSaves({
               await shell.trashItem(target);
               moved.push(target);
             }
+            await forgetStore?.();
             latest.games = latest.games.filter((g) => g.id !== id);
             await writeLibraryUnlocked(latest, latest.revision);
           } catch (error) {

@@ -14,6 +14,14 @@ async function cachedPicture(dir, game, kind) {
       localArt(game.clients, game.appId, 'header', true)
     );
   }
+  if (['gog', 'epic'].includes(game.store?.store)) {
+    const url = game.store[kind === 'portrait' ? 'portrait' : 'header'];
+    if (typeof url === 'string') {
+      const file = path.join(dir, 'stores', game.store.store, 'art', digest(url));
+      const stat = await fs.lstat(file).catch(() => null);
+      if (stat?.isFile() && stat.size <= 12 * 1024 * 1024) return { file, stamp: [stat.mtimeMs, stat.size] };
+    }
+  }
   const tests = [];
   if (kind === 'portrait') tests.push(['covers', game.id + '.poster'], ['covers', game.id]);
   for (const type of kind === 'hero' ? ['hero', 'header'] : ['portrait', 'header']) {

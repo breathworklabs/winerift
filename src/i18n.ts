@@ -51,6 +51,41 @@ export function readLanguage(value: string | null): Language {
 
 // Static interface strings not yet migrated to semantic keys.
 const englishText: Record<string, string> = {
+  'Rozmiar zostanie sprawdzony przed pobieraniem.': 'Size will be checked before downloading.',
+  Aktualizuj: 'Update',
+  gier: 'games',
+  Synchronizacja: 'Last sync',
+  'Tylko ta sesja': 'This session only',
+  'Połączenie pobierze narzędzie z GitHuba, listę gier i okładki ze sklepu.':
+    'Connecting downloads a tool from GitHub and your games and artwork from the store.',
+  Rozłącz: 'Disconnect',
+  'Połącz z': 'Connect to',
+  'Łączenie…': 'Connecting\u2026',
+  'Zaloguj się w przeglądarce i wklej kod authorizationCode z odpowiedzi Epic.':
+    'Sign in in your browser and paste the authorizationCode returned by Epic.',
+  'Zaloguj się w przeglądarce i wklej adres strony po zalogowaniu lub sam kod GOG.':
+    'Sign in in your browser, then paste the final page URL or the GOG code.',
+  'Kod logowania': 'Sign-in code',
+  Zaloguj: 'Sign in',
+  'Nie udało się odświeżyć biblioteki. Sprawdź połączenie lub zaloguj się ponownie.':
+    'Library refresh failed. Check your connection or sign in again.',
+  'Usuń z kolejki': 'Remove from queue',
+  'Kolejka jest pusta.': 'The queue is empty.',
+  Wersja: 'Version',
+  'Ta gra wymaga innego klienta lub nie ma wersji Windows.':
+    'This game requires another launcher or has no Windows version.',
+  'Język gry': 'Game language',
+  'Zainstaluj Wine lub Proton w ustawieniach.': 'Install Wine or Proton in Settings.',
+  'Dostęp gry do sieci': 'Game network access',
+  'Pobierz posiadane DLC': 'Download owned DLC',
+  'Zapisy są lokalne. Synchronizacja z chmurą jest wyłączona.': 'Saves are local. Cloud sync is off.',
+  'Połącz konto i odśwież bibliotekę.': 'Connect your account and refresh the library.',
+  'Sprawdź aktualizacje': 'Check for updates',
+  Napraw: 'Repair',
+  Wstrzymaj: 'Pause',
+  'W kolejce': 'Queued',
+  'Brak oczekujących aktualizacji': 'No pending updates',
+
   'Zmień ustawienia': 'Change settings',
   'Zewnętrzna instalacja. Oryginalną kopię przywrócisz w jej instalatorze.':
     'External installation. Use the original installer to restore its backup.',
@@ -106,8 +141,7 @@ const englishText: Record<string, string> = {
   Sparowano: 'Paired',
   'Dostęp wyłączony': 'Access disabled',
   'Brak sparowanych urządzeń Moonlight.': 'No paired Moonlight devices.',
-  'Sparowanie nie potwierdza, że urządzenie jest teraz włączone.':
-    'Paired devices may be offline.',
+  'Sparowanie nie potwierdza, że urządzenie jest teraz włączone.': 'Paired devices may be offline.',
   'Udostępnij przez Sunshine': 'Share via Sunshine',
   'Steam w tle': 'Steam in the background',
   'Steam obsługuje czas gry, osiągnięcia i chmurę. Może pokazać okno logowania lub aktualizacji.':

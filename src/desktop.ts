@@ -18,6 +18,7 @@ import type { SteamNewsItem } from './updates';
 import type { ScriptProfile } from './ScriptProfilePreview';
 import type { LaunchCheckItem } from './LaunchCheck';
 export type Game = GameLaunchSettings & {
+  store?: import('./catalog/stores').Product;
   showFps?: boolean;
   wizardManaged?: boolean;
   favorite?: boolean;
@@ -43,6 +44,7 @@ export type Game = GameLaunchSettings & {
 };
 import type { PrivacyAPI } from './Integrations';
 export type API = {
+  stores?: import('./catalog/stores').StoresAPI;
   steamLibrary?: import('./catalog/types').SteamAPI;
   sharing?: import('./StreamSharing').SharingApi;
   retroid?: import('./RetroidPanel').RetroidApi;

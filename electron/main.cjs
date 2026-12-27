@@ -2,7 +2,11 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron')
 app.setDesktopName('wine-game-manager.desktop');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-if (require('../package.json').version.endsWith('-dev') && !app.commandLine.hasSwitch('user-data-dir')) {
+if (
+  process.versions.electron &&
+  require('../package.json').version.endsWith('-dev') &&
+  !app.commandLine.hasSwitch('user-data-dir')
+) {
   const profile = path.join(app.getPath('appData'), 'winerift-gog-epic-dev');
   require('node:fs').mkdirSync(profile, { recursive: true, mode: 0o700 });
   app.setPath('userData', profile);

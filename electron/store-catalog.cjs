@@ -3,7 +3,7 @@ function identity(store, value) {
   const key = String(value);
   if (
     !(store === 'gog'
-      ? /^[1-9]\d{0,15}$/
+      ? /^[1-9]\d{0,15}$/.test(key)
       : store === 'epic' && typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,150}$/.test(key))
   )
     throw Error('Invalid store ID');
@@ -26,7 +26,12 @@ function artUrl(store, value) {
 function epicLibrary(items) {
   if (!Array.isArray(items)) throw Error('Invalid Epic catalog');
   return items
-    .filter((item) => item.app_name && item.app_title)
+    .filter(
+      (item) =>
+        /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,150}$/.test(item?.app_name || '') &&
+        typeof item.app_title === 'string' &&
+        item.app_title.trim()
+    )
     .map((item) => {
       const images = item.metadata?.keyImages || [];
       const art = (types) =>
@@ -44,7 +49,11 @@ function epicLibrary(items) {
 }
 async function json(url, headers) {
   const bytes = await fetchBytes(url, { headers, redirect: 'error' });
-  return JSON.parse(bytes.toString());
+  try {
+    return JSON.parse(bytes.toString());
+  } catch {
+    throw Error('Invalid store response');
+  }
 }
 async function gogLibrary(auth, old = [], request = json) {
   if (!auth?.access_token || !/^\d+$/.test(auth.user_id)) throw Error('GOG login expired');
@@ -72,7 +81,25 @@ async function gogLibrary(auth, old = [], request = json) {
         games.push(cache.get(key));
         continue;
       }
-      const product = await request('https://api.gog.com/products/' + key, headers).catch(() => null);
+      const release = await request('https://gamesdb.gog.com/platforms/gog/external_releases/' + key).catch(
+        () => null
+      );
+      const game = release?.game;
+      const url = (asset) => asset?.url_format?.replace('{formatter}', '').replace('{ext}', 'jpg');
+      if (game && release.title?.['*']) {
+        if (release.type === 'dlc') continue;
+        games.push({
+          ...identity('gog', key),
+          name: release.title['*'].slice(0, 300),
+          portrait: artUrl('gog', url(game.vertical_cover || game.cover)),
+          header: artUrl('gog', url(game.background || game.horizontal_artwork)),
+          unsupported:
+            !!release.supported_operating_systems?.length &&
+            !release.supported_operating_systems.some((p) => p.slug === 'windows'),
+        });
+        continue;
+      }
+      const product = await request('https://api.gog.com/products/' + key).catch(() => null);
       const images = product?.images;
       const cover = images?.logo2x || images?.logo;
       games.push({

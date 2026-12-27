@@ -15,7 +15,7 @@ const labels: Record<Group, string> = {
 };
 const options: Record<Group, Record<string, string>> = {
   collection: { none: 'Bez kolekcji' },
-  source: { wine: 'WineRift', steam: 'Steam' },
+  source: { wine: 'WineRift', steam: 'Steam', gog: 'GOG', epic: 'Epic Games' },
   status: {
     playing: 'Uruchomione',
     downloading: 'W trakcie instalacji',
@@ -103,7 +103,7 @@ export function FilterPanel({ catalog }: { catalog: Catalog }) {
         </header>
         <div className="filter-body">
           {groups.map((group) => {
-            if (group === 'source' && ['wine', 'steam'].includes(view.page)) return null;
+            if (group === 'source' && ['wine', 'steam', 'gog', 'epic'].includes(view.page)) return null;
             const values =
               group === 'drive'
                 ? drives
@@ -113,6 +113,7 @@ export function FilterPanel({ catalog }: { catalog: Catalog }) {
                       (v) =>
                         draft[group]?.includes(v) ||
                         !(
+                          (group === 'source' && !catalog.stores.enabled && ['epic', 'gog'].includes(v)) ||
                           (view.page === 'steam' && ['wine', 'mods'].includes(v)) ||
                           (view.page === 'wine' && v === 'linux')
                         )

@@ -1,0 +1,159 @@
+const { app, shell, dialog } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { setTimeout: delay } = require('node:timers/promises');
+const dir = app.getPath('userData');
+assert.match(dir, /^\/tmp\/wgm-stores-[a-zA-Z0-9]+$/);
+assert.equal(dir, app.getPath('home'));
+process.env.WGM_GAMES_ROOT = path.join(dir, 'Games', 'Wine');
+fs.writeFileSync(path.join(dir, 'updates-disabled'), '');
+fs.writeFileSync(
+  path.join(dir, 'integrations.json'),
+  JSON.stringify({ metadata: false, images: false, cache: true, news: false, hltb: false })
+);
+const opened = [];
+shell.openExternal = async (url) => opened.push(new URL(url).hostname);
+dialog.showMessageBox = async () => ({ response: 1 });
+global.fetch = async (url) => {
+  if (String(url).startsWith('https://galaxy-library.gog.com/'))
+    return Response.json({ items: [{ platform_id: 'gog', external_id: '101' }] });
+  if (String(url).startsWith('https://gamesdb.gog.com/'))
+    return Response.json({
+      title: { '*': 'Orbit GOG' },
+      game: { cover: { url_format: 'https://images.gog.com/sample.png' } },
+    });
+  if (String(url) === 'https://images.gog.com/sample.png')
+    return new Response(fs.readFileSync('public/icon.png'));
+  throw Error('Unexpected URL');
+};
+const bridge = require('../electron/store-ipc.cjs'),
+  register = bridge.registerStores;
+require('../electron/wizard-runtime.cjs').discoverRuntimes = async () => [
+  { kind: 'proton', label: 'Proton Test', path: '/usr/bin/true' },
+];
+bridge.registerStores = (opts) =>
+  register({
+    ...opts,
+    verifyGameStopped: async () => true,
+    provider: (root, k) => {
+      const client = {
+        config: path.join(root, k, 'config'),
+        restore: async () => {},
+        clearCache: async () => {},
+        forget: async () => {
+          client.user = null;
+        },
+        async run(args, options = {}) {
+          if (args[0] === '--version') return 'test';
+          if (options.code) {
+            client.user = { user_id: '102', displayName: 'Player' };
+            return '';
+          }
+          if (args[0] === 'auth') return JSON.stringify({ user_id: '102', access_token: 'fixture' });
+          if (args[0] === 'list')
+            return JSON.stringify([
+              {
+                app_name: 'Orbit',
+                app_title: 'Orbit Epic',
+                asset_infos: { Windows: { build_version: '1.0' } },
+              },
+            ]);
+          if (args[0] === 'info')
+            return JSON.stringify(
+              k === 'epic'
+                ? { manifest: { disk_size: 123456, download_size: 98765 }, game: { version: '1.0' } }
+                : { folder_name: 'Orbit', languages: ['pl', 'en'], buildId: 1 }
+            );
+          options.report({ percent: 45, speed: 3, eta: '00:00:01' });
+          await delay(320);
+          options.signal.throwIfAborted();
+          const folder =
+            k === 'epic'
+              ? path.join(args[args.indexOf('--base-path') + 1], 'game')
+              : args[args.indexOf('--path') + 1];
+          assert.ok(folder.startsWith(dir + '/Games/Wine/'));
+          const binary = Buffer.alloc(128);
+          binary.write('MZ');
+          binary.writeUInt32LE(64, 60);
+          binary.write('PE', 64);
+          binary.writeUInt16LE(0x8664, 68);
+          binary.writeUInt16LE(0x20b, 88);
+          fs.writeFileSync(path.join(folder, 'Orbit.exe'), binary);
+          if (k === 'epic') {
+            fs.mkdirSync(client.config, { recursive: true });
+            fs.writeFileSync(
+              path.join(client.config, 'installed.json'),
+              JSON.stringify({ Orbit: { install_path: folder, executable: 'Orbit.exe', version: '1.0' } })
+            );
+          } else
+            fs.writeFileSync(
+              path.join(folder, 'goggame-101.info'),
+              JSON.stringify({ playTasks: [{ path: 'Orbit.exe', isPrimary: true }] })
+            );
+          return '';
+        },
+      };
+      return client;
+    },
+  });
+app.once('browser-window-created', (_, win) => {
+  const run = (code) => win.webContents.executeJavaScript(code, true);
+  const el = (selector) => 'document.querySelector(' + JSON.stringify(selector) + ')';
+  async function wait(code) {
+    for (let i = 0; i < 140; i++) {
+      if (await run('!!(' + code + ')')) return;
+      await delay(50);
+    }
+    throw Error('Timeout ' + code);
+  }
+  async function click(s) {
+    await wait(el(s) + ' && !' + el(s) + '.disabled');
+    await run(el(s) + '.click()');
+    await delay(80);
+  }
+  win.webContents.once('did-finish-load', async () => {
+    try {
+      for (const k of ['gog', 'epic']) {
+        const source = '[data-page="' + k + '"]';
+        await click(source);
+        await click('.store-account button');
+        await wait(el('.store-account input'));
+        await run(
+          `(()=>{const input=document.querySelector('.store-account input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'fixtureCode');input.dispatchEvent(new Event('input',{bubbles:true}))})()`
+        );
+        await click('.store-account form button');
+        await wait(el('.catalog-grid .store-mark') + '?.textContent==="' + k.toUpperCase() + '"');
+        if (k === 'gog') await wait(el('.catalog-grid .store-art img') + '?.naturalWidth>0');
+        await click('.catalog-grid .card');
+        await wait(el('.store-confirm') + ' && !' + el('.store-confirm') + '.disabled');
+        if (process.env.WR_STORE_SCREENSHOT)
+          fs.writeFileSync(process.env.WR_STORE_SCREENSHOT, (await win.webContents.capturePage()).toPNG());
+        await click('.store-confirm');
+        await wait(el('.store-job progress'));
+        await wait(el('.store-panel') + ' && !' + el('.store-job'));
+        await click('.store-panel header button');
+        await click('.catalog-grid .card');
+        await wait(el('.game-view .store-account'));
+        assert.match(await run(el('.game-view') + '.innerText'), /ReShade/);
+        await click(source);
+        await click('.store-account button:last-child');
+        await wait(el('.store-account') + '.innerText.includes("GitHub")');
+        await wait(el('.catalog-grid .card'));
+      }
+      assert.deepEqual(opened, ['auth.gog.com', 'www.epicgames.com']);
+      const data = JSON.parse(fs.readFileSync(path.join(dir, 'library.json')));
+      assert.equal(data.games.length, 2);
+      assert.ok(data.games.every((g) => g.firejail.enabled && g.wizardManaged));
+      console.log(
+        'PASS both stores: browser handoff, sign-in, artwork, install, queue, details, disconnect retains games'
+      );
+      app.exit(0);
+    } catch (error) {
+      console.error(error);
+      console.error(await run('document.body.innerText.slice(-1200)'));
+      app.exit(1);
+    }
+  });
+});
+require('../electron/main.cjs');

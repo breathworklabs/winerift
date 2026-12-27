@@ -58,7 +58,7 @@ async function managedHomeTarget(game, canonical, home) {
     !(
       canonical === prefix ||
       (canonical === priv && game.installDir === priv) ||
-      (game.store && canonical === path.join(priv, 'Files') && game.installDir === canonical)
+      (game.store && canonical === path.join(priv, 'game') && game.installDir === canonical)
     )
   )
     return false;

@@ -1,3 +1,4 @@
+import { useStores, titles } from './stores';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { API, Game } from '../desktop';
 import { tr, localizeError, type Language } from '../i18n';
@@ -166,6 +167,7 @@ export function useCatalog({
   inLibrary,
 }: Args) {
   const steam = useSteam(api, onError);
+  const stores = useStores(api, onError);
   const [stored] = useState(() => {
     try {
       return { shelves: loadShelves(localStorage.getItem(shelvesKey)), failed: false };
@@ -282,6 +284,9 @@ export function useCatalog({
   const entries = useMemo(
     () =>
       catalog(games, steam.result.games, {
+        products: stores.games,
+        jobs: stores.jobs,
+        storeStars: shelves.storeStars,
         stars: shelves.stars,
         shared,
         offline,
@@ -291,7 +296,21 @@ export function useCatalog({
         sizes,
         facts,
       }),
-    [games, steam.result.games, shelves.stars, shared, offline, launching, launches, updates, sizes, facts]
+    [
+      stores.games,
+      stores.jobs,
+      shelves.storeStars,
+      games,
+      steam.result.games,
+      shelves.stars,
+      shared,
+      offline,
+      launching,
+      launches,
+      updates,
+      sizes,
+      facts,
+    ]
   );
   const selected = useMemo(
     () => selectEntries(entries, view, shelves, language),
@@ -308,9 +327,19 @@ export function useCatalog({
             ? 'WineRift'
             : view.page === 'steam'
               ? 'Steam'
-              : shelves.collections.find((c) => c.id === view.page)?.name || tr('Biblioteka');
+              : view.page === 'gog' || view.page === 'epic'
+                ? titles[view.page]
+                : shelves.collections.find((c) => c.id === view.page)?.name || tr('Biblioteka');
   const byId = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
   function star(entry: Entry) {
+    if (entry.remote) {
+      const ids = shelves.storeStars || [];
+      save({
+        ...shelves,
+        storeStars: entry.favorite ? ids.filter((x) => x !== entry.id) : [...ids, entry.id],
+      });
+      return;
+    }
     if (!entry.steam) return;
     const id = entry.steam.appId;
     save({
@@ -327,6 +356,7 @@ export function useCatalog({
     shelves,
     save,
     steam,
+    stores,
     star,
     filtersOpen,
     setFiltersOpen,

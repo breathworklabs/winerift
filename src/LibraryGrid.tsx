@@ -1,3 +1,4 @@
+import { StoreAccount, StoreArt } from './catalog/StoreViews';
 import { useEffect, useRef } from 'react';
 import {
   AlertTriangle,
@@ -115,7 +116,13 @@ export function LibraryGrid({
     const bytes = entry.bytes === undefined ? '—' : formatDiskSize(entry.bytes);
     const download = app?.transfer?.total ? formatDiskSize(app.transfer.total) : undefined;
     const meta = g ? artwork(g, 'portraitImage') : undefined;
-    const main = app ? steamPrimary(app) : { Icon: Play, label: tr('Graj'), action: 'play', hint: undefined };
+    const main = app
+      ? steamPrimary(app)
+      : entry.remote
+        ? { Icon: ArrowDownToLine, label: tr('Zainstaluj'), action: 'install', hint: undefined }
+        : entry.product && entry.state === 'update'
+          ? { Icon: ArrowUpCircle, label: tr('Aktualizuj'), action: 'update', hint: undefined }
+          : { Icon: Play, label: tr('Graj'), action: 'play', hint: undefined };
     const transfer =
       app && (updatesView || app.state === 'updating') && !entry.playing ? (
         <TransferSummary game={app} language={language} />
@@ -123,11 +130,14 @@ export function LibraryGrid({
     const blocked = !!(app
       ? steam.queued !== undefined || !!app.tracking
       : entry.playing || entry.state === 'unavailable');
-    const label = entry.playing
-      ? tr('Uruchomiono')
-      : entry.state === 'unavailable' && !app
-        ? tr('Niedostępna')
-        : main.label;
+    const label =
+      entry.product && ['installing', 'updating'].includes(entry.state)
+        ? tr('Pobieranie')
+        : entry.playing
+          ? tr('Uruchomiono')
+          : entry.state === 'unavailable' && !app
+            ? tr('Niedostępna')
+            : main.label;
     const action = (
       <button
         key={main.action}
@@ -144,12 +154,16 @@ export function LibraryGrid({
     const badges = (
       <GameBadges favorite={entry.favorite} shared={entry.shared} steam={!!entry.steam} language={language} />
     );
-    const source = app ? (
+    const source = entry.product ? (
+      <b className={'store-mark ' + entry.product.store}>{entry.product.store.toUpperCase()}</b>
+    ) : app ? (
       <SteamIcon size={mode === 'grid' ? 24 : 18} />
     ) : (
       <Gamepad2 size={mode === 'grid' ? 18 : 16} />
     );
-    const photo = app ? (
+    const photo = entry.product ? (
+      <StoreArt product={entry.product} kind={mode === 'grid' ? 'portrait' : 'header'} />
+    ) : app ? (
       <SteamArt game={app} kind={mode === 'list' ? 'header' : 'portrait'} images={images} cache={cache} />
     ) : meta ? (
       <img
@@ -179,7 +193,7 @@ export function LibraryGrid({
               <b>{entry.name}</b>
               <small>
                 {source}
-                {transfer || (app ? 'Steam' : 'WineRift')}
+                {transfer || (entry.product ? entry.product.store.toUpperCase() : app ? 'Steam' : 'WineRift')}
               </small>
             </span>
             {entry.shared ? (
@@ -210,8 +224,8 @@ export function LibraryGrid({
             {photo}
             <span
               className="card-platform"
-              title={app ? 'Steam' : 'WineRift'}
-              aria-label={app ? 'Steam' : 'WineRift'}
+              title={entry.product ? entry.product.store.toUpperCase() : app ? 'Steam' : 'WineRift'}
+              aria-label={entry.product ? entry.product.store.toUpperCase() : app ? 'Steam' : 'WineRift'}
             >
               {source}
             </span>
@@ -241,6 +255,8 @@ export function LibraryGrid({
                   <HardDrive size={12} />
                   {bytes}
                 </>
+              ) : entry.product ? (
+                entry.product.store.toUpperCase()
               ) : app ? (
                 'Steam'
               ) : (
@@ -297,8 +313,7 @@ export function LibraryGrid({
     ['installed', tr('Zainstalowane')],
     ['available', tr('Do instalacji')],
   ];
-  if (page === 'steam' || counts.updates || updatesView)
-    tabs.push(['updates', page === 'steam' ? tr('Aktualizacje') : tr('Aktualizacje Steam')]);
+  if (page === 'steam' || counts.updates || updatesView) tabs.push(['updates', tr('Aktualizacje')]);
   const noUpdates =
     updatesView &&
     !view.query &&
@@ -334,8 +349,10 @@ export function LibraryGrid({
           <p>{libraryCount(language, total)}</p>
         </div>
         <div className="library-actions">
-          {(page === 'steam' || updatesView) && steam.available && <SteamDownloads catalog={catalog} />}
-          {page !== 'steam' && (
+          {(page === 'steam' || (updatesView && page === 'all')) && steam.available && (
+            <SteamDownloads catalog={catalog} />
+          )}
+          {page !== 'steam' && page !== 'epic' && page !== 'gog' && (
             <button className="cat-button" onClick={addGame}>
               <Plus size={16} />
               {tr('Dodaj grę')}
@@ -344,6 +361,7 @@ export function LibraryGrid({
         </div>
       </div>
       {page === 'steam' && <SteamAccount catalog={catalog} />}
+      {(page === 'epic' || page === 'gog') && <StoreAccount key={page} catalog={catalog} store={page} />}
       <div className="library-toolbar">
         <div className="catalog-controls">
           <div className="catalog-search">
@@ -439,7 +457,11 @@ export function LibraryGrid({
         {!rows.length && noUpdates ? (
           <div className="catalog-empty updates-empty" role="status">
             <Check size={27} />
-            <h2>{tr('Brak oczekujących aktualizacji Steam')}</h2>
+            <h2>
+              {tr(
+                page === 'steam' ? 'Brak oczekujących aktualizacji Steam' : 'Brak oczekujących aktualizacji'
+              )}
+            </h2>
             <button className="cat-button" onClick={() => change({ quick: 'all' })}>
               {tr('Pokaż wszystkie gry')}
             </button>

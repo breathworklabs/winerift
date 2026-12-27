@@ -10,12 +10,13 @@ function registerStores(services) {
   const root = path.join(app.getPath('userData'), 'stores');
   const disabled = policy.get().restricted || process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift';
   const make = services.provider || provider;
+  const cleanup = new Map();
   const clients = Object.fromEntries(names.map((k) => [k, make(root, k, safeStorage)]));
   const catalog = { epic: [], gog: [] },
     accounts = { epic: {}, gog: {} },
     busy = new Set();
   const cacheFile = (k) => path.join(root, k, 'owned.json');
-  const archive = (id) => path.join(root, 'profiles', id + '.json');
+  const archive = (id) => path.join(root, 'profiles', digest(id) + '.json');
   const queueFile = path.join(root, 'queue.json');
   const find = (id) => catalog.epic.find((g) => g.id === id) || catalog.gog.find((g) => g.id === id);
   let jobs = [],
@@ -32,20 +33,23 @@ function registerStores(services) {
   function check(k) {
     if (disabled || !names.includes(k)) unavailable();
   }
+  function publicJobs() {
+    return jobs.map(({ entry, action, state, progress, error }) => ({
+      id: entry.id,
+      name: entry.name,
+      action,
+      state,
+      progress,
+      error,
+    }));
+  }
   function snapshot() {
     return {
       enabled: !disabled,
       revision,
       accounts,
       games: [...catalog.gog, ...catalog.epic],
-      jobs: jobs.map((j) => ({
-        id: j.entry.id,
-        name: j.entry.name,
-        action: j.action,
-        state: j.state,
-        progress: j.progress,
-        error: j.error,
-      })),
+      jobs: publicJobs(),
     };
   }
   function change(library = false) {
@@ -109,13 +113,20 @@ function registerStores(services) {
     await fs.rm(path.join(root, k, 'art'), { recursive: true, force: true });
     if (!busy.has(k)) await clients[k].clearCache();
   }
+  function parseOutput(raw) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw Error('Invalid store response');
+    }
+  }
   async function sync(k, client) {
     if (!userKey(k)) unavailable();
     try {
       const rows =
         k === 'epic'
-          ? epicLibrary(JSON.parse(await client.run(['list', '--third-party', '--json'])))
-          : await gogLibrary(JSON.parse(await client.run(['auth'])), catalog.gog);
+          ? epicLibrary(parseOutput(await client.run(['list', '--third-party', '--json'])))
+          : await gogLibrary(parseOutput(await client.run(['auth'])), catalog.gog);
       const entries = new Map(rows.map((row) => [row.id, row]));
       if (k === 'gog')
         for (const game of (await readLibrary()).games) {
@@ -188,7 +199,7 @@ function registerStores(services) {
           await verifyGameStopped();
           const report = (patch) => {
             job.progress = { ...job.progress, ...patch };
-            notify(false, snapshot().jobs);
+            notify(false, publicJobs());
           };
           await (services.install || install)({
             job,
@@ -235,12 +246,12 @@ function registerStores(services) {
         !['install', 'update', 'repair'].includes(action)
       )
         unavailable();
-      const { root: base, runtime, dlcs, language, network } = options || {};
+      const { root: base, runtime, dlcs, language, network, favorite } = options || {};
       jobs.push({
         entry,
         action,
         owner: userKey(entry.store),
-        options: { root: base, runtime, dlcs, language, network },
+        options: { root: base, runtime, dlcs, language, network, favorite: favorite === true },
         state: 'queued',
       });
     }
@@ -279,6 +290,7 @@ function registerStores(services) {
     info: async (id) => {
       const game = find(id);
       if (!game) unavailable();
+      if (active?.entry.store === game.store) return { version: game.version, dlcs: 0, deferred: true };
       const info = await exclusive(game.store, (c) => inspect(c, game));
       game.version = info.version;
       change();
@@ -302,7 +314,7 @@ function registerStores(services) {
     return exclusive(k, async (client) => {
       if (online && (!client.user || !find(game.id))) unavailable();
       if (!online && !client.user) return [];
-      const result = JSON.parse(
+      const result = parseOutput(
         await client.run([
           'launch',
           key,
@@ -314,7 +326,35 @@ function registerStores(services) {
         ])
       );
       if (path.resolve(result.game_directory) !== game.installDir) throw Error('Invalid Epic path');
-      return [...result.game_parameters, ...result.egl_parameters];
+      if (
+        !game.executable.startsWith(game.installDir + path.sep) ||
+        (await fs.realpath(game.executable)) !== game.executable
+      )
+        throw Error('Invalid Epic executable');
+      const args = [...result.game_parameters, ...result.egl_parameters];
+      for (const [index, arg] of args.entries()) {
+        if (!arg.startsWith('-epicovt=')) continue;
+        const file = arg.slice(9);
+        if (
+          path.dirname(file) !== path.join(client.config, 'tmp') ||
+          !file.endsWith('.ovt') ||
+          (await fs.realpath(file)) !== file
+        )
+          throw Error('Invalid Epic ownership file');
+        const name = '.winerift-' + require('node:crypto').randomUUID() + '.ovt';
+        const target = path.join(game.firejail.privateDir, name);
+        try {
+          await fs.copyFile(file, target, fs.constants.COPYFILE_EXCL);
+          cleanup.set(game.id, target);
+          await fs.chmod(target, 0o600);
+        } finally {
+          await fs.rm(file, { force: true });
+        }
+        args[index] =
+          '-epicovt=' +
+          path.join(game.firejail.enabled ? app.getPath('home') : game.firejail.privateDir, name);
+      }
+      return args;
     });
   }
   async function removing(game, reuse) {
@@ -323,12 +363,21 @@ function registerStores(services) {
     const { store, key } = game.store;
     if (busy.has(store) || jobs.some((j) => j.entry.id === game.id)) throw Error('Dokończ pobieranie gry.');
     await save(archive(game.id), JSON.stringify({ ...game, store: { ...game.store, reuse } }));
-    if (store === 'epic')
-      await exclusive(store, (c) => c.run(['-y', 'uninstall', key, '--keep-files', '--skip-uninstaller']));
-    else await fs.rm(path.join(clients.gog.config, 'heroic_gogdl', 'manifests', key), { force: true });
+    return async () => {
+      if (store === 'epic')
+        await exclusive(store, (c) => c.run(['-y', 'uninstall', key, '--keep-files', '--skip-uninstaller']));
+      else await fs.rm(path.join(clients.gog.config, 'heroic_gogdl', 'manifests', key), { force: true });
+    };
   }
   return {
     launch,
+    async release(id) {
+      const file = cleanup.get(id);
+      if (file) {
+        cleanup.delete(id);
+        await fs.rm(file, { force: true }).catch(() => {});
+      }
+    },
     removing,
     clear: () => Promise.all(names.map(clear)),
     stop: () => controller?.abort(),

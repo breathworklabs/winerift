@@ -1,0 +1,170 @@
+.store-account,
+.store-panel {
+  color: #e3eef8;
+  border: 1px solid var(--edge);
+  background: linear-gradient(120deg, #1d3040, #152331);
+  border-radius: 14px;
+  padding: 17px 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.store-account {
+  margin: 0 0 16px;
+}
+.game-view > .store-account {
+  margin: 12px 24px;
+}
+.store-panel {
+  width: min(590px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 30px 100px #0009;
+  padding: 24px;
+}
+.store-panel::backdrop {
+  background: #030b15b8;
+  backdrop-filter: blur(5px);
+}
+.store-row,
+.store-panel header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.store-panel header {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  margin-bottom: 18px;
+}
+.store-panel header h2 {
+  margin: 0;
+  line-height: 1.25;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.store-panel header button {
+  display: grid;
+  background: none;
+  border: none;
+  color: var(--muted);
+  padding: 8px;
+  cursor: pointer;
+}
+.store-grow {
+  flex: 1;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
+.store-account small,
+.store-panel small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.store-panel label {
+  display: block;
+  margin: 12px 0;
+  color: #c4d5e2;
+}
+.store-panel label button,
+.store-panel select,
+.store-account input {
+  margin: 5px 0;
+  display: block;
+  width: 100%;
+  color: #eff7ff;
+  background: #0f1f2c;
+  border: 1px solid #42576a;
+  border-radius: 7px;
+  padding: 9px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.store-panel .store-confirm {
+  margin-top: 20px;
+  background: var(--aqua);
+  color: #10232e;
+  width: 100%;
+  justify-content: center;
+  font-weight: bold;
+}
+.store-account [role='alert'],
+.store-panel [role='alert'] {
+  color: #ffac94;
+  overflow-wrap: anywhere;
+}
+.store-job + .store-job {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.store-job progress {
+  width: 100%;
+  height: 9px;
+  margin-top: 10px;
+  accent-color: var(--aqua);
+}
+.store-art {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(145deg, #274259, #192437);
+  position: relative;
+  color: #dee7fa;
+  text-align: center;
+}
+.store-art.gog {
+  background: linear-gradient(145deg, #583289, #291d43);
+}
+.store-art b {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.store-art img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+.store-mark {
+  font-size: 9px;
+  letter-spacing: -0.25px;
+  color: white;
+}
+.store-mark.gog {
+  color: #deb3ff;
+}
+.game-row .store-art {
+  width: 38px;
+  height: 26px;
+  border-radius: 5px;
+  font-size: 0;
+  flex-shrink: 0;
+}
+.store-preview .store-art {
+  width: 100px;
+  height: 135px;
+  border-radius: 8px;
+}
+.store-preview .store-row {
+  margin-top: 12px;
+}
+.hero > .store-art {
+  position: absolute;
+  inset: 0;
+  opacity: 0.52;
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.hero:has(> .store-art) {
+  position: relative;
+  overflow: hidden;
+}
+.hero:has(> .store-art) .hero-content {
+  position: relative;
+  z-index: 1;
+}
