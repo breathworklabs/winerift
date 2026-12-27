@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if (( !$# )); then set -- maintenance sort privacy temp-path retroid steam steam-detail steam-tools; fi
+if (( !$# )); then set -- maintenance sort privacy temp-path retroid steam steam-detail steam-tools stores; fi
 for scenario in "$@"; do
-  case "$scenario" in maintenance|sort|privacy|temp-path|retroid|steam|steam-detail|steam-tools) ;; *) echo "Unknown scenario" >&2; exit 2 ;; esac
+  case "$scenario" in maintenance|sort|privacy|temp-path|retroid|steam|steam-detail|steam-tools|stores) ;; *) echo "Unknown scenario" >&2; exit 2 ;; esac
   (
     prefix=$scenario
     if [[ "$scenario" == maintenance ]]; then prefix=maint; fi

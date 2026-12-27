@@ -1,0 +1,418 @@
+import { useState, useEffect, useRef, useLayoutEffect, type ReactNode } from 'react';
+import { ArrowDownToLine, RefreshCw, X, Star, FolderPlus, Settings2 } from 'lucide-react';
+import { tr, localizeError } from '../i18n';
+import type { Catalog } from './useCatalog';
+import { titles, type Store, type Product, type Details, type Download } from './stores';
+import { defaultLanguage, InstallSizes } from './StoreSize';
+import './stores.css';
+
+function Panel({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog className="store-panel" ref={ref} aria-label={title} onCancel={close}>
+      <header>
+        <h2>{title}</h2>
+        <button aria-label={tr('Zamknij')} onClick={close}>
+          <X size={18} />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+export function StoreArt({ product, kind }: { product: Product; kind: 'portrait' | 'header' }) {
+  const [src, set] = useState<string>();
+  const holder = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    set(undefined);
+    let active = true;
+    if (!holder.current || !window.gameManager?.stores) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        void window.gameManager?.stores
+          ?.cover(product.id, kind)
+          .then((url) => {
+            if (active && url) set(url);
+          })
+          .catch(() => {});
+      },
+      { rootMargin: '120px' }
+    );
+    observer.observe(holder.current);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [product.id, kind, product.header, product.portrait]);
+  return (
+    <span className={'store-art ' + product.store} ref={holder}>
+      {src ? <img src={src} alt="" /> : <b>{product.name}</b>}
+    </span>
+  );
+}
+export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Store }) {
+  const { backend, accounts, enabled } = catalog.stores;
+  const account = accounts[store];
+  const [auth, setAuth] = useState(false),
+    [busy, setBusy] = useState(false),
+    [code, setCode] = useState(''),
+    [error, setError] = useState('');
+  if (!backend || !enabled) return null;
+  async function accountAction(action: 'open' | 'login' | 'sync' | 'disconnect') {
+    setBusy(true);
+    setError('');
+    try {
+      await backend!.account(store, action, action === 'login' ? code : undefined);
+      if (action === 'open') setAuth(true);
+      else setAuth(false);
+    } catch (e) {
+      setError(localizeError(e));
+    } finally {
+      setBusy(false);
+      setCode('');
+    }
+  }
+  return (
+    <section className="store-account" data-account={store}>
+      <div className="store-row">
+        <strong>{titles[store]}</strong>
+        <div className="store-grow">
+          {account.connected ? (
+            <>
+              {account.name}
+              <small>
+                {account.synced
+                  ? tr('Synchronizacja') +
+                    ' · ' +
+                    new Date(account.synced).toLocaleString(catalog.language === 'pl' ? 'pl-PL' : 'en-GB')
+                  : ''}{' '}
+                {!account.remembered && tr('Tylko ta sesja')}
+              </small>
+            </>
+          ) : (
+            <small>
+              {tr('WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.')}
+            </small>
+          )}
+        </div>
+        {account.connected ? (
+          <>
+            <button className="cat-button" disabled={busy} onClick={() => accountAction('sync')}>
+              <RefreshCw size={14} />
+              {tr('Odśwież')}
+            </button>
+            <button className="cat-button" disabled={busy} onClick={() => accountAction('disconnect')}>
+              {tr('Rozłącz')}
+            </button>
+          </>
+        ) : (
+          <button className="cat-button" disabled={busy} onClick={() => accountAction('open')}>
+            {tr('Połącz z')} {titles[store]}
+          </button>
+        )}
+      </div>
+      {busy && <small role="status">{tr('Łączenie…')}</small>}
+      {auth && !account.connected && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void accountAction('login');
+          }}
+        >
+          <p>
+            {store === 'epic'
+              ? tr('Zaloguj się w przeglądarce i wklej kod authorizationCode z odpowiedzi Epic.')
+              : tr('Zaloguj się w przeglądarce i wklej adres strony po zalogowaniu lub sam kod GOG.')}
+          </p>
+          <div className="store-row">
+            <input
+              className="store-grow"
+              aria-label={tr('Kod logowania')}
+              type="password"
+              autoComplete="off"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <button className="cat-button" disabled={!code.trim() || busy}>
+              {tr('Zaloguj')}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="cat-button"
+              onClick={() => {
+                setCode('');
+                setAuth(false);
+              }}
+            >
+              {tr('Anuluj')}
+            </button>
+          </div>
+        </form>
+      )}
+      {(error || account.error) && (
+        <p role="alert">
+          {error || tr('Nie udało się odświeżyć biblioteki. Sprawdź połączenie lub zaloguj się ponownie.')}
+        </p>
+      )}
+    </section>
+  );
+}
+function JobRow({ job, catalog }: { job: Download; catalog: Catalog }) {
+  const [error, setError] = useState('');
+  const p = job.progress;
+  const active = job.state === 'running' || job.state === 'queued';
+  const run = (action: 'pause' | 'cancel' | 'resume') =>
+    catalog.stores.backend!.command(job.id, action).catch((e) => setError(localizeError(e)));
+  const status = { running: 'Pobieranie', queued: 'W kolejce', failed: 'Błąd', paused: 'Wstrzymano' };
+  return (
+    <div className="store-job">
+      <div className="store-row">
+        <strong className="store-grow">{job.name}</strong>
+        <button className="cat-button" onClick={() => run(active ? 'pause' : 'resume')}>
+          {tr(active ? 'Wstrzymaj' : 'Wznów')}
+        </button>
+        {!active && (
+          <button className="cat-button" onClick={() => run('cancel')}>
+            {tr('Usuń z kolejki')}
+          </button>
+        )}
+      </div>
+      <progress max={100} value={p?.percent ?? (active ? undefined : 0)} />
+      <small>
+        {tr(status[job.state])} {p?.percent !== undefined && p.percent + '%'}{' '}
+        {p?.speed !== undefined && ' · ' + p.speed + ' MiB/s'} {p?.eta && ' · ' + p.eta}
+      </small>
+      {(error || job.error) && <p role="alert">{error || localizeError(job.error)}</p>}
+    </div>
+  );
+}
+export function StoreDialogs({ catalog, collect }: { catalog: Catalog; collect: (id: string) => void }) {
+  const { product, downloads, jobs, show } = catalog.stores;
+  if (downloads)
+    return (
+      <Panel title={tr('Pobieranie')} close={() => show(false)}>
+        {jobs.length ? (
+          jobs.map((j) => <JobRow key={j.id} catalog={catalog} job={j} />)
+        ) : (
+          <p>{tr('Kolejka jest pusta.')}</p>
+        )}
+      </Panel>
+    );
+  return product ? <Install key={product.id} product={product} catalog={catalog} collect={collect} /> : null;
+}
+function Install({
+  product,
+  catalog,
+  collect,
+}: {
+  product: Product;
+  catalog: Catalog;
+  collect: (id: string) => void;
+}) {
+  const { id, store, name } = product;
+  const { backend, open, show } = catalog.stores;
+  const api = window.gameManager!;
+  const entry = catalog.byId.get(id);
+  const [info, setInfo] = useState<Details>(),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  const [root, setRoot] = useState(''),
+    [runtimes, setRuntimes] = useState<Awaited<ReturnType<typeof api.detectRuntimes>>>([]),
+    [runtime, setRuntime] = useState('');
+  const [network, setNetwork] = useState(store === 'epic'),
+    [dlcs, setDlcs] = useState(false),
+    [language, setLanguage] = useState<string>(catalog.language);
+  const close = () => open(undefined);
+  useEffect(() => {
+    if (product.unsupported) return;
+    let active = true;
+    Promise.all([api.privacy.get(), api.detectRuntimes(), backend!.info(id)])
+      .then(([prefs, items, data]) => {
+        if (!active) return;
+        setRoot(prefs.root);
+        setRuntimes(items);
+        setRuntime(items[0]?.path || '');
+        setInfo(data);
+        setLanguage(defaultLanguage(data, catalog.language));
+      })
+      .catch((e) => {
+        if (active) setError(localizeError(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [api, backend, catalog.language, id, product.unsupported]);
+  async function install() {
+    setBusy(true);
+    try {
+      await backend!.command(id, 'install', {
+        root,
+        runtime,
+        network,
+        dlcs,
+        language,
+        favorite: entry?.favorite,
+      });
+      close();
+      show(true);
+    } catch (e) {
+      setBusy(false);
+      setError(localizeError(e));
+    }
+  }
+  return (
+    <Panel title={name} close={close}>
+      <div className={'store-row store-preview state-' + (entry?.state ?? 'available')}>
+        <StoreArt product={product} kind="portrait" />
+        <div className="store-grow">
+          <strong>{titles[store]} · Windows</strong>
+          {info?.deferred && <small>{tr('Rozmiar zostanie sprawdzony przed pobieraniem.')}</small>}
+          {info?.version && (
+            <small>
+              {tr('Wersja')} · {info.version}
+            </small>
+          )}
+          {entry && (
+            <div className="store-row">
+              <button
+                className="cat-button"
+                aria-pressed={entry.favorite}
+                onClick={() => catalog.star(entry)}
+              >
+                <Star size={14} fill={entry.favorite ? 'currentColor' : 'none'} />
+                {tr('Ulubione')}
+              </button>
+              <button
+                className="cat-button"
+                onClick={() => {
+                  close();
+                  collect(id);
+                }}
+              >
+                <FolderPlus size={14} />
+                {tr('Dodaj do kolekcji')}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+      {product.unsupported ? (
+        <p>{tr('Ta gra wymaga innego klienta lub nie ma wersji Windows.')}</p>
+      ) : info ? (
+        <>
+          <InstallSizes info={info} language={language} dlcs={dlcs} />
+          <label>
+            {tr('Katalog instalacji')}
+            <button
+              className="cat-button"
+              onClick={async () => {
+                const dir = await api.chooseWizardDirectory();
+                if (dir) setRoot(dir);
+              }}
+            >
+              {root}
+            </button>
+          </label>
+          <div className="store-row">
+            <label className="store-grow">
+              {tr('Środowisko')}
+              <select value={runtime} onChange={(e) => setRuntime(e.target.value)}>
+                {runtimes.map((r) => (
+                  <option key={r.path} value={r.path}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {tr('Język gry')}
+              <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                {(info.languages?.length
+                  ? info.languages
+                  : ['pl', 'en', 'de', 'fr', 'es', 'it', 'pt', 'ru', 'uk', 'ja', 'zh']
+                ).map((lang) => (
+                  <option key={lang}>{lang}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!runtime && <p role="alert">{tr('Zainstaluj Wine lub Proton w ustawieniach.')}</p>}
+          <label>
+            <input type="checkbox" checked={network} onChange={(e) => setNetwork(e.target.checked)} />{' '}
+            Firejail · {tr('Dostęp gry do sieci')}
+          </label>
+          <label>
+            <input type="checkbox" checked={dlcs} onChange={(e) => setDlcs(e.target.checked)} />{' '}
+            {tr('Pobierz posiadane DLC')} {!info.deferred && '(' + info.dlcs + ')'}
+          </label>
+          <small>{tr('Zapisy są lokalne. Synchronizacja z chmurą jest wyłączona.')}</small>
+          <button className="cat-button store-confirm" disabled={!runtime || busy || !root} onClick={install}>
+            <ArrowDownToLine size={16} />
+            {tr('Zainstaluj')}
+          </button>
+        </>
+      ) : (
+        !error && <p>{tr('Sprawdzanie…')}</p>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </Panel>
+  );
+}
+export function StoreControls({ catalog, product }: { catalog: Catalog; product: Product }) {
+  const [error, setError] = useState('');
+  const { jobs, show, backend, games } = catalog.stores;
+  const owned = games.find((g) => g.id === product.id);
+  const queued = jobs.some((j) => j.id === product.id);
+  async function run(action: 'repair' | 'update' | 'check') {
+    setError('');
+    try {
+      if (action === 'check') await backend!.info(product.id);
+      else {
+        await backend!.command(product.id, action);
+        show(true);
+      }
+    } catch (e) {
+      setError(localizeError(e));
+    }
+  }
+  return (
+    <div className="store-account">
+      <div className="store-row">
+        <Settings2 size={17} />
+        <strong>{titles[product.store]}</strong>
+        <span className="store-grow">
+          {product.version || '—'}{' '}
+          {owned?.version && owned.version !== product.version && ' → ' + owned.version}
+        </span>
+        {queued ? (
+          <button className="cat-button" onClick={() => show(true)}>
+            {tr('Pobieranie')}
+          </button>
+        ) : !owned ? (
+          <small>{tr('Połącz konto i odśwież bibliotekę.')}</small>
+        ) : (
+          <>
+            <button className="cat-button" onClick={() => run('check')}>
+              {tr('Sprawdź aktualizacje')}
+            </button>
+            <button className="cat-button" onClick={() => run('update')}>
+              {tr('Aktualizuj')}
+            </button>
+            <button className="cat-button" onClick={() => run('repair')}>
+              {tr('Napraw')}
+            </button>
+          </>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}

@@ -17,6 +17,7 @@ function registerSaves({
   saves,
   modStore,
   pendingPlaytime,
+  stores,
   verifyGameStopped,
 }) {
   function canRemove(id) {
@@ -117,6 +118,7 @@ function registerSaves({
         const library = await readLibrary();
         const game = library.games.find((g) => g.id === id);
         if (!game) throw new Error('Nie znaleziono gry.');
+        if (game.store && !deleteInstall) throw Error('Wybierz katalog gry.');
         if (game.wizardManaged && modStore) {
           const sessions = await modStore.listSessions(id);
           for (const session of sessions) {
@@ -221,6 +223,7 @@ function registerSaves({
           if (!(await verifyGameStopped()))
             throw new Error('Zamknij gry, Wine, Proton i Firejail przed zmianą zapisów.');
           canRemove(id);
+          const forgetStore = game.store ? await stores.removing(currentGame, !deletePrefix) : null;
           const moved = [];
           try {
             for (const [index, target] of targets.entries()) {
@@ -230,6 +233,7 @@ function registerSaves({
               await shell.trashItem(target);
               moved.push(target);
             }
+            await forgetStore?.();
             latest.games = latest.games.filter((g) => g.id !== id);
             await writeLibraryUnlocked(latest, latest.revision);
           } catch (error) {

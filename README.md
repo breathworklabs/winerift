@@ -12,6 +12,8 @@
 
 The desktop source build includes a [Steam library](docs/STEAM.md) with local discovery, shared collections, playtime tracking, ReShade and optional Sunshine streaming to paired Moonlight devices. Account sync needs a separately configured service.
 
+The source build also lets you [connect GOG and Epic Games accounts](docs/STORES.md) and install, update and play games independently of the Heroic app.
+
 <details>
 <summary>Watch favorites and sorting · GIF</summary>
 

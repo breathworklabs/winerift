@@ -55,7 +55,11 @@ async function managedHomeTarget(game, canonical, home) {
   const prefix = path.join(priv, proton ? 'proton-prefix' : 'prefix');
   if (
     (proton ? game.protonCompatDataPath : game.winePrefix) !== prefix ||
-    !(canonical === prefix || (canonical === priv && game.installDir === priv))
+    !(
+      canonical === prefix ||
+      (canonical === priv && game.installDir === priv) ||
+      (game.store && canonical === path.join(priv, 'game') && game.installDir === canonical)
+    )
   )
     return false;
   try {

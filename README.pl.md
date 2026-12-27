@@ -12,6 +12,8 @@
 
 Wersja desktopowa uruchamiana ze źródeł obsługuje [bibliotekę Steam](docs/STEAM.md), wspólne kolekcje, pomiar czasu, ReShade i transmisję przez Sunshine na sparowane urządzenia z Moonlight. Synchronizacja konta wymaga osobno skonfigurowanej usługi.
 
+Wersja uruchamiana ze źródeł pozwala też [połączyć konta GOG i Epic Games](docs/STORES.md), instalować, aktualizować i uruchamiać gry bez aplikacji Heroic.
+
 <details>
 <summary>Zobacz ulubione i sortowanie · GIF</summary>
 

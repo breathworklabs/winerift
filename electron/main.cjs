@@ -69,12 +69,13 @@ ipcMain.handle('privacy:get', () => ({ ...policy.get(), root: require('./wizard-
 ipcMain.handle('privacy:save', async (_event, prefs) => {
   const hadCache = policy.get().cache;
   const result = policy.save(prefs);
-  if (hadCache && !result.cache) await steamLibrary.clear();
+  if (hadCache && !result.cache) await Promise.all([steamLibrary.clear(), stores.clear({ artwork: false })]);
   if (!result.hltb && steamMetadata) (await steamMetadata).resetMetadataSession();
   return result;
 });
 ipcMain.handle('privacy:clear', async () => {
   await policy.clear();
+  await stores.clear();
   await steamLibrary.clear();
 });
 require('./image-cache-ipc.cjs').registerImageCacheIpc(ipcMain, policy);
@@ -205,6 +206,17 @@ const services = {
   serializeLibrary,
   wizardSessions,
 };
+const stores = require('./store-ipc.cjs').registerStores({
+  ...services,
+  policy,
+  safeStorage: require('electron').safeStorage,
+  verifyGameStopped,
+  notify(library, jobs) {
+    if (desktopWindow && !desktopWindow.isDestroyed())
+      desktopWindow.webContents.send('stores:changed', library, jobs);
+  },
+});
+services.stores = stores;
 require('./installation-ipc.cjs').registerInstallations(services);
 require('./storage.cjs').registerStorage({ ...services, modStore, saves, verifyGameStopped });
 require('./save-ipc.cjs').registerSaves({
@@ -549,7 +561,7 @@ function createWindow() {
   });
   state.track(win);
   win.on('close', (event) => {
-    if (gate.busy()) {
+    if (gate.busy() || stores.busy()) {
       event.preventDefault();
       dialog.showMessageBoxSync(win, {
         type: 'warning',
@@ -599,6 +611,7 @@ app.whenReady().then(async () => {
     return;
   }
   app.on('before-quit', steamLibrary.cancel);
+  app.on('before-quit', stores.stop);
   app.on('second-instance', (_, argv) => {
     if (streaming.handle(argv)) return;
     openWindow();

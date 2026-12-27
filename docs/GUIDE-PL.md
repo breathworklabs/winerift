@@ -6,6 +6,10 @@ Lokalna aplikacja Electron, React i TypeScript do uruchamiania gier Wine i Firej
 
 Kod projektu udostępniany jest na [licencji MIT](../LICENSE). [Informacje o zależnościach](../THIRD_PARTY_NOTICES.txt) można odtworzyć poleceniem `node scripts/notices.cjs`. Do uruchomienia narzędzi użyj Node.js 24 i `npm ci`. W razie potrzeby zainstaluj binaria Electrona poleceniem `npx --no-install install-electron`.
 
+## GOG i Epic Games
+
+W sekcji **Źródła** wybierz sklep i połącz konto. [Instrukcja GOG i Epic Games](STORES.md) opisuje logowanie, pobieranie, aktualizacje, naprawę oraz usuwanie gier.
+
 ## Biblioteka Steam
 
 W sekcji **Źródła** wybierz **Steam**. W jednej bibliotece możesz też przeglądać lokalne gry WineRift i Steam, dodawać je do kolekcji i filtrować. [Instrukcja Steam](STEAM.md) opisuje podłączanie konta, dwa sposoby uruchamiania, pomiar czasu, ReShade i transmisję przez Sunshine.

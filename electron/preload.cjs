@@ -1,6 +1,19 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('gameManager', {
+  stores: {
+    list: () => ipcRenderer.invoke('stores:list'),
+    account: (store, action, code) => ipcRenderer.invoke('stores:account', store, action, code),
+    info: (id) => ipcRenderer.invoke('stores:info', id),
+    estimate: (id) => ipcRenderer.invoke('stores:estimate', id),
+    command: (id, action, options) => ipcRenderer.invoke('stores:command', id, action, options),
+    cover: (id, kind) => ipcRenderer.invoke('stores:cover', id, kind),
+    onChange(callback) {
+      const notify = (_, library, jobs) => callback(library, jobs);
+      ipcRenderer.on('stores:changed', notify);
+      return () => ipcRenderer.removeListener('stores:changed', notify);
+    },
+  },
   steamLibrary:
     process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift'
       ? undefined

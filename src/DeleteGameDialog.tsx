@@ -2,6 +2,7 @@ import { tr, localizeError } from './i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 export type DeletableGame = {
+  store?: unknown;
   id: string;
   name: string;
   installDir?: string;
@@ -18,7 +19,7 @@ type Props = {
 };
 
 export function DeleteGameDialog({ game, onDelete, onClose }: Props) {
-  const [deleteInstall, setDeleteInstall] = useState(false);
+  const [deleteInstall, setDeleteInstall] = useState(!!game.store);
   const [deletePrefix, setDeletePrefix] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -68,7 +69,7 @@ export function DeleteGameDialog({ game, onDelete, onClose }: Props) {
         <input
           type="checkbox"
           checked={deleteInstall}
-          disabled={!game.installDir || busy}
+          disabled={!!game.store || !game.installDir || busy}
           onChange={(event) => setDeleteInstall(event.target.checked)}
         />
         <span>

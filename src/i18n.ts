@@ -51,6 +51,41 @@ export function readLanguage(value: string | null): Language {
 
 // Static interface strings not yet migrated to semantic keys.
 const englishText: Record<string, string> = {
+  'Rozmiar zostanie sprawdzony przed pobieraniem.': 'Size will be checked before downloading.',
+  Aktualizuj: 'Update',
+  gier: 'games',
+  Synchronizacja: 'Last sync',
+  'Tylko ta sesja': 'This session only',
+  'WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.':
+    'WineRift downloads a tool from GitHub and your game list from the store. Covers are saved to disk.',
+  Rozłącz: 'Disconnect',
+  'Połącz z': 'Connect to',
+  'Łączenie…': 'Connecting\u2026',
+  'Zaloguj się w przeglądarce i wklej kod authorizationCode z odpowiedzi Epic.':
+    'Sign in in your browser and paste the authorizationCode returned by Epic.',
+  'Zaloguj się w przeglądarce i wklej adres strony po zalogowaniu lub sam kod GOG.':
+    'Sign in in your browser, then paste the final page URL or the GOG code.',
+  'Kod logowania': 'Sign-in code',
+  Zaloguj: 'Sign in',
+  'Nie udało się odświeżyć biblioteki. Sprawdź połączenie lub zaloguj się ponownie.':
+    'Library refresh failed. Check your connection or sign in again.',
+  'Usuń z kolejki': 'Remove from queue',
+  'Kolejka jest pusta.': 'The queue is empty.',
+  Wersja: 'Version',
+  'Ta gra wymaga innego klienta lub nie ma wersji Windows.':
+    'This game requires another launcher or has no Windows version.',
+  'Język gry': 'Game language',
+  'Zainstaluj Wine lub Proton w ustawieniach.': 'Install Wine or Proton in Settings.',
+  'Dostęp gry do sieci': 'Game network access',
+  'Pobierz posiadane DLC': 'Download owned DLC',
+  'Zapisy są lokalne. Synchronizacja z chmurą jest wyłączona.': 'Saves are local. Cloud sync is off.',
+  'Połącz konto i odśwież bibliotekę.': 'Connect your account and refresh the library.',
+  'Sprawdź aktualizacje': 'Check for updates',
+  Napraw: 'Repair',
+  Wstrzymaj: 'Pause',
+  'W kolejce': 'Queued',
+  'Brak oczekujących aktualizacji': 'No pending updates',
+
   'Zmień ustawienia': 'Change settings',
   'Zewnętrzna instalacja. Oryginalną kopię przywrócisz w jej instalatorze.':
     'External installation. Use the original installer to restore its backup.',
@@ -212,6 +247,9 @@ const englishText: Record<string, string> = {
   Wstrzymano: 'Paused',
   'Wznów pobieranie w kolejce Steam.': 'Resume the download in the Steam queue.',
   'Zaplanowano w Steam': 'Scheduled in Steam',
+  'Zainstalowane / wszystkie': 'Installed / total',
+  'Po instalacji': 'Installed size',
+  'Rozmiar niedostępny': 'Size unavailable',
   'Do pobrania': 'Download size',
   'Na dysku': 'On disk',
   Pobrano: 'Downloaded',

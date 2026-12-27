@@ -1,6 +1,9 @@
+import { StoreArt } from './StoreViews';
 import { useState } from 'react';
 import {
   ChartColumn,
+  ShoppingBag,
+  Shield,
   ChevronDown,
   Clock3,
   Ellipsis,
@@ -52,7 +55,7 @@ export function CatalogSidebar({
   artwork,
   localCovers,
 }: SideProps) {
-  const { entries, view, rows, shelves, byId, steam } = catalog;
+  const { entries, sources, view, rows, shelves, byId, steam } = catalog;
   const [fold, setFold] = useState({ sources: false, collections: false, games: false });
   const group = (key: keyof typeof fold, name: string, onAdd?: () => void) => (
     <div className="sidebar-heading cat-side-heading">
@@ -72,7 +75,12 @@ export function CatalogSidebar({
       )}
     </div>
   );
-  const item = (page: Page, title: string, Icon: typeof Star | typeof SteamIcon, count?: number) => {
+  const item = (
+    page: Page,
+    title: string,
+    Icon: typeof Star | typeof SteamIcon,
+    count?: number | typeof sources.wine
+  ) => {
     const active = !stats && !settings && view.page === page;
     return (
       <button
@@ -87,14 +95,26 @@ export function CatalogSidebar({
       >
         <Icon size={page === 'steam' ? 20 : 16} />
         {title}
-        {count !== undefined && <span>{count}</span>}
+        {typeof count === 'object' ? (
+          <span
+            className="source-count"
+            title={tr('Zainstalowane / wszystkie')}
+            aria-label={
+              tr('Zainstalowane') + ' ' + count.installed + ', ' + tr('Wszystkie') + ' ' + count.total
+            }
+          >
+            <b>{count.installed}</b> / {count.total}
+          </span>
+        ) : (
+          count !== undefined && <span>{count}</span>
+        )}
       </button>
     );
   };
   return (
     <>
       <div className="catalog-nav">
-        {item('all', tr('Biblioteka'), Grid3X3, entries.length)}
+        {item('all', tr('Biblioteka'), Grid3X3, sources.installed)}
         {item('favorites', tr('Ulubione'), Star, entries.filter((g) => g.favorite).length)}
         {item('recent', tr('Ostatnio grane'), Clock3)}
         <button
@@ -105,11 +125,20 @@ export function CatalogSidebar({
           <ChartColumn size={16} />
           {tr('Statystyki')}
         </button>
+        {catalog.stores.enabled && (
+          <button className="cat-side-link" data-downloads onClick={() => catalog.stores.show(true)}>
+            <ArrowDownToLine size={16} />
+            {tr('Pobieranie')}
+            <span>{catalog.stores.jobs.length}</span>
+          </button>
+        )}
         {group('sources', tr('Źródła'))}
         {!fold.sources && (
           <>
-            {item('wine', 'WineRift', Gamepad2, entries.length - steam.result.games.length)}
-            {steam.available && item('steam', 'Steam', SteamIcon, steam.result.games.length)}
+            {item('wine', 'WineRift', Gamepad2, sources.wine)}
+            {steam.available && item('steam', 'Steam', SteamIcon, sources.steam)}
+            {catalog.stores.enabled && item('gog', 'GOG', ShoppingBag, sources.gog)}
+            {catalog.stores.enabled && item('epic', 'Epic Games', Shield, sources.epic)}
           </>
         )}
         {group('collections', tr('Kolekcje'), () => collect({}))}
@@ -166,7 +195,9 @@ export function CatalogSidebar({
                 }
                 onClick={() => choose(entry)}
               >
-                {entry.steam ? (
+                {entry.product ? (
+                  <StoreArt product={entry.product} kind="header" />
+                ) : entry.steam ? (
                   <SteamArt game={entry.steam} kind="header" images={images} cache={cache} />
                 ) : g && artwork(g, 'headerImage') ? (
                   <img

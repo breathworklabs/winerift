@@ -173,7 +173,9 @@ app.once('browser-window-created', (_, win) =>
       await wait(() =>
         run(
           'document.querySelector(".system-tools p").textContent.includes("' +
-            require('../package.json').previewVersion +
+            (require('../package.json').version.endsWith('-dev')
+              ? 'v' + require('../package.json').version
+              : require('../package.json').previewVersion) +
             '")'
         )
       );

@@ -19,6 +19,8 @@ export function loadShelves(raw: string | null): Shelves {
   if (
     !Array.isArray(value?.collections) ||
     !Array.isArray(value.stars) ||
+    (value.storeStars !== undefined &&
+      (!Array.isArray(value.storeStars) || !value.storeStars.every((x: unknown) => typeof x === 'string'))) ||
     !value.stars.every((v: number) => Number.isSafeInteger(v) && v > 0 && v <= 0xffffffff) ||
     new Set(value.collections.map((c: Collection) => c?.id)).size !== value.collections.length ||
     !value.collections.every(
@@ -71,7 +73,7 @@ export function loadView(raw: string | null, shelves: Shelves, sort: string | nu
         : 'all',
     page:
       data.page &&
-      (['all', 'favorites', 'recent', 'wine', 'steam'].includes(data.page) ||
+      (['all', 'favorites', 'recent', 'wine', 'steam', 'gog', 'epic'].includes(data.page) ||
         shelves.collections.some((c) => c.id === data.page))
         ? data.page
         : 'all',
@@ -90,6 +92,9 @@ export function driveOf(dir?: string) {
   return dir.match(/^\/(?:run\/media|media)\/[^/]+\/[^/]+|^\/mnt\/[^/]+/)?.[0] || '/';
 }
 type Context = {
+  products?: import('./stores').Product[];
+  jobs?: import('./stores').Download[];
+  storeStars?: string[];
   stars: number[];
   shared: ReadonlySet<string>;
   offline: Record<string, string>;
@@ -101,17 +106,25 @@ type Context = {
 };
 export function catalog(local: Game[], steam: SteamGame[], ctx: Context): Entry[] {
   const favorites = new Set(ctx.stars);
+  const products = new Map(ctx.products?.map((p) => [p.id, p]));
+  const pending = new Set(ctx.jobs?.map((j) => j.id));
   const entries: Entry[] = local.map((game) => {
     const id = game.id,
       fact = ctx.facts[id];
+    const product = game.store ? products.get(id) || game.store : undefined;
+    if (product) products.delete(id);
+    const update = product
+      ? !!(product.version && game.store?.version && game.store.version !== product.version)
+      : ctx.updates[id];
     return {
       game,
+      product,
       id,
       name: game.name,
       favorite: !!game.favorite,
       shared: ctx.shared.has(id),
       playing: !!ctx.playing[id],
-      state: ctx.offline[id] ? 'unavailable' : ctx.updates[id] ? 'update' : 'installed',
+      state: ctx.offline[id] ? 'unavailable' : pending.has(id) ? 'updating' : update ? 'update' : 'installed',
       lastPlayed: ctx.launches[id] || 0,
       playtimeSeconds: game.playtimeSeconds,
       bytes: ctx.sizes[id],
@@ -121,6 +134,22 @@ export function catalog(local: Game[], steam: SteamGame[], ctx: Context): Entry[
       drive: driveOf(game.installDir || game.executable || fact?.directory || game.winePrefix),
     };
   });
+  const stars = new Set(ctx.storeStars);
+  for (const product of products.values()) {
+    const { id, name } = product;
+    entries.push({
+      id,
+      name,
+      game: { id, name, store: product },
+      product,
+      remote: true,
+      playing: false,
+      lastPlayed: 0,
+      shared: false,
+      favorite: stars.has(id),
+      state: pending.has(id) ? 'installing' : 'available',
+    });
+  }
   for (const app of steam) {
     entries.push({
       steam: app,
@@ -143,13 +172,26 @@ export function catalog(local: Game[], steam: SteamGame[], ctx: Context): Entry[
 export function installed(g: Entry) {
   return ['installed', 'updating', 'update'].includes(g.state);
 }
+export function sourceCounts(entries: Entry[]) {
+  const empty = () => ({ installed: 0, total: 0 });
+  const counts = { wine: empty(), steam: empty(), gog: empty(), epic: empty(), installed: 0 };
+  for (const entry of entries) {
+    const group = counts[entry.product?.store || (entry.steam ? 'steam' : 'wine')];
+    group.total++;
+    if (installed(entry)) {
+      group.installed++;
+      counts.installed++;
+    }
+  }
+  return counts;
+}
 export function gray(g: Entry) {
   return g.state === 'available' || g.state === 'installing';
 }
 // Wine profiles can have a newer publisher announcement even when a Steam
 // installation of the same title is up to date. Only the latter has a queue.
 function steamUpdate(g: Entry) {
-  return !!g.steam && (g.state === 'update' || g.state === 'updating');
+  return !!(g.steam || g.product) && (g.state === 'update' || g.state === 'updating');
 }
 const quickFilters = { installed, available: gray, updates: steamUpdate };
 function matches(g: Entry, group: Group, v: string, memberships: Map<string, Set<string>>) {
@@ -157,7 +199,7 @@ function matches(g: Entry, group: Group, v: string, memberships: Map<string, Set
     case 'collection':
       return v === 'none' ? !memberships.has(g.id) : memberships.get(g.id)?.has(v);
     case 'source':
-      return v === (g.steam ? 'steam' : 'wine');
+      return v === (g.product?.store || (g.steam ? 'steam' : 'wine'));
     case 'runtime':
       return g.runtime === v;
     case 'drive':
@@ -207,7 +249,8 @@ export function selectEntries(games: Entry[], view: ViewState, shelves: Shelves,
   const scoped = games.filter(
     (g) =>
       page === 'all' ||
-      (page === 'wine' && g.game) ||
+      (page === 'wine' && g.game && !g.product) ||
+      page === g.product?.store ||
       (page === 'steam' && g.steam) ||
       (page === 'recent' && g.lastPlayed > 0) ||
       (page === 'favorites' && g.favorite) ||
