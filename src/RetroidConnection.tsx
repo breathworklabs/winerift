@@ -56,10 +56,12 @@ export function RetroidPresence({
   const [confirm, setConfirm] = useState<'forget' | 'pair'>();
   const { usb, wifi, paired, issue } = connection.presence;
   const online = !!(usb || wifi);
-  const title = usb || wifi || 'Android';
+  const title = usb && wifi && usb !== wifi ? 'Android' : usb || wifi || 'Android';
   const transport = usb && wifi ? 'USB + Wi-Fi' : usb ? 'USB' : wifi ? 'Wi-Fi' : '';
   const t = (pl: string, en: string) => (language === 'pl' ? pl : en);
-  const description = online ? 'WineRift Android · ' + title + ' · ' + transport : t('WineRift Android · Rozłączono', 'WineRift Android · Disconnected');
+  const description = online
+    ? 'WineRift Android · ' + title + ' · ' + transport
+    : t('WineRift Android · Rozłączono', 'WineRift Android · Disconnected');
 
   async function perform(action: 'forget' | 'pair' | 'refresh') {
     setBusy(true);

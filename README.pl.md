@@ -10,7 +10,7 @@
 
 *Biblioteka demonstracyjna z 12 prawdziwymi tytułami i symulowanymi sesjami. Zrzuty nie potwierdzają zgodności gier. Okładki pochodzą z [osobno licencjonowanych grafik](ARTWORK_CREDITS.md). Beta nie pobiera ich ze Steam.*
 
-Wersja desktopowa uruchamiana ze źródeł obsługuje [bibliotekę Steam](docs/STEAM.md), wspólne kolekcje, pomiar czasu, ReShade i transmisję na Retroida. Synchronizacja konta wymaga osobno skonfigurowanej usługi.
+Wersja desktopowa uruchamiana ze źródeł obsługuje [bibliotekę Steam](docs/STEAM.md), wspólne kolekcje, pomiar czasu, ReShade i transmisję przez Sunshine na sparowane urządzenia z Moonlight. Synchronizacja konta wymaga osobno skonfigurowanej usługi.
 
 <details>
 <summary>Zobacz ulubione i sortowanie · GIF</summary>

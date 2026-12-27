@@ -78,10 +78,11 @@ fs.writeFileSync(
 const hostId = '00000000-0000-0000-0000-000000000001';
 const sunshine = path.join(temporary, '.var/app/dev.lizardbyte.app.Sunshine/config/sunshine');
 fs.mkdirSync(sunshine, { recursive: true });
-const pairings = (devices) => fs.writeFileSync(
-  path.join(sunshine, 'sunshine_state.json'),
-  JSON.stringify({password: 'private-test', root: {uniqueid: hostId, named_devices: devices}})
-);
+const pairings = (devices) =>
+  fs.writeFileSync(
+    path.join(sunshine, 'sunshine_state.json'),
+    JSON.stringify({ password: 'private-test', root: { uniqueid: hostId, named_devices: devices } })
+  );
 const clients = [
   { name: 'Living room TV', enabled: 'true', cert: 'private-test' },
   { name: 'Tablet', enabled: true, uuid: 'private-test' },
@@ -91,7 +92,9 @@ pairings(clients);
 let sunshineRunning = true;
 global.fetch = async (url, options) => {
   if (sunshineRunning && url === 'http://127.0.0.1:47989/serverinfo' && options?.redirect === 'error')
-    return new Response('<root status_code="200"><uniqueid>' + hostId + '</uniqueid><currentgame>0</currentgame></root>');
+    return new Response(
+      '<root status_code="200"><uniqueid>' + hostId + '</uniqueid><currentgame>0</currentgame></root>'
+    );
   throw Error('network disabled');
 };
 
@@ -303,21 +306,31 @@ app.once('browser-window-created', (_, win) => {
       await wait('document.querySelector(".receiver-indicator b")?.textContent === "2"');
       await preview('receivers-bar');
       await click('.receiver-indicator');
-      await wait('document.querySelector(".receiver-dialog[open] .receiver-host")?.dataset.status === "ready"');
+      await wait(
+        'document.querySelector(".receiver-dialog[open] .receiver-host")?.dataset.status === "ready"'
+      );
       assert.equal(await exec('document.querySelectorAll(".receiver-list li").length'), 3);
-      assert.equal(await exec('document.querySelector(".receiver-list [data-enabled=false] bdi").innerText'), 'Old laptop');
-      assert.doesNotMatch(await exec('document.querySelector(".receiver-dialog").innerText'), /private-test|Retroid|USB/);
+      assert.equal(
+        await exec('document.querySelector(".receiver-list [data-enabled=false] bdi").innerText'),
+        'Old laptop'
+      );
+      assert.doesNotMatch(
+        await exec('document.querySelector(".receiver-dialog").innerText'),
+        /private-test|Retroid|USB/
+      );
       assert.match(await exec('document.querySelector(".receiver-dialog").innerText'), /Sparowano/);
       await preview('receivers');
       sunshineRunning = false;
       pairings([]);
       await click('.receiver-dialog footer button');
-      await wait('document.querySelector(".receiver-host")?.dataset.status === "offline" && !document.querySelector(".receiver-dialog footer button").disabled');
+      await wait(
+        'document.querySelector(".receiver-host")?.dataset.status === "offline" && !document.querySelector(".receiver-dialog footer button").disabled'
+      );
       assert.equal(await exec('document.querySelector(".receiver-indicator b").innerText'), '0');
       assert.match(await exec('document.querySelector(".receiver-dialog").innerText'), /Brak sparowanych/);
       assert.match(await exec('document.querySelector(".retroid-indicator").innerText'), /USB/);
       sunshineRunning = true;
-      pairings([...clients, {name: 'Moonlight PC', enabled: 'true'}]);
+      pairings([...clients, { name: 'Moonlight PC', enabled: 'true' }]);
       await click('.receiver-dialog footer button');
       await wait('document.querySelector(".receiver-indicator b")?.innerText === "3"');
       assert.match(await exec('document.querySelector(".receiver-list").innerText'), /Moonlight PC/);

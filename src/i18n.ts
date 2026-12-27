@@ -106,8 +106,7 @@ const englishText: Record<string, string> = {
   Sparowano: 'Paired',
   'Dostęp wyłączony': 'Access disabled',
   'Brak sparowanych urządzeń Moonlight.': 'No paired Moonlight devices.',
-  'Sparowanie nie potwierdza, że urządzenie jest teraz włączone.':
-    'Paired devices may be offline.',
+  'Sparowanie nie potwierdza, że urządzenie jest teraz włączone.': 'Paired devices may be offline.',
   'Udostępnij przez Sunshine': 'Share via Sunshine',
   'Steam w tle': 'Steam in the background',
   'Steam obsługuje czas gry, osiągnięcia i chmurę. Może pokazać okno logowania lub aktualizacji.':

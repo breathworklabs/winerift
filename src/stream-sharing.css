@@ -87,16 +87,13 @@
   font-variant-numeric: tabular-nums;
   padding-inline: 4px;
 }
-.receiver-indicator[data-responding='true'] :is(b,svg),
+.receiver-indicator[data-responding='true'] :is(b, svg),
 .receiver-list [data-enabled='true'] svg,
 .receiver-host:is([data-status='ready'], [data-status='open']) span {
   color: #80e6d1;
 }
 .receiver-indicator[data-responding='true'] b {
   background: #1b4146;
-}
-[data-theme='light'] .receiver-indicator {
-  filter: invert(1) hue-rotate(180deg);
 }
 .retroid-panel.receiver-dialog {
   width: min(530px, 94vw);
@@ -164,5 +161,16 @@
 @media (max-width: 780px) {
   .receiver-indicator span {
     display: none;
+  }
+}
+@media (max-height: 540px) {
+  .retroid-panel.receiver-dialog :is(header, section, footer) {
+    padding-block: 12px;
+  }
+  .receiver-count {
+    margin-top: 16px;
+  }
+  .receiver-list li {
+    min-height: 41px;
   }
 }

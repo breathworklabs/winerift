@@ -12,7 +12,7 @@ WineRift przechowuje dane w profilu `~/.config/wine-game-manager`. Instalacja, o
 - **Ctrl+F** przenosi do wyszukiwarki. Możesz wyszukać tytuł bez polskich znaków, wybrać kolejność i przełączać widok między siatką i listą. Suwak zmienia rozmiar okładek.
 - Kliknij grę prawym przyciskiem i wybierz **Dodaj do kolekcji**. Gra może być w kilku kolekcjach. Naciśnij **…** przy kolekcji, aby zmienić nazwę, kolor, ikonę lub ją usunąć. Usunięcie kolekcji zachowuje gry.
 - **Filtry** uwzględniają źródło, stan, kolekcje, czas gry, funkcje, środowisko i dysk. Kilka wartości w jednej grupie oznacza dowolną z nich. Różne grupy muszą być spełnione jednocześnie. Znaczniki pod paskiem pozwalają zdjąć pojedyncze warunki.
-- W statystykach WineRift liczy własne sesje, a czas raportowany przez Steam pokazuje osobno. Kreska oznacza brak danych. Filtry funkcji obejmują też wykryte instalacje ReShade i gry dodane do listy Retroida.
+- W statystykach WineRift liczy własne sesje, a czas raportowany przez Steam pokazuje osobno. Kreska oznacza brak danych. Filtry funkcji obejmują też wykryte instalacje ReShade i gry dodane do listy do transmisji.
 
 ## Strona gry Steam
 
@@ -41,7 +41,7 @@ Kliknij **Ustawienia** na pasku z przyciskiem **Graj**. Dla zainstalowanej gry W
 - **Steam w tle** to ustawienie domyślne. WineRift prosi standardowego klienta o cichy start. Przy innym programie obsługującym odnośniki Steam korzysta z ustawień systemu. Mogą się pojawić okna logowania lub aktualizacji. Pozostań przy tym trybie, gdy gra wymaga klienta, osiągnięć lub zapisów w chmurze.
 - **Bezpośrednio przez Proton** wymaga wybrania Protona oraz właściwego pliku EXE w folderze gry. Kliknij **Zapisz**. WineRift uruchamia program bez Firejail i bez wywoływania klienta. Gra może sama wywołać klienta lub odmówić startu. Steam może nie zaliczyć czasu. Dane środowiska trafiają do `~/.config/wine-game-manager/steam-direct/<AppID>/pfx`. Gra może tu mieć inne zapisy. WineRift nie kopiuje zapisów ze Steam.
 
-WineRift mierzy czas gry po uruchomieniu jej z biblioteki lub przez Retroida. Czeka do dwóch minut na wykrycie procesu gry. Samo otwarcie klienta lub pobieranie nie uruchamia licznika. Zalicza sesje trwające co najmniej dwie sekundy, do ostatniego potwierdzenia działania gry. Zapisuje stan co około dziesięć sekund. Jeżeli nie uda się potwierdzić procesu, pokazuje ostrzeżenie. Po przerwaniu aplikacji może odtworzyć sesję na podstawie ostatniego zapisu i tożsamości procesu. Obu liczników nie należy sumować, bo mogą obejmować tę samą rozgrywkę.
+WineRift mierzy czas gry po uruchomieniu jej z biblioteki lub przez Moonlight. Czeka do dwóch minut na wykrycie procesu gry. Samo otwarcie klienta lub pobieranie nie uruchamia licznika. Zalicza sesje trwające co najmniej dwie sekundy, do ostatniego potwierdzenia działania gry. Zapisuje stan co około dziesięć sekund. Jeżeli nie uda się potwierdzić procesu, pokazuje ostrzeżenie. Po przerwaniu aplikacji może odtworzyć sesję na podstawie ostatniego zapisu i tożsamości procesu. Obu liczników nie należy sumować, bo mogą obejmować tę samą rozgrywkę.
 
 ## ReShade
 
@@ -49,13 +49,13 @@ Po zamknięciu gry i zakończeniu aktualizacji otwórz **ReShade**. WineRift spr
 
 Instalacja i zastosowanie presetu zmieniają wspólne pliki gry. Korzystaj z tej opcji tylko w tytułach, które na to pozwalają. WineRift zachowuje kopię instalacji w `.steam-reshade-backup` obok programu gry. Przywrócenie dotyczy kopii utworzonych przez WineRift. Zewnętrzną instalację przywrócisz w jej własnym instalatorze. Dla rozpoznanych instalacji tryb bezpośredni ustawia bibliotekę DLL tylko na czas uruchomienia gry. Panel **Jak włączyć ReShade w Steam?** pozwala skopiować propozycję opcji. WineRift nie zapisuje jej w Steam. Zachowaj dotychczasowe opcje uruchamiania.
 
-## Retroid
+## Streaming
 
-Na karcie zamkniętej, zaktualizowanej gry Windows wybierz **Retroid → Skonfiguruj uruchamianie**, wskaż Protona i EXE, kliknij **Zapisz**, potem **Udostępnij**. Przy braku konfiguracji Sunshine możesz użyć **Dodaj do listy**. Jeśli wybrano je już dla trybu bezpośredniego, możesz od razu dodać grę. **Usuń z listy** cofa wybór.
+Na karcie zamkniętej, zaktualizowanej gry Windows wybierz **Streaming → Skonfiguruj uruchamianie**, wskaż Protona i EXE, kliknij **Zapisz**, potem **Udostępnij**. Przy braku konfiguracji Sunshine możesz użyć **Dodaj do listy**. Jeśli wybrano je już dla trybu bezpośredniego, możesz od razu dodać grę. **Usuń z listy** cofa wybór.
 
 Transmisja obsługuje wyłącznie gry działające bez klienta Steam. Ustawienia EXE i Protona oraz zapisy są wspólne z trybem bezpośrednim. Wybór trybu po kliknięciu **Graj** na komputerze pozostaje bez zmian. Po zmianie programu lub Protona trzeba ponownie dodać grę do listy. Start transmisji nie tworzy osobnego presetu ReShade w folderze gry i nie zmienia opcji Steam.
 
-Jeśli korzystasz już z kafelka **WineRift** w Moonlight, możesz dodać grę do tej samej listy. Wybrane gry będą dostępne wszystkim sparowanym klientom. Dodanie źródła Steam nie zmienia ustawień Sunshine i nie udostępnia żadnej gry automatycznie. Bez konfiguracji Sunshine lista pozostaje lokalna. Wykonaj [konfigurację hosta](GUIDE-PL.md#konfiguracja-na-tym-komputerze) dopiero wtedy, gdy chcesz uruchomić transmisję.
+Jeśli korzystasz już z kafelka **WineRift** w Moonlight, możesz dodać grę do tej samej listy. Wybrane gry zobaczą wszystkie sparowane urządzenia z włączonym dostępem w Sunshine. Aby sprawdzić listę urządzeń, otwórz **Streaming** w górnym pasku biblioteki. Dodanie źródła Steam nie zmienia ustawień Sunshine i nie udostępnia żadnej gry automatycznie. Bez konfiguracji Sunshine lista pozostaje lokalna. Wykonaj [konfigurację hosta](GUIDE-PL.md#konfiguracja-na-tym-komputerze) dopiero wtedy, gdy chcesz uruchomić transmisję.
 
 ## Konto
 
@@ -72,7 +72,7 @@ npm test
 npm run test:ui -- steam steam-detail steam-tools
 ```
 
-Test Steam uruchamia Electron w Xvfb z tymczasowym profilem, 5000 przykładowych tytułów i przechwyconymi linkami. Test strony gry korzysta z tymczasowych manifestów, plików i odpowiedzi testowych. Sprawdza także działanie bez sieci, odczyt czasu gry, pomiary, wybór i zapis dopasowań, zmianę gier w trakcie wyszukiwania i nawigację. Test narzędzi sprawdza między innymi oba sposoby uruchamiania z symulacją procesów, zapis i ponowienie po błędzie, konfigurację listy Retroida i odtworzenie plików ReShade na danych testowych. Testy usługi wykorzystują lokalny HTTP i symulowane odpowiedzi Valve. Przed publicznym wydaniem potrzebny jest osobny test na rzeczywistym koncie, z serwerem projektu, publicznymi i prywatnymi szczegółami gier oraz instalacją w kliencie Steam.
+Test Steam uruchamia Electron w Xvfb z tymczasowym profilem, 5000 przykładowych tytułów i przechwyconymi linkami. Test strony gry korzysta z tymczasowych manifestów, plików i odpowiedzi testowych. Sprawdza także działanie bez sieci, odczyt czasu gry, pomiary, wybór i zapis dopasowań, zmianę gier w trakcie wyszukiwania i nawigację. Test narzędzi sprawdza między innymi oba sposoby uruchamiania z symulacją procesów, zapis i ponowienie po błędzie, konfigurację listy do transmisji i odtworzenie plików ReShade na danych testowych. Testy usługi wykorzystują lokalny HTTP i symulowane odpowiedzi Valve. Przed publicznym wydaniem potrzebny jest osobny test na rzeczywistym koncie, z serwerem projektu, publicznymi i prywatnymi szczegółami gier oraz instalacją w kliencie Steam.
 
 ## Oznaczenie źródła
 

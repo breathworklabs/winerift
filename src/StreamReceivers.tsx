@@ -27,7 +27,11 @@ export function useReceivers(read?: () => Promise<ReceiverSnapshot>) {
   const refresh = useCallback(async () => {
     if (!read) return;
     const current = ++generation.current;
-    const next = await read().catch((): ReceiverSnapshot => ({ name: '', status: 'unavailable', devices: null }));
+    const next = await read().catch((): ReceiverSnapshot => ({
+      name: '',
+      status: 'unavailable',
+      devices: null,
+    }));
     if (current === generation.current)
       setSnapshot((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
   }, [read]);
@@ -133,7 +137,11 @@ export function StreamReceivers({ receivers }: { receivers: ReturnType<typeof us
               <small>WINERIFT · STREAMING</small>
               <h2 id="receivers-title">{tr('Odbiorniki Moonlight')}</h2>
             </div>
-            <button className="retroid-close" aria-label={tr('Zamknij')} onClick={() => dialog.current?.close()}>
+            <button
+              className="retroid-close"
+              aria-label={tr('Zamknij')}
+              onClick={() => dialog.current?.close()}
+            >
               <X size={18} />
             </button>
           </header>
@@ -146,7 +154,10 @@ export function StreamReceivers({ receivers }: { receivers: ReturnType<typeof us
             {devices && (
               <>
                 <div className="receiver-count">
-                  {tr('Urządzenia z dostępem')} <b>{count} / {devices.length}</b>
+                  {tr('Urządzenia z dostępem')}{' '}
+                  <b>
+                    {count} / {devices.length}
+                  </b>
                 </div>
                 {devices.length ? (
                   <ul className="receiver-list">

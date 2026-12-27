@@ -207,9 +207,9 @@
   overflow-x: auto;
 }
 .retroid-grid > div {
-  min-width: 540px;
+  min-width: 554px;
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr 114px;
+  grid-template-columns: 1.3fr 1fr 1fr 134px;
   gap: 10px;
   align-items: center;
   padding: 10px 2px;
@@ -355,9 +355,6 @@
 }
 .retroid-transport .retroid-pair {
   color: #7de6d8;
-}
-[data-theme='light'] .retroid-indicator {
-  filter: invert(1) hue-rotate(180deg);
 }
 @media (max-width: 920px) {
   .retroid-indicator .retroid-device-name {

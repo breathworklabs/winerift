@@ -18,14 +18,18 @@ async function readLocal(file) {
 
 function displayName(value) {
   if (typeof value !== 'string') return '';
-  return value.replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  return value
+    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
 }
 
 async function readProfile(folder) {
   const { root } = await readLocal(path.join(folder, 'sunshine_state.json'));
   if (typeof root?.uniqueid !== 'string' || !root.uniqueid) throw Error('Invalid Sunshine profile');
   // An empty array can be serialized as an empty string by Sunshine.
-  const list = root.named_devices === '' ? [] : root.named_devices ?? [];
+  const list = root.named_devices === '' ? [] : (root.named_devices ?? []);
   if (!Array.isArray(list)) throw Error('Invalid Sunshine pairings');
   const devices = list.map((client) => {
     if (!client || typeof client !== 'object' || Array.isArray(client)) throw Error('Invalid pairing');
@@ -33,7 +37,7 @@ async function readProfile(folder) {
     const enabled = client.enabled === undefined || client.enabled === true || client.enabled === 'true';
     return { name: displayName(client.name), enabled };
   });
-  return { folder, id: root.uniqueid.toLowerCase(), devices };
+  return { id: root.uniqueid.toLowerCase(), devices };
 }
 
 async function hostStatus(host, request) {

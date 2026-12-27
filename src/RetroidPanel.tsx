@@ -374,7 +374,10 @@ export function RetroidPanel({
             )}
             {presence.paired && presence.usb && !presence.wifi && (
               <small>
-                {label('Otwórz bibliotekę na Androidzie, aby użyć Wi-Fi.', 'Open the Android library to use Wi-Fi.')}
+                {label(
+                  'Otwórz bibliotekę na Androidzie, aby użyć Wi-Fi.',
+                  'Open the Android library to use Wi-Fi.'
+                )}
               </small>
             )}
           </div>

@@ -8,7 +8,7 @@ Kod projektu udostępniany jest na [licencji MIT](../LICENSE). [Informacje o zal
 
 ## Biblioteka Steam
 
-W sekcji **Źródła** wybierz **Steam**. W jednej bibliotece możesz też przeglądać lokalne gry WineRift i Steam, dodawać je do kolekcji i filtrować. [Instrukcja Steam](STEAM.md) opisuje podłączanie konta, dwa sposoby uruchamiania, pomiar czasu, ReShade i Retroida.
+W sekcji **Źródła** wybierz **Steam**. W jednej bibliotece możesz też przeglądać lokalne gry WineRift i Steam, dodawać je do kolekcji i filtrować. [Instrukcja Steam](STEAM.md) opisuje podłączanie konta, dwa sposoby uruchamiania, pomiar czasu, ReShade i transmisję przez Sunshine.
 
 ## Skróty, diagnostyka i aktualizacje
 
@@ -124,22 +124,22 @@ Lista w kreatorze pokazuje wspólne środowiska z systemu, /opt i bibliotek Stea
 
 Przy zamknięciu gry z Protonem w ciągu 15 sekund aplikacja sprawdza log pod kątem błędu ładowania biblioteki klienta Steam i braku miejsca. W razie wykrycia jednego z tych błędów pomija zapis czasu sesji.
 
-## Retroid Pocket 6 przez USB i Wi-Fi
+## WineRift Android przez USB i Wi-Fi
 
-W prawym górnym rogu biblioteki widzisz wykrytą konsolę i aktywne połączenia. W bibliotece na RP6 przy zegarze pojawia się wskaźnik połączenia z PC. Po rozłączeniu jego zmiana może potrwać kilkanaście sekund.
+W prawym górnym rogu biblioteki, obok **Streaming**, wskaźnik Androida pokazuje model wykrytego urządzenia i aktywne połączenia. W bibliotece na RP6 przy zegarze pojawia się wskaźnik połączenia z PC. Po rozłączeniu jego zmiana może potrwać kilkanaście sekund.
 
 1. Zainstaluj WineRift Android w wersji debug, a na PC narzędzie z projektu Android (`./scripts/install-cli.sh`). Do pierwszego połączenia włącz debugowanie USB i zaakceptuj komputer na konsoli.
-2. Kliknij wskaźnik Retroida na PC i wybierz **Sparuj Wi-Fi**. Gdy zapali się zielony wskaźnik Wi-Fi, możesz odłączyć USB. Połączenie działa w tej samej sieci lokalnej, przy otwartej bibliotece i włączonym ekranie RP6. Debugowanie bezprzewodowe pozostaje wyłączone.
-3. Zamknij grę na obu urządzeniach. W szczegółach gry na PC otwórz **Retroid** obok przycisku ulubionych. Jeśli oba połączenia są aktywne, możesz wybrać **USB** lub **Wi-Fi**. Po zmianie połączenia ponownie porównaj zapisy.
+2. Kliknij wskaźnik Androida na PC i wybierz **Sparuj Wi-Fi**. Gdy zapali się zielony wskaźnik Wi-Fi, możesz odłączyć USB. Połączenie działa w tej samej sieci lokalnej, przy otwartej bibliotece i włączonym ekranie RP6. Debugowanie bezprzewodowe pozostaje wyłączone.
+3. Zamknij grę na obu urządzeniach. W szczegółach gry na PC otwórz **Android** obok przycisku ulubionych. Jeśli oba połączenia są aktywne, możesz wybrać **USB** lub **Wi-Fi**. Po zmianie połączenia ponownie porównaj zapisy.
 4. Żeby cofnąć dostęp, wybierz wskaźnik PC na konsoli i **Usuń parowanie**. Opcja **Zapomnij** na PC usuwa lokalne dane połączenia. Plik `retroid-sync/wifi-pair.json` jest prywatny i nie powinien być udostępniany.
 
 Do przesyłania gier, zmian nośnika i pobierania raportów potrzebujesz USB. Synchronizacja zapisów i czasu gry działa także przez Wi-Fi.
 
 ### Kopiowanie z PC
 
-1. Kliknij prawym przyciskiem okładkę lub tytuł w lewym menu i wybierz **Kopiuj na Retroida**. Możesz podłączyć kabel USB już po otwarciu okna.
+1. Kliknij prawym przyciskiem okładkę lub tytuł w lewym menu i wybierz **Kopiuj na Androida**. Możesz podłączyć kabel USB już po otwarciu okna.
 2. Sprawdź rozmiar gry i wolne miejsce. Wybierz **Pamięć wewnętrzna** lub **Karta SD**. Rozwiń **Pliki z PC**, żeby sprawdzić katalog i plik EXE. Jeśli WineRift wykryje lokalny ReShade x64, możesz dołączyć preset.
-3. Potwierdź przyciskiem **Kopiuj na Retroida**. Po przerwaniu połączenia ponów kopiowanie na ten sam nośnik. WineRift sprawdzi przesłane pliki i wznowi transfer. Oryginał zostaje na PC. Gdy gra jest już zainstalowana, panel oferuje **Aktualizuj grę**.
+3. Potwierdź przyciskiem **Kopiuj na Androida**. Po przerwaniu połączenia ponów kopiowanie na ten sam nośnik. WineRift sprawdzi przesłane pliki i wznowi transfer. Oryginał zostaje na PC. Gdy gra jest już zainstalowana, panel oferuje **Aktualizuj grę**.
 4. Wybierz **Synchronizuj**, jeśli chcesz osobno porównać zapisy i czas gry.
 
 WineRift obsługuje wpisy z EXE i rozpoznane skrypty Wine lub Proton z jednoznaczną ścieżką do gry. Kopiuje pliki gry dla Windows. Nie uruchamia skryptu i nie przenosi środowiska PC. Weryfikacja plików nie gwarantuje uruchomienia gry na Androidzie.
@@ -151,19 +151,23 @@ WineRift obsługuje wpisy z EXE i rozpoznane skrypty Wine lub Proton z jednoznac
 - Na RP6 **X** otwiera ustawienia gry, a **Y** listę sesji. Wybierz sesję, aby zobaczyć szczegóły i zdarzenia lub zapisać ZIP na konsoli.
 - **Pobierz raport** pobiera logi ostatniej sesji do katalogu `retroid-reports` obok biblioteki. Przejrzyj je przed udostępnieniem. Mogą zawierać ścieżki i dane z gry.
 
-W **FF Resonance** opcja **Retroid → Synchronizuj** porównuje czas gry i numerowane zapisy postępu `GameSaveData<numer>.sav` z jednego konta Steam. Ustawienia grafiki i sterowania pozostają osobne. Jeśli na RP6 brakuje profilu Wine, pierwsze porównanie wykonaj przez USB. Kolejne mogą działać przez Wi-Fi. Różne konta lub kilka profili wstrzymują kopiowanie. Dla istniejącego wpisu ze skryptem Protona dostępne są synchronizacja i pobieranie raportów z konsoli. Sam skrypt nie jest uruchamiany podczas synchronizacji.
+W **FF Resonance** opcja **Android → Synchronizuj** porównuje czas gry i numerowane zapisy postępu `GameSaveData<numer>.sav` z jednego konta Steam. Ustawienia grafiki i sterowania pozostają osobne. Jeśli na RP6 brakuje profilu Wine, pierwsze porównanie wykonaj przez USB. Kolejne mogą działać przez Wi-Fi. Różne konta lub kilka profili wstrzymują kopiowanie. Dla istniejącego wpisu ze skryptem Protona dostępne są synchronizacja i pobieranie raportów z konsoli. Sam skrypt nie jest uruchamiany podczas synchronizacji.
 
 Przed nadpisaniem obie wersje są kopiowane do `retroid-sync/<gra>/history/<operacja>` obok pliku `library.json`. Podgląd rozpoznaje pliki bezpośrednio w folderach `SteamData`, `Saves` i `SaveGames` oraz powiązaną kopię Unity w Dave the Diver. Brak plików w podglądzie nie gwarantuje, że gra nie ma zapisów w innym miejscu. Odinstalowanie aplikacji na konsoli może usunąć również dane z karty SD.
 
 W grze kliknij obie gałki **L3 + R3**, aby otworzyć lub zamknąć panel ReShade. **SELECT + L3** przełącza efekty. Android Wstecz otwiera menu WineRift.
 
-## Graj z PC na Retroidzie
+## Streaming przez Sunshine i Moonlight
 
-W szczegółach lokalnej gry WineRift wybierz **Udostępnij**. Turkusowa ikona transmisji pojawi się w prawym górnym rogu okładki i przy tytule w lewym menu. W ulubionych grach znajdziesz ją pod gwiazdką. **Udostępniono** wyłącza udostępnianie. Kafelek **WineRift** w Sunshine udostępnia wybrane gry wszystkim sparowanym klientom Moonlight. Zmiana listy gier nie wymaga restartu Sunshine.
+W prawym górnym rogu biblioteki na PC kliknij **Streaming**. Liczba obok ikony oznacza urządzenia z włączonym dostępem w Sunshine. Panel pokazuje stan komputera i wszystkie sparowane urządzenia, także te z wyłączonym dostępem. Nazwy pochodzą z parowań w Sunshine. Samo parowanie nie potwierdza obecności urządzenia w sieci.
 
-W grze Steam wybierz **Retroid → Skonfiguruj uruchamianie**. Wskaż plik EXE i Protona, zapisz wybór i kliknij **Udostępnij**. Transmisja gier Steam wymaga tytułu działającego bez klienta i używa osobnego folderu Protona, wspólnego z bezpośrednim startem na komputerze. Nie tworzy dodatkowego profilu ReShade w grze. [Szczegóły](STEAM.md#retroid).
+Na odbiorniku otwórz Moonlight, wybierz komputer i kafelek **WineRift**. Przy pierwszym parowaniu wpisz PIN z Moonlight w Sunshine na PC. Kliknij **Odśwież** w panelu lub poczekaj do 15 sekund przy widocznej bibliotece. Możesz korzystać z Moonlight także bez WineRift Android. Osobny wskaźnik Androida informuje o połączeniu do przesyłania gier i synchronizacji.
 
-Na RP6 otwórz bibliotekę WineRift w tej samej sieci. Na komputerze zostaw otwarte WineRift i Sunshine. Karty z oznaczeniem **PC** mają przycisk **Graj z PC**. Gra działa na komputerze i tam zapisuje postęp. Czas sesji mierzy komputer. Po powrocie do biblioteki konsola pobierze nowy czas. Jeśli masz również instalację na RP6, przycisk **Graj** uruchamia ją lokalnie. Obie wersje pozostają na jednej karcie. Do porównania lokalnych zapisów nadal służy **Retroid → Synchronizuj**.
+W szczegółach lokalnej gry WineRift wybierz **Udostępnij**. Turkusowa ikona transmisji pojawi się w prawym górnym rogu okładki i przy tytule w lewym menu. W ulubionych grach znajdziesz ją pod gwiazdką. **Udostępniono** wyłącza udostępnianie. Kafelek **WineRift** w Sunshine udostępnia wybrane gry wszystkim sparowanym klientom Moonlight z włączonym dostępem. Zmiana listy gier nie wymaga restartu Sunshine.
+
+W grze Steam wybierz **Streaming → Skonfiguruj uruchamianie**. Wskaż plik EXE i Protona, zapisz wybór i kliknij **Udostępnij**. Transmisja gier Steam wymaga tytułu działającego bez klienta i używa osobnego folderu Protona, wspólnego z bezpośrednim startem na komputerze. Nie tworzy dodatkowego profilu ReShade w grze. [Szczegóły](STEAM.md#streaming).
+
+Na RP6 otwórz bibliotekę WineRift w tej samej sieci. Na komputerze zostaw otwarte WineRift i Sunshine. Karty z oznaczeniem **PC** mają przycisk **Graj z PC**. Gra działa na komputerze i tam zapisuje postęp. Czas sesji mierzy komputer. Po powrocie do biblioteki konsola pobierze nowy czas. Jeśli masz również instalację na RP6, przycisk **Graj** uruchamia ją lokalnie. Obie wersje pozostają na jednej karcie. Do porównania lokalnych zapisów nadal służy **Android → Synchronizuj**.
 
 **Ekran i pad.** Każda gra uruchomiona przez **Graj z PC** dostaje ten sam wirtualny monitor przez Wayland i X11. Działa to także ze skryptami, które wyłączają X11 i korzystają z `WAYLAND_DISPLAY`. Własny skrypt powinien zachować adres ekranu przekazany przez WineRift. Wpisanie na stałe `wayland-0` lub `:0` może skierować grę na pulpit komputera.
 

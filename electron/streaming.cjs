@@ -266,11 +266,14 @@ function registerStreaming({
     return true;
   }
   ipcMain.handle('stream:configured', async () => !!(await snapshot()));
-  ipcMain.handle('stream:receivers', receiverDiscovery({
-    dir,
-    home: app.getPath('home'),
-    configHome: app.getPath('appData'),
-  }));
+  ipcMain.handle(
+    'stream:receivers',
+    receiverDiscovery({
+      dir,
+      home: app.getPath('home'),
+      configHome: app.getPath('appData'),
+    })
+  );
   ipcMain.handle('stream:shares', () => store.list());
   ipcMain.handle('stream:set', async (_event, id, enabled) => {
     if (enabled === true && !steamId(id) && !(await snapshot()))
