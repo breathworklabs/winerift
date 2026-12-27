@@ -172,6 +172,19 @@ export function catalog(local: Game[], steam: SteamGame[], ctx: Context): Entry[
 export function installed(g: Entry) {
   return ['installed', 'updating', 'update'].includes(g.state);
 }
+export function sourceCounts(entries: Entry[]) {
+  const empty = () => ({ installed: 0, total: 0 });
+  const counts = { wine: empty(), steam: empty(), gog: empty(), epic: empty(), installed: 0 };
+  for (const entry of entries) {
+    const group = counts[entry.product?.store || (entry.steam ? 'steam' : 'wine')];
+    group.total++;
+    if (installed(entry)) {
+      group.installed++;
+      counts.installed++;
+    }
+  }
+  return counts;
+}
 export function gray(g: Entry) {
   return g.state === 'available' || g.state === 'installing';
 }

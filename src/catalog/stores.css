@@ -168,3 +168,55 @@
   position: relative;
   z-index: 1;
 }
+.store-size {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #b8d9e7;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-grid.grid .card .sort-detail:has(.store-size) {
+  justify-content: space-between;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 100%;
+}
+.install-sizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #0d1a27;
+  border: 1px solid #374e62;
+  border-radius: 10px;
+  margin: 16px 0;
+}
+.install-sizes > div {
+  padding: 12px 16px;
+}
+.install-sizes > div + div {
+  border-left: 1px solid #374e62;
+}
+.install-sizes span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: #becfde;
+}
+.install-sizes b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.install-sizes > :first-child b {
+  color: var(--aqua);
+}
+
+[data-theme='light'] .store-size {
+  color: #2b526b;
+}
+[data-theme='light'] .sidebar .cat-side-link .source-count b {
+  color: #12605c;
+}

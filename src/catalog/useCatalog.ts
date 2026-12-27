@@ -12,7 +12,7 @@ import type {
   SteamResult,
   ViewState,
 } from './types';
-import { catalog, initialShelves, loadShelves, loadView, selectEntries } from './model';
+import { catalog, initialShelves, loadShelves, loadView, selectEntries, sourceCounts } from './model';
 
 function useSteam(api: API | undefined, onError: (error: string) => void) {
   const backend = api?.steamLibrary;
@@ -192,7 +192,8 @@ export function useCatalog({
       view.filters.drive ||
       view.filters.feature?.some((v) => v === 'mods' || v === 'reshade')
     );
-  const wantsSizes = view.page !== 'steam' && (view.mode === 'list' || view.sort === 'disk');
+  const wantsSizes =
+    view.page !== 'steam' && (view.mode === 'list' || view.sort === 'disk' || games.some((g) => g.store));
   const change = useCallback((patch: Partial<ViewState>) => setView((old) => ({ ...old, ...patch })), []);
   useEffect(() => {
     if (stored.failed) onError(tr('Nie udało się odczytać kolekcji. Zachowano poprzednie dane.'));
@@ -312,6 +313,7 @@ export function useCatalog({
       facts,
     ]
   );
+  const sources = useMemo(() => sourceCounts(entries), [entries]);
   const selected = useMemo(
     () => selectEntries(entries, view, shelves, language),
     [entries, view, shelves, language]
@@ -349,6 +351,7 @@ export function useCatalog({
   }
   return {
     entries,
+    sources,
     byId,
     view,
     language,

@@ -56,6 +56,15 @@ function registerStores(services) {
     revision++;
     notify(library);
   }
+  // One CLI per store owns the temporary session. User actions take priority over estimates.
+  const estimates = new Map();
+  async function interrupt(k) {
+    const task = estimates.get(k);
+    if (task) {
+      task.controller.abort();
+      await task.done.catch(() => {});
+    }
+  }
   async function exclusive(k, fn) {
     check(k);
     if (busy.has(k))
@@ -64,6 +73,7 @@ function registerStores(services) {
       );
     busy.add(k);
     try {
+      await interrupt(k);
       return await fn(clients[k]);
     } finally {
       busy.delete(k);
@@ -110,7 +120,7 @@ function registerStores(services) {
   }
   async function clear(k) {
     await fs.rm(cacheFile(k), { force: true });
-    if (!busy.has(k)) await clients[k].clearCache();
+    if (!busy.has(k) && !estimates.has(k)) await clients[k].clearCache();
   }
   function parseOutput(raw) {
     try {
@@ -259,7 +269,46 @@ function registerStores(services) {
     void pump();
   }
   const artwork = require('./store-art.cjs').storeArt(root, find, readLibrary);
+  function sizePath(game) {
+    return path.join(root, game.store, 'sizes', game.id + '.json');
+  }
+  async function rememberSize(game, info) {
+    const data = {
+      disk: info.disk,
+      download: info.download,
+      languagesSize: info.languagesSize,
+      languages: info.languages,
+      version: info.version,
+      checked: Date.now(),
+    };
+    await save(sizePath(game), JSON.stringify(data)).catch(() => {});
+    return data;
+  }
+  async function estimate(id) {
+    const owned = find(id);
+    const game = owned || (await readLibrary()).games.find((g) => g.id === id)?.store;
+    if (!game || game.unsupported || game.id !== identity(game.store, game.key).id) return null;
+    const k = game.store;
+    const saved = await read(sizePath(game), null).catch(() => null);
+    if (
+      saved &&
+      saved.checked > Date.now() - 7 * 86400000 &&
+      (!game.version || saved.version === game.version)
+    )
+      return saved;
+    if (!owned || !userKey(k) || find(id) !== game) return null;
+    if (busy.has(k) || estimates.has(k)) return { deferred: true };
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]);
+    const done = inspect(clients[k], game, signal)
+      .then((info) => rememberSize(game, info))
+      .catch(() => (controller.signal.aborted ? { deferred: true } : null))
+      .finally(() => estimates.delete(k));
+    estimates.set(k, { controller, done });
+    return done;
+  }
   const handlers = {
+    estimate,
     list: () => snapshot(),
     account: accountAction,
     command,
@@ -268,7 +317,11 @@ function registerStores(services) {
       const game = find(id);
       if (!game) unavailable();
       if (active?.entry.store === game.store) return { version: game.version, dlcs: 0, deferred: true };
-      const info = await exclusive(game.store, (c) => inspect(c, game));
+      const info = await exclusive(game.store, async (c) => {
+        const result = await inspect(c, game);
+        await rememberSize(game, result);
+        return result;
+      });
       game.version = info.version;
       change();
       return info;
@@ -357,8 +410,20 @@ function registerStores(services) {
     },
     removing,
     clear: ({ artwork: removeArt = true } = {}) =>
-      Promise.all([...names.map(clear), removeArt && artwork.clear()]),
-    stop: () => controller?.abort(),
+      Promise.all([
+        ...names.map(clear),
+        removeArt && artwork.clear(),
+        ...(removeArt
+          ? names.map(async (k) => {
+              await interrupt(k);
+              await fs.rm(path.join(root, k, 'sizes'), { recursive: true, force: true });
+            })
+          : []),
+      ]),
+    stop: () => {
+      controller?.abort();
+      for (const task of estimates.values()) task.controller.abort();
+    },
     busy: () => !!active || busy.size > 0,
   };
 }

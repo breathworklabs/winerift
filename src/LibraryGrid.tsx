@@ -1,3 +1,4 @@
+import { StoreSize } from './catalog/StoreSize';
 import { StoreAccount, StoreArt } from './catalog/StoreViews';
 import { useEffect, useRef } from 'react';
 import {
@@ -114,6 +115,9 @@ export function LibraryGrid({
     const { game: g, steam: app } = entry;
     const time = entry.playtimeSeconds === undefined ? '—' : duration(entry.playtimeSeconds);
     const bytes = entry.bytes === undefined ? '—' : formatDiskSize(entry.bytes);
+    const size = entry.product ? (
+      <StoreSize product={entry.product} bytes={entry.bytes} language={language} />
+    ) : null;
     const download = app?.transfer?.total ? formatDiskSize(app.transfer.total) : undefined;
     const meta = g ? artwork(g, 'portraitImage') : undefined;
     const main = app
@@ -202,7 +206,7 @@ export function LibraryGrid({
               entry.favorite && <span className="line-star">★</span>
             )}
             <span className="line-time">{updatesView ? (download ?? '—') : time}</span>
-            <span className="line-size">{bytes}</span>
+            <span className="line-size">{size || bytes}</span>
             <span className="line-status">
               <StateBadge entry={entry} list />
             </span>
@@ -234,9 +238,10 @@ export function LibraryGrid({
           </span>
           <strong>{entry.name}</strong>
           <small className="sort-detail">
+            {size}
             {transfer ||
               (sort === 'disk' ? (
-                bytes
+                !size && bytes
               ) : page === 'recent' || sort === 'recent' ? (
                 entry.lastPlayed ? (
                   new Date(entry.lastPlayed).toLocaleDateString(language === 'pl' ? 'pl-PL' : 'en-GB')
@@ -250,13 +255,11 @@ export function LibraryGrid({
                   <Clock3 size={12} />
                   {time}
                 </>
-              ) : entry.bytes !== undefined ? (
+              ) : size ? null : entry.bytes !== undefined ? (
                 <>
                   <HardDrive size={12} />
                   {bytes}
                 </>
-              ) : entry.product ? (
-                entry.product.store.toUpperCase()
               ) : app ? (
                 'Steam'
               ) : (
@@ -323,6 +326,10 @@ export function LibraryGrid({
     steam.result.revision >= 0 &&
     !!total;
   const isHome = page === 'all';
+  const source =
+    page === 'gog' || page === 'epic' || page === 'steam' || page === 'wine'
+      ? catalog.sources[page]
+      : undefined;
   return (
     <div
       className={
@@ -346,7 +353,11 @@ export function LibraryGrid({
               pageName
             )}
           </h1>
-          <p>{libraryCount(language, total)}</p>
+          <p>
+            {source
+              ? tr('Zainstalowane') + ' ' + source.installed + ' / ' + source.total
+              : libraryCount(language, isHome ? catalog.sources.installed : total)}
+          </p>
         </div>
         <div className="library-actions">
           {(page === 'steam' || (updatesView && page === 'all')) && steam.available && (

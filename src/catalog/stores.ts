@@ -22,13 +22,18 @@ export type Download = {
   progress?: { percent?: number; speed?: number; eta?: string };
 };
 type Account = { connected?: boolean; name?: string; remembered?: boolean; synced?: number; error?: boolean };
-export type Details = {
+type Sizes = Record<string, { disk: number; download: number }>;
+export type Estimate = {
+  languagesSize?: Sizes;
   deferred?: boolean;
   download?: number;
   disk?: number;
   languages?: string[];
   version?: string;
+};
+export type Details = Estimate & {
   dlcs: number;
+  addons?: Sizes[];
 };
 type Snapshot = {
   enabled: boolean;
@@ -54,6 +59,7 @@ export type StoresAPI = {
     }
   ): Promise<void>;
   info(id: string): Promise<Details>;
+  estimate(id: string): Promise<Estimate | null>;
   onChange(cb: (library: boolean, jobs?: Download[]) => void): () => void;
 };
 export function useStores(api: API | undefined, onError: (text: string) => void) {

@@ -11,6 +11,12 @@ Na Ubuntu, jeśli AppImage zgłosi błąd `SUID sandbox helper`, skorzystaj z `n
 3. Biblioteka odświeża się przy uruchomieniu i na żądanie. Przy dużym koncie GOG pierwszy odczyt okładek może potrwać. Okładki zapisują się automatycznie przy pierwszym wyświetleniu. Kolejne uruchomienia używają plików lokalnych. Ustawienie pamięci podręcznej pozwala dodatkowo przechowywać listę gier. Przycisk **Wyczyść pamięć podręczną** usuwa pobrane grafiki. Po rozłączeniu konta zainstalowane gry zostają na dysku.
 4. Gdy pojawi się napis **Tylko ta sesja**, po ponownym otwarciu programu trzeba się zalogować. Aby zapamiętać konto, włącz systemowy magazyn kluczy.
 
+## Liczniki i rozmiary
+
+Licznik **Biblioteka** obejmuje tylko zainstalowane gry, także w trakcie aktualizacji. Przy każdym źródle pierwsza liczba oznacza zainstalowane gry, a druga wszystkie tytuły w tym źródle. Wyszukiwanie i filtry zmieniają liczby nad siatką. Szare okładki oznaczają gry oczekujące na instalację lub instalowane.
+
+Przy widocznych grach GOG i Epic aplikacja pokazuje ostatni pomiar miejsca na dysku lub szacunek oznaczony **≈**. Najedź na rozmiar, aby zobaczyć również dostępny szacunek pobierania. Podczas instalacji GOG podane rozmiary uwzględniają wybrany język i zaznaczone DLC, jeśli sklep przekazał ich rozmiary. Kreska oznacza brak danych.
+
 ## Instalacja i granie
 
 - Kliknij kartę, wybierz folder nadrzędny, język, środowisko Wine lub Proton i opcjonalnie wszystkie posiadane DLC. Użyj dysku poza HOME lub domyślnego katalogu `~/Games/Wine`. WineRift tworzy nowy katalog gry. Sprawdzaj wolne miejsce, podane rozmiary są szacunkowe i mogą pomijać pakiety językowe oraz DLC.

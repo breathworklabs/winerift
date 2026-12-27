@@ -113,6 +113,14 @@ async function gogLibrary(auth, old = [], request = json) {
   await Promise.all(Array.from({ length: 5 }, worker));
   return games;
 }
+function sizes(table) {
+  const entries = {};
+  for (const [lang, row] of Object.entries(table || {})) {
+    if (lang !== '*' && !/^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})?$/.test(lang)) continue;
+    entries[lang] = { disk: Number(row.disk_size) || 0, download: Number(row.download_size) || 0 };
+  }
+  return entries;
+}
 function details(store, info) {
   if (store === 'epic') {
     if (!info.manifest) throw Error('Brak wersji Windows.');
@@ -125,20 +133,20 @@ function details(store, info) {
   }
   if (!info.folder_name || !info.buildId) throw Error('Brak wersji Windows.');
   return {
-    disk: info.size?.['*']?.disk_size,
-    download: info.size?.['*']?.download_size,
+    ...sizes(info.size)['*'],
+    languagesSize: sizes(info.size),
+    addons: (info.dlcs || []).map((dlc) => sizes(dlc.size)),
     version: String(info.buildId),
     languages: info.languages,
     dlcs: info.dlcs?.length || 0,
     folder: info.folder_name,
   };
 }
-async function inspect(client, game) {
-  const raw = await client.run([
-    'info',
-    game.key,
-    ...(game.store === 'epic' ? ['--json'] : ['--platform', 'windows']),
-  ]);
+async function inspect(client, game, signal) {
+  const raw = await client.run(
+    ['info', game.key, ...(game.store === 'epic' ? ['--json'] : ['--platform', 'windows'])],
+    { signal }
+  );
   return details(game.store, JSON.parse(raw));
 }
 module.exports = { identity, epicLibrary, gogLibrary, inspect, details, artUrl };

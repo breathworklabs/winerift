@@ -71,6 +71,13 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.sidebar .cat-side-link .source-count {
+  white-space: nowrap;
+}
+.sidebar .cat-side-link .source-count b {
+  color: var(--aqua);
+  font-weight: 650;
+}
 .sidebar .cat-side-link:hover,
 .sidebar .cat-icon:hover,
 .sidebar .create-collection:hover {

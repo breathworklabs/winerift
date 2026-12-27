@@ -41,6 +41,11 @@ async function fixture(t, options = {}) {
           case 'auth':
             this.user = { account_id: 'test', displayName: 'Tester', access_token: 'private' };
             return '';
+          case 'info':
+            return JSON.stringify({
+              manifest: { disk_size: 500, download_size: 300 },
+              game: { version: 'v1' },
+            });
           case 'list':
             return JSON.stringify([epic, { ...epic, app_name: 'Second' }]);
           case 'launch':
@@ -247,4 +252,52 @@ test('covers persist across sessions without catalog cache, coalesce and remain 
   await call('account', 'epic', 'login', 'abc123');
   assert.equal(await portrait(), a);
   assert.equal(requests, 2);
+});
+
+test('size estimates reuse the on-disk result and explicit clearing removes it', async (t) => {
+  const { call, calls, opts } = await fixture(t, { policy: { get: () => ({ cache: false }) } });
+  const login = () => call('account', 'epic', 'login', 'abc123');
+  await login();
+  assert.equal((await call('estimate', item.id)).disk, 500);
+  const again = registerStores(opts);
+  await login();
+  assert.equal((await call('estimate', item.id)).download, 300);
+  assert.equal(calls.filter((args) => args[0] === 'info').length, 1);
+  await again.clear();
+  assert.equal((await call('estimate', item.id)).disk, 500);
+  assert.equal(calls.filter((args) => args[0] === 'info').length, 2);
+});
+
+test('a foreground action can preempt a background size check without concurrent tool sessions', async (t) => {
+  let started;
+  const ready = new Promise((resolve) => {
+    started = resolve;
+  });
+  let running = false;
+  const { call } = await fixture(t, {
+    provider: () => ({
+      user: { account_id: 'user' },
+      restore: async () => {},
+      clearCache: async () => {},
+      async run(args, { signal } = {}) {
+        if (args[0] === 'list') return JSON.stringify([epic]);
+        if (signal) {
+          running = true;
+          started();
+          try {
+            await delay(5000, null, { signal });
+          } finally {
+            running = false;
+          }
+        }
+        assert.equal(running, false);
+        return JSON.stringify({ manifest: { disk_size: 200 }, game: { version: 'v1' } });
+      },
+    }),
+  });
+  await call('account', 'epic', 'sync');
+  const pending = call('estimate', item.id);
+  await ready;
+  assert.equal((await call('info', item.id)).disk, 200);
+  assert.deepEqual(await pending, { deferred: true });
 });

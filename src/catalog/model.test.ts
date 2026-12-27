@@ -6,6 +6,7 @@ import {
   selectEntries,
   catalog,
   gray,
+  sourceCounts,
   installed,
   loadView,
   loadShelves,
@@ -66,6 +67,13 @@ const view = (overrides: Partial<ViewState> = {}) =>
   selectEntries(games, { ...initial, ...overrides }, shelves, 'pl');
 const ids = (overrides: Partial<ViewState> = {}) => view(overrides).rows.map((g) => g.id);
 test('Wine matches stay separate from games with the same Steam ID, gray is for uninstalled only', () => {
+  assert.deepEqual(sourceCounts(games), {
+    installed: 4,
+    wine: { installed: 1, total: 2 },
+    steam: { installed: 3, total: 6 },
+    gog: { installed: 0, total: 0 },
+    epic: { installed: 0, total: 0 },
+  });
   assert.deepEqual(view().counts, { all: 8, installed: 4, available: 2, updates: 2 });
   assert.equal(view({ page: 'wine' }).total, 2);
   assert.equal(view({ page: 'steam' }).total, 6);
@@ -232,6 +240,9 @@ test('5000 store products keep source, membership and stable identity across ins
   }));
   const game = { id: 'p-0', name: 'Orbit', store: { ...products[0], version: '1' }, playtimeSeconds: 12 };
   const entries = catalog([...local, game], steam, { ...context, products, storeStars: ['p-1'] });
+  assert.deepEqual(sourceCounts(entries).gog, { installed: 1, total: 2500 });
+  assert.deepEqual(sourceCounts(entries).epic, { installed: 0, total: 2500 });
+  assert.equal(sourceCounts(entries).installed, 5);
   assert.equal(entries.length, 5000 + local.length + steam.length);
   const gog = selectEntries(entries, { ...initial, page: 'gog' }, shelves, 'pl');
   assert.deepEqual(gog.counts, { all: 2500, installed: 1, available: 2499, updates: 1 });

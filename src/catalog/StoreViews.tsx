@@ -3,7 +3,7 @@ import { ArrowDownToLine, RefreshCw, X, Star, FolderPlus, Settings2 } from 'luci
 import { tr, localizeError } from '../i18n';
 import type { Catalog } from './useCatalog';
 import { titles, type Store, type Product, type Details, type Download } from './stores';
-import { formatDiskSize } from '../StoragePanel';
+import { defaultLanguage, InstallSizes } from './StoreSize';
 import './stores.css';
 
 function Panel({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
@@ -58,7 +58,7 @@ export function StoreArt({ product, kind }: { product: Product; kind: 'portrait'
   );
 }
 export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Store }) {
-  const { backend, accounts, enabled, games } = catalog.stores;
+  const { backend, accounts, enabled } = catalog.stores;
   const account = accounts[store];
   const [auth, setAuth] = useState(false),
     [busy, setBusy] = useState(false),
@@ -86,10 +86,12 @@ export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Stor
         <div className="store-grow">
           {account.connected ? (
             <>
-              {account.name} · {games.filter((p) => p.store === store).length} {tr('gier')}
+              {account.name}
               <small>
                 {account.synced
-                  ? tr('Synchronizacja') + ' · ' + new Date(account.synced).toLocaleString()
+                  ? tr('Synchronizacja') +
+                    ' · ' +
+                    new Date(account.synced).toLocaleString(catalog.language === 'pl' ? 'pl-PL' : 'en-GB')
                   : ''}{' '}
                 {!account.remembered && tr('Tylko ta sesja')}
               </small>
@@ -239,13 +241,7 @@ function Install({
         setRuntimes(items);
         setRuntime(items[0]?.path || '');
         setInfo(data);
-        const langs = data.languages;
-        if (langs?.length)
-          setLanguage(
-            langs.find((s) => s.startsWith(catalog.language)) ||
-              langs.find((s) => s.startsWith('en')) ||
-              langs[0]
-          );
+        setLanguage(defaultLanguage(data, catalog.language));
       })
       .catch((e) => {
         if (active) setError(localizeError(e));
@@ -284,16 +280,6 @@ function Install({
               {tr('Wersja')} · {info.version}
             </small>
           )}
-          {!!info?.download && (
-            <small>
-              {tr('Do pobrania')} · {formatDiskSize(info.download)}
-            </small>
-          )}
-          {!!info?.disk && (
-            <small>
-              {tr('Na dysku')} · {formatDiskSize(info.disk)}
-            </small>
-          )}
           {entry && (
             <div className="store-row">
               <button
@@ -322,6 +308,7 @@ function Install({
         <p>{tr('Ta gra wymaga innego klienta lub nie ma wersji Windows.')}</p>
       ) : info ? (
         <>
+          <InstallSizes info={info} language={language} dlcs={dlcs} />
           <label>
             {tr('Katalog instalacji')}
             <button
