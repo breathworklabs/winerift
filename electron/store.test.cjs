@@ -197,3 +197,20 @@ test('repair and update preserve dedicated directories and DLC choices', () => {
     '--skip-dlcs',
   ]);
 });
+
+test('interrupted jobs reopen paused and require an explicit retry', async (t) => {
+  const { opts, call, wait, dir } = await fixture(t, {
+    install: async () => {
+      throw Error('disk unavailable');
+    },
+  });
+  await call('account', 'epic', 'login', 'abc123');
+  await call('command', item.id, 'install');
+  await wait((s) => s.jobs[0]?.state === 'failed');
+  const data = await fs.readFile(path.join(dir, 'stores/queue.json'), 'utf8');
+  assert.doesNotMatch(data, /private|abc123/);
+  registerStores(opts);
+  assert.equal((await call('list')).jobs[0].state, 'paused');
+  await call('command', item.id, 'cancel');
+  assert.equal((await call('list')).jobs.length, 0);
+});

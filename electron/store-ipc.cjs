@@ -381,7 +381,7 @@ function registerStores(services) {
     removing,
     clear: () => Promise.all(names.map(clear)),
     stop: () => controller?.abort(),
-    busy: () => !!active,
+    busy: () => !!active || busy.size > 0,
   };
 }
 module.exports = { registerStores };

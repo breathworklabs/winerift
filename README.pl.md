@@ -1,5 +1,7 @@
 # WineRift
 
+**0.2.0-dev** · [Połączenie z GOG i Epic Games](docs/STORES.md). Uruchom tę gałąź przez `npm start`. Wersja testowa używa osobnego profilu.
+
 **Twoja biblioteka gier Windows na Linuksie.** Instaluj gry przez Wine lub Proton, zachowaj sprawdzoną konfigurację dla każdego tytułu i uruchamiaj wszystko z jednego miejsca. WineRift jest darmowy, ma otwarty kod i nie wymaga zakładania konta.
 
 [English](README.md) · **[Pobierz betę v0.1.0-beta.4](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)

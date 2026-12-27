@@ -221,3 +221,26 @@ for (const count of [50, 500, 5000]) {
     }
   );
 }
+
+test('5000 store products keep source, membership and stable identity across install, updates and disconnect', () => {
+  const products = Array.from({ length: 5000 }, (_, i) => ({
+    id: 'p-' + i,
+    name: 'Orbit',
+    key: String(i + 1),
+    store: i % 2 ? ('epic' as const) : ('gog' as const),
+    version: '2',
+  }));
+  const game = { id: 'p-0', name: 'Orbit', store: { ...products[0], version: '1' }, playtimeSeconds: 12 };
+  const entries = catalog([...local, game], steam, { ...context, products, storeStars: ['p-1'] });
+  assert.equal(entries.length, 5000 + local.length + steam.length);
+  const gog = selectEntries(entries, { ...initial, page: 'gog' }, shelves, 'pl');
+  assert.deepEqual(gog.counts, { all: 2500, installed: 1, available: 2499, updates: 1 });
+  assert.equal(entries.find((e) => e.id === 'p-1')?.favorite, true);
+  assert.equal(selectEntries(entries, { ...initial, page: 'wine' }, shelves, 'pl').rows.length, local.length);
+  assert.equal(
+    selectEntries(entries, { ...initial, filters: { source: ['epic'] } }, shelves, 'pl').rows.length,
+    2500
+  );
+  assert.equal(catalog([game], [], context)[0].playtimeSeconds, 12);
+  assert.equal(loadView('{"page":"gog"}', shelves, null).page, 'gog');
+});

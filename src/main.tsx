@@ -12,6 +12,7 @@ import { StoragePanel, GameDiskUsage } from './StoragePanel';
 import { GameMods } from './GameMods';
 import { statisticsGame, reportedBySteam, rankedBySteam } from './catalog/steamTime';
 import { PlayStats } from './PlayStats';
+import { titles } from './catalog/stores';
 import { StoreAccount, StoreDialogs, StoreControls, StoreArt } from './catalog/StoreViews';
 import { useCatalog } from './catalog/useCatalog';
 import { clearSteamArt } from './catalog/steamArtwork';
@@ -1806,7 +1807,9 @@ function App() {
                 <StoreArt kind="header" product={catalog.byId.get(selected.id)?.product || selected.store} />
               )}
               <div className="hero-content">
-                <div className="eyebrow">{tr('TWOJA BIBLIOTEKA')}</div>
+                <div className="eyebrow">
+                  {selected.store ? titles[selected.store.store] : tr('TWOJA BIBLIOTEKA')}
+                </div>
                 <h1 title={selected.name}>{selected.name}</h1>
                 <p>
                   {selected.launchScript
@@ -2080,7 +2083,13 @@ function App() {
                       </div>
                       <div>
                         <small>{tr('ŹRÓDŁO DANYCH')}</small>
-                        <p>{current?.steam ? 'Steam · SteamDB' : tr('Gra lokalna')}</p>
+                        <p>
+                          {current?.store
+                            ? titles[current.store.store]
+                            : current?.steam
+                              ? 'Steam · SteamDB'
+                              : tr('Gra lokalna')}
+                        </p>
                       </div>
                     </div>
                     {api?.storage && (
@@ -2253,7 +2262,7 @@ function App() {
                   <h2>{tr('O GRZE')}</h2>
                   <div className="side-fact">
                     <span>{t('library')}</span>
-                    <strong>{tr('Lokalna')}</strong>
+                    <strong>{current?.store ? titles[current.store.store] : tr('Lokalna')}</strong>
                   </div>
                   <div className="side-fact">
                     <span>{tr('Uruchamianie')}</span>
@@ -2273,7 +2282,11 @@ function App() {
                   )}
                 </div>
                 <h2>{tr('ODNOŚNIKI I ZARZĄDZANIE')}</h2>
-                {current?.steam ? (
+                {current?.store ? (
+                  <button className="side-link" onClick={() => library(current.store!.store)}>
+                    {titles[current.store.store]} <span>›</span>
+                  </button>
+                ) : current?.steam ? (
                   <>
                     <button
                       className="side-link"

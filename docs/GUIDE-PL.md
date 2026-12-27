@@ -1,5 +1,7 @@
 # WineRift — instrukcja użytkownika
 
+[Konta GOG i Epic Games, pobieranie oraz aktualizacje w wersji 0.2.0-dev](STORES.md)
+
 [Strona projektu](../README.pl.md)
 
 Lokalna aplikacja Electron, React i TypeScript do uruchamiania gier Wine i Firejail. Po zainstalowaniu zależności uruchom `npm start`. Polecenia `start:prototype` i `start:live` również korzystają z sandboxa Chromium. [Profil AppArmor i test sandboxa](SANDBOX.md).

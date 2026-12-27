@@ -6,15 +6,33 @@ const { setTimeout: delay } = require('node:timers/promises');
 const dir = app.getPath('userData');
 assert.match(dir, /^\/tmp\/wgm-stores-[a-zA-Z0-9]+$/);
 assert.equal(dir, app.getPath('home'));
-process.env.WGM_GAMES_ROOT = path.join(dir, 'Games', 'Wine');
-fs.writeFileSync(path.join(dir, 'updates-disabled'), '');
+const profile = path.join(dir, 'test-profile');
+fs.mkdirSync(profile);
+app.setPath('userData', profile);
 fs.writeFileSync(
-  path.join(dir, 'integrations.json'),
+  path.join(profile, 'sunshine.json'),
+  JSON.stringify({ version: 1, uuid: '08e91e58-644a-48f6-a18a-000000000000', name: 'Fixture', appId: 2 })
+);
+process.env.WGM_GAMES_ROOT = path.join(dir, 'Games', 'Wine');
+fs.writeFileSync(path.join(profile, 'updates-disabled'), '');
+fs.writeFileSync(
+  path.join(profile, 'integrations.json'),
   JSON.stringify({ metadata: false, images: false, cache: true, news: false, hltb: false })
 );
 const opened = [];
 shell.openExternal = async (url) => opened.push(new URL(url).hostname);
-dialog.showMessageBox = async () => ({ response: 1 });
+dialog.showMessageBox = async ({ message }) => {
+  return { response: message.includes(dir + '/Games/Wine/') ? 0 : 1 };
+};
+shell.trashItem = async (folder) => {
+  assert.ok(folder.startsWith(dir + '/Games/Wine/'));
+  assert.equal(path.basename(folder), 'game');
+  fs.renameSync(folder, folder + '.fixture-trash');
+};
+require('../electron/reshade-process-guard.cjs').inspectWineActivity = async () => ({
+  active: false,
+  uncertain: false,
+});
 global.fetch = async (url) => {
   if (String(url).startsWith('https://galaxy-library.gog.com/'))
     return Response.json({ items: [{ platform_id: 'gog', external_id: '101' }] });
@@ -45,6 +63,11 @@ bridge.registerStores = (opts) =>
           client.user = null;
         },
         async run(args, options = {}) {
+          if (args.includes('uninstall')) {
+            assert.ok(args.includes('--keep-files'));
+            fs.unlinkSync(path.join(client.config, 'installed.json'));
+            return '';
+          }
           if (args[0] === '--version') return 'test';
           if (options.code) {
             client.user = { user_id: '102', displayName: 'Player' };
@@ -136,17 +159,43 @@ app.once('browser-window-created', (_, win) => {
         await click('.catalog-grid .card');
         await wait(el('.game-view .store-account'));
         assert.match(await run(el('.game-view') + '.innerText'), /ReShade/);
+
+        const stored = () =>
+          JSON.parse(fs.readFileSync(path.join(profile, 'library.json'))).games.find(
+            (g) => g.store?.store === k
+          );
+        const before = stored();
+        await click('.cast-toggle');
+        await wait(el('.cast-toggle') + '.getAttribute("aria-pressed")==="true"');
+        await click('.cast-toggle');
+        for (const which of ['nth-last-child(2)', 'last-child']) {
+          await click('.game-view .store-account button:' + which);
+          await wait(el('.store-job progress'));
+          await wait(el('.store-panel') + ' && !' + el('.store-job'));
+          await click('.store-panel header button');
+        }
+        await click('.game-view .remove-game');
+        await click('.delete-dialog .delete-actions button:last-child');
+        await wait(el('.catalog-grid .card'));
+        assert.equal(stored(), undefined);
+        assert.ok(fs.existsSync(before.protonCompatDataPath));
+        assert.ok(!fs.existsSync(before.installDir));
+        await click('.catalog-grid .card');
+        await click('.store-confirm');
+        await wait(el('.store-panel') + ' && !' + el('.store-job'));
+        await click('.store-panel header button');
+        assert.equal(stored().protonCompatDataPath, before.protonCompatDataPath);
         await click(source);
         await click('.store-account button:last-child');
         await wait(el('.store-account') + '.innerText.includes("GitHub")');
         await wait(el('.catalog-grid .card'));
       }
       assert.deepEqual(opened, ['auth.gog.com', 'www.epicgames.com']);
-      const data = JSON.parse(fs.readFileSync(path.join(dir, 'library.json')));
+      const data = JSON.parse(fs.readFileSync(path.join(profile, 'library.json')));
       assert.equal(data.games.length, 2);
       assert.ok(data.games.every((g) => g.firejail.enabled && g.wizardManaged));
       console.log(
-        'PASS both stores: browser handoff, sign-in, artwork, install, queue, details, disconnect retains games'
+        'PASS both stores: browser handoff, sign-in, artwork, install, queue, stream selection, update, repair, uninstall, reinstall with prefix, disconnect retains games'
       );
       app.exit(0);
     } catch (error) {

@@ -571,7 +571,7 @@ function createWindow() {
   });
   state.track(win);
   win.on('close', (event) => {
-    if (gate.busy()) {
+    if (gate.busy() || stores.busy()) {
       event.preventDefault();
       dialog.showMessageBoxSync(win, {
         type: 'warning',

@@ -157,8 +157,8 @@ function provider(dir, store, safeStorage) {
   const secure = () =>
     safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend() !== 'basic_text';
   async function restore() {
-    if (!secure()) return;
     const blob = await fs.readFile(sessionFile).catch(() => null);
+    if (!blob || !secure()) return;
     if (blob) {
       credentials = JSON.parse(safeStorage.decryptString(blob));
       remembered = true;

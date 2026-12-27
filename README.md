@@ -1,5 +1,7 @@
 # WineRift
 
+**0.2.0-dev** · [GOG and Epic Games setup (PL)](docs/STORES.md). Run this branch with `npm start`. The development build uses its own profile.
+
 **Your Windows game library on Linux.** Install games with Wine or Proton, keep a working setup for each title and launch them from one place. Free and open source, with no WineRift account required.
 
 [Polski](README.pl.md) · **[Download beta v0.1.0-beta.4](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
