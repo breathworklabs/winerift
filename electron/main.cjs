@@ -79,7 +79,7 @@ ipcMain.handle('privacy:get', () => ({ ...policy.get(), root: require('./wizard-
 ipcMain.handle('privacy:save', async (_event, prefs) => {
   const hadCache = policy.get().cache;
   const result = policy.save(prefs);
-  if (hadCache && !result.cache) await Promise.all([steamLibrary.clear(), stores.clear()]);
+  if (hadCache && !result.cache) await Promise.all([steamLibrary.clear(), stores.clear({ artwork: false })]);
   if (!result.hltb && steamMetadata) (await steamMetadata).resetMetadataSession();
   return result;
 });

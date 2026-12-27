@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { provider, loginUrls, loginCode, save, read, digest, fetchBytes } = require('./store-tools.cjs');
-const { identity, epicLibrary, gogLibrary, inspect, artUrl } = require('./store-catalog.cjs');
+const { provider, loginUrls, loginCode, save, read, digest } = require('./store-tools.cjs');
+const { identity, epicLibrary, gogLibrary, inspect } = require('./store-catalog.cjs');
 const { install, verifyTarget } = require('./store-install.cjs');
 const names = ['gog', 'epic'];
 function registerStores(services) {
@@ -110,7 +110,6 @@ function registerStores(services) {
   }
   async function clear(k) {
     await fs.rm(cacheFile(k), { force: true });
-    await fs.rm(path.join(root, k, 'art'), { recursive: true, force: true });
     if (!busy.has(k)) await clients[k].clearCache();
   }
   function parseOutput(raw) {
@@ -259,34 +258,12 @@ function registerStores(services) {
     change();
     void pump();
   }
-  async function cover(id, kind) {
-    const entry = find(id);
-    if (!entry || !['header', 'portrait'].includes(kind)) return null;
-    const k = entry.store,
-      url = artUrl(k, entry[kind] || entry.header || entry.portrait);
-    if (!url) return null;
-    const file = path.join(root, k, 'art', digest(url));
-    let bytes = policy.get().cache && (await fs.readFile(file).catch(() => null));
-    if (!bytes) {
-      bytes = await fetchBytes(url, { redirect: 'error' });
-      if (!find(id)) return null;
-      if (policy.get().cache) await save(file, bytes);
-    }
-    const type =
-      bytes[0] === 255
-        ? 'jpeg'
-        : bytes[0] === 137
-          ? 'png'
-          : bytes.toString('ascii', 8, 12) === 'WEBP'
-            ? 'webp'
-            : null;
-    return type ? 'data:image/' + type + ';base64,' + bytes.toString('base64') : null;
-  }
+  const artwork = require('./store-art.cjs').storeArt(root, find, readLibrary);
   const handlers = {
     list: () => snapshot(),
     account: accountAction,
     command,
-    cover,
+    cover: artwork.cover,
     info: async (id) => {
       const game = find(id);
       if (!game) unavailable();
@@ -379,7 +356,8 @@ function registerStores(services) {
       }
     },
     removing,
-    clear: () => Promise.all(names.map(clear)),
+    clear: ({ artwork: removeArt = true } = {}) =>
+      Promise.all([...names.map(clear), removeArt && artwork.clear()]),
     stop: () => controller?.abort(),
     busy: () => !!active || busy.size > 0,
   };

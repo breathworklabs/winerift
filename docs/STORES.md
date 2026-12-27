@@ -8,7 +8,7 @@ Na Ubuntu, jeśli AppImage zgłosi błąd `SUID sandbox helper`, skorzystaj z `n
 
 1. Wybierz **Źródła → GOG** lub **Epic Games**, a następnie **Połącz z…**. Oba konta są też dostępne w ustawieniach. Aplikacja pobierze narzędzie sklepu z GitHuba, sprawdzi SHA-256 i otworzy stronę logowania w domyślnej przeglądarce.
 2. Zaloguj się na stronie sklepu i w razie potrzeby potwierdź drugi składnik. W Epic skopiuj wartość pola `authorizationCode` lub całą odpowiedź JSON. W GOG skopiuj końcowy adres strony logowania zawierający parametr `code`. Wklej go do pola w WineRift i naciśnij **Zaloguj**. Traktuj kod jak hasło. Nie dołączaj go do raportów błędów.
-3. Biblioteka odświeża się przy uruchomieniu i na żądanie. Przy dużym koncie GOG pierwszy odczyt okładek może potrwać. Ustawienie pamięci podręcznej pozwala przechowywać listę gier i grafiki. Po rozłączeniu konta zainstalowane gry zostają na dysku.
+3. Biblioteka odświeża się przy uruchomieniu i na żądanie. Przy dużym koncie GOG pierwszy odczyt okładek może potrwać. Okładki zapisują się automatycznie przy pierwszym wyświetleniu. Kolejne uruchomienia używają plików lokalnych. Ustawienie pamięci podręcznej pozwala dodatkowo przechowywać listę gier. Przycisk **Wyczyść pamięć podręczną** usuwa pobrane grafiki. Po rozłączeniu konta zainstalowane gry zostają na dysku.
 4. Gdy pojawi się napis **Tylko ta sesja**, po ponownym otwarciu programu trzeba się zalogować. Aby zapamiętać konto, włącz systemowy magazyn kluczy.
 
 ## Instalacja i granie

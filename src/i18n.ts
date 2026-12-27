@@ -56,8 +56,8 @@ const englishText: Record<string, string> = {
   gier: 'games',
   Synchronizacja: 'Last sync',
   'Tylko ta sesja': 'This session only',
-  'Połączenie pobierze narzędzie z GitHuba, listę gier i okładki ze sklepu.':
-    'Connecting downloads a tool from GitHub and your games and artwork from the store.',
+  'WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.':
+    'WineRift downloads a tool from GitHub and your game list from the store. Covers are saved to disk.',
   Rozłącz: 'Disconnect',
   'Połącz z': 'Connect to',
   'Łączenie…': 'Connecting\u2026',

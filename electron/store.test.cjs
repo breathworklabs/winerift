@@ -10,6 +10,7 @@ const { verifyTarget, downloadArgs } = require('./store-install.cjs');
 const epic = {
   app_name: 'Orbit',
   app_title: 'Orbit',
+  metadata: { keyImages: [{ type: 'Thumbnail', url: 'https://cdn.epicgames.com/test.png' }] },
   asset_infos: { Windows: "GameAsset(build_version='v1')" },
 };
 const [item] = epicLibrary([epic]);
@@ -213,4 +214,37 @@ test('interrupted jobs reopen paused and require an explicit retry', async (t) =
   assert.equal((await call('list')).jobs[0].state, 'paused');
   await call('command', item.id, 'cancel');
   assert.equal((await call('list')).jobs.length, 0);
+});
+
+test('covers persist across sessions without catalog cache, coalesce and remain available locally', async (t) => {
+  const { opts, call, dir } = await fixture(t, {
+    policy: { get: () => ({ cache: false }) },
+    readLibrary: async () => ({ games: [{ id: item.id, store: item }] }),
+  });
+  const bytes = await fs.readFile(path.join(__dirname, '../public/icon.png'));
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++;
+    await delay(20);
+    return new Response(bytes);
+  });
+  await call('account', 'epic', 'login', 'abc123');
+  const portrait = () => call('cover', item.id, 'portrait');
+  const [a, b] = await Promise.all([portrait(), call('cover', item.id, 'header')]);
+  assert.match(a, /^data:image\/png/);
+  assert.equal(a, b);
+  assert.equal(requests, 1);
+  await assert.rejects(fs.access(path.join(dir, 'stores/epic/owned.json')));
+  const restarted = registerStores(opts);
+  assert.equal(await portrait(), a);
+  await call('account', 'epic', 'login', 'abc123');
+  assert.equal(await portrait(), a);
+  await call('account', 'epic', 'disconnect');
+  assert.equal(await portrait(), a);
+  await restarted.clear();
+  assert.equal(await portrait(), null);
+  assert.equal(requests, 1);
+  await call('account', 'epic', 'login', 'abc123');
+  assert.equal(await portrait(), a);
+  assert.equal(requests, 2);
 });

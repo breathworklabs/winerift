@@ -14,7 +14,7 @@ Profil testowy używa katalogu `~/.config/winerift-gog-epic-dev`. Po wybraniu po
 
 Trwała sesja używa magazynu kluczy systemu przez Electron. Przy niedostępnym magazynie sesja działa do zamknięcia aplikacji. Na czas działania narzędzia dane sesji trafiają do prywatnego katalogu w /dev/shm. Przy starcie online Epic przekazuje grze krótkotrwałe parametry uwierzytelnienia i w razie potrzeby plik potwierdzenia zakupu. Argumenty procesu mogą być widoczne lokalnie. Nie publikuj zrzutów procesów ani adresu zwrotnego logowania. Awaria może pozostawić pliki tymczasowe.
 
-Opcja pamięci podręcznej dotyczy kopii listy WineRift i okładek. Narzędzia zachowują też własne metadane, manifesty oraz części pobrań. Rozłączenie usuwa lokalną sesję i kopię katalogu konta. Pozostają instalacje, wpisy kolejki, profile gry, kopie zapisów, historia i kolekcje. Rozłączenie nie wylogowuje przeglądarki. Zapisy nie są automatycznie przesyłane przez WineRift do sklepów.
+Opcja pamięci podręcznej steruje kopią listy gier. WineRift automatycznie zapisuje okładki GOG i Epic w katalogach `stores/gog/art` i `stores/epic/art`. Pozostają na dysku po rozłączeniu konta. Przycisk **Wyczyść pamięć podręczną** usuwa te pliki. Narzędzia zachowują też własne metadane, manifesty oraz części pobrań. Rozłączenie usuwa lokalną sesję i kopię katalogu konta. Pozostają instalacje, wpisy kolejki, profile gry, kopie zapisów, historia i kolekcje. Rozłączenie nie wylogowuje przeglądarki. Zapisy nie są automatycznie przesyłane przez WineRift do sklepów.
 
 ## Diagnostyka i wersja aplikacji
 

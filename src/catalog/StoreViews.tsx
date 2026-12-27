@@ -95,7 +95,9 @@ export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Stor
               </small>
             </>
           ) : (
-            <small>{tr('Połączenie pobierze narzędzie z GitHuba, listę gier i okładki ze sklepu.')}</small>
+            <small>
+              {tr('WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.')}
+            </small>
           )}
         </div>
         {account.connected ? (

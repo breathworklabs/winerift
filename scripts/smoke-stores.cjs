@@ -17,7 +17,7 @@ process.env.WGM_GAMES_ROOT = path.join(dir, 'Games', 'Wine');
 fs.writeFileSync(path.join(profile, 'updates-disabled'), '');
 fs.writeFileSync(
   path.join(profile, 'integrations.json'),
-  JSON.stringify({ metadata: false, images: false, cache: true, news: false, hltb: false })
+  JSON.stringify({ metadata: false, images: false, cache: false, news: false, hltb: false })
 );
 const opened = [];
 shell.openExternal = async (url) => opened.push(new URL(url).hostname);
@@ -33,6 +33,7 @@ require('../electron/reshade-process-guard.cjs').inspectWineActivity = async () 
   active: false,
   uncertain: false,
 });
+const coverRequests = [];
 global.fetch = async (url) => {
   if (String(url).startsWith('https://galaxy-library.gog.com/'))
     return Response.json({ items: [{ platform_id: 'gog', external_id: '101' }] });
@@ -41,8 +42,10 @@ global.fetch = async (url) => {
       title: { '*': 'Orbit GOG' },
       game: { cover: { url_format: 'https://images.gog.com/sample.png' } },
     });
-  if (String(url) === 'https://images.gog.com/sample.png')
+  if (['https://images.gog.com/sample.png', 'https://cdn.epicgames.com/sample.png'].includes(String(url))) {
+    coverRequests.push(String(url));
     return new Response(fs.readFileSync('public/icon.png'));
+  }
   throw Error('Unexpected URL');
 };
 const bridge = require('../electron/store-ipc.cjs'),
@@ -79,6 +82,7 @@ bridge.registerStores = (opts) =>
               {
                 app_name: 'Orbit',
                 app_title: 'Orbit Epic',
+                metadata: { keyImages: [{ type: 'Thumbnail', url: 'https://cdn.epicgames.com/sample.png' }] },
                 asset_infos: { Windows: { build_version: '1.0' } },
               },
             ]);
@@ -153,7 +157,7 @@ app.once('browser-window-created', (_, win) => {
         );
         await click('.store-account form button');
         await wait(el('.catalog-grid .store-mark') + '?.textContent==="' + k.toUpperCase() + '"');
-        if (k === 'gog') await wait(el('.catalog-grid .store-art img') + '?.naturalWidth>0');
+        await wait(el('.catalog-grid .store-art img') + '?.naturalWidth>0');
         await checkCover('.catalog-grid .store-art', true);
         await checkCover('.game-row .store-art.' + k, true);
         await click('[aria-label="Lista"]');
@@ -205,6 +209,7 @@ app.once('browser-window-created', (_, win) => {
         await wait(el('.store-account') + '.innerText.includes("GitHub")');
         await wait(el('.catalog-grid .card'));
       }
+      assert.equal(coverRequests.length, 2);
       assert.deepEqual(opened, ['auth.gog.com', 'www.epicgames.com']);
       const data = JSON.parse(fs.readFileSync(path.join(profile, 'library.json')));
       assert.equal(data.games.length, 2);
