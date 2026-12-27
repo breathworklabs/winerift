@@ -676,7 +676,7 @@
 .steam-header .steam-placeholder {
   padding: 0;
 }
-:is(.state-available, .state-installing) .steam-art {
+:is(.state-available, .state-installing) :is(.steam-art, .store-art) {
   filter: grayscale(1) brightness(0.73);
 }
 .catalog-list,

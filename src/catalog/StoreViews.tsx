@@ -272,7 +272,7 @@ function Install({
   }
   return (
     <Panel title={name} close={close}>
-      <div className="store-row store-preview">
+      <div className={'store-row store-preview state-' + (entry?.state ?? 'available')}>
         <StoreArt product={product} kind="portrait" />
         <div className="store-grow">
           <strong>{titles[store]} · Windows</strong>

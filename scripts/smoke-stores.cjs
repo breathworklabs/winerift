@@ -130,6 +130,12 @@ app.once('browser-window-created', (_, win) => {
     }
     throw Error('Timeout ' + code);
   }
+  async function checkCover(selector, gray) {
+    await wait(el(selector));
+    const filter = await run('getComputedStyle(' + el(selector) + ').filter');
+    if (gray) assert.match(filter, /grayscale\(1\)/, selector);
+    else assert.equal(filter, 'none', selector);
+  }
   async function click(s) {
     await wait(el(s) + ' && !' + el(s) + '.disabled');
     await run(el(s) + '.click()');
@@ -148,7 +154,13 @@ app.once('browser-window-created', (_, win) => {
         await click('.store-account form button');
         await wait(el('.catalog-grid .store-mark') + '?.textContent==="' + k.toUpperCase() + '"');
         if (k === 'gog') await wait(el('.catalog-grid .store-art img') + '?.naturalWidth>0');
+        await checkCover('.catalog-grid .store-art', true);
+        await checkCover('.game-row .store-art.' + k, true);
+        await click('[aria-label="Lista"]');
+        await checkCover('.catalog-line .store-art', true);
+        await click('[aria-label="Siatka"]');
         await click('.catalog-grid .card');
+        await checkCover('.store-preview .store-art', true);
         await wait(el('.store-confirm') + ' && !' + el('.store-confirm') + '.disabled');
         if (process.env.WR_STORE_SCREENSHOT)
           fs.writeFileSync(process.env.WR_STORE_SCREENSHOT, (await win.webContents.capturePage()).toPNG());
@@ -156,6 +168,8 @@ app.once('browser-window-created', (_, win) => {
         await wait(el('.store-job progress'));
         await wait(el('.store-panel') + ' && !' + el('.store-job'));
         await click('.store-panel header button');
+        await checkCover('.catalog-grid .store-art', false);
+        await checkCover('.game-row .store-art.' + k, false);
         await click('.catalog-grid .card');
         await wait(el('.game-view .store-account'));
         assert.match(await run(el('.game-view') + '.innerText'), /ReShade/);
@@ -177,6 +191,7 @@ app.once('browser-window-created', (_, win) => {
         await click('.game-view .remove-game');
         await click('.delete-dialog .delete-actions button:last-child');
         await wait(el('.catalog-grid .card'));
+        await checkCover('.catalog-grid .store-art', true);
         assert.equal(stored(), undefined);
         assert.ok(fs.existsSync(before.protonCompatDataPath));
         assert.ok(!fs.existsSync(before.installDir));
@@ -195,7 +210,7 @@ app.once('browser-window-created', (_, win) => {
       assert.equal(data.games.length, 2);
       assert.ok(data.games.every((g) => g.firejail.enabled && g.wizardManaged));
       console.log(
-        'PASS both stores: browser handoff, sign-in, artwork, install, queue, stream selection, update, repair, uninstall, reinstall with prefix, disconnect retains games'
+        'PASS both stores: browser handoff, sign-in, grayscale before install and after uninstall, color after install, queue, stream selection, update, repair, uninstall, reinstall with prefix, disconnect retains games'
       );
       app.exit(0);
     } catch (error) {
