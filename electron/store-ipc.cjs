@@ -1,0 +1,338 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { provider, loginUrls, loginCode, save, read, digest, fetchBytes } = require('./store-tools.cjs');
+const { identity, epicLibrary, gogLibrary, inspect, artUrl } = require('./store-catalog.cjs');
+const { install, verifyTarget } = require('./store-install.cjs');
+const names = ['gog', 'epic'];
+function registerStores(services) {
+  const { app, ipcMain, shell, policy, safeStorage, gate, readLibrary, verifyGameStopped, notify, uiText } =
+    services;
+  const root = path.join(app.getPath('userData'), 'stores');
+  const disabled = policy.get().restricted || process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift';
+  const make = services.provider || provider;
+  const clients = Object.fromEntries(names.map((k) => [k, make(root, k, safeStorage)]));
+  const catalog = { epic: [], gog: [] },
+    accounts = { epic: {}, gog: {} },
+    busy = new Set();
+  const cacheFile = (k) => path.join(root, k, 'owned.json');
+  const archive = (id) => path.join(root, 'profiles', id + '.json');
+  const queueFile = path.join(root, 'queue.json');
+  const find = (id) => catalog.epic.find((g) => g.id === id) || catalog.gog.find((g) => g.id === id);
+  let jobs = [],
+    active,
+    controller,
+    ready,
+    revision = 0,
+    changing = Promise.resolve();
+  const unavailable = () => {
+    throw Error(
+      uiText('Połącz konto i odśwież bibliotekę.', 'Connect your account and refresh the library.')
+    );
+  };
+  function check(k) {
+    if (disabled || !names.includes(k)) unavailable();
+  }
+  function snapshot() {
+    return {
+      enabled: !disabled,
+      revision,
+      accounts,
+      games: [...catalog.gog, ...catalog.epic],
+      jobs: jobs.map((j) => ({
+        id: j.entry.id,
+        name: j.entry.name,
+        action: j.action,
+        state: j.state,
+        progress: j.progress,
+        error: j.error,
+      })),
+    };
+  }
+  function change(library = false) {
+    revision++;
+    notify(library);
+  }
+  async function exclusive(k, fn) {
+    check(k);
+    if (busy.has(k))
+      throw Error(
+        uiText('Poczekaj na zakończenie operacji sklepu.', 'Wait for the store operation to finish.')
+      );
+    busy.add(k);
+    try {
+      return await fn(clients[k]);
+    } finally {
+      busy.delete(k);
+    }
+  }
+  const userKey = (k) => clients[k].user?.account_id || clients[k].user?.user_id;
+  function account(k) {
+    const c = clients[k],
+      u = c.user;
+    return {
+      name: u?.displayName || u?.username || String(userKey(k) || ''),
+      connected: !!userKey(k),
+      remembered: c.remembered,
+    };
+  }
+  async function load() {
+    if (disabled) return;
+    for (const k of names) {
+      const client = clients[k];
+      await client.restore().catch(() => {
+        accounts[k].error = true;
+      });
+      Object.assign(accounts[k], account(k));
+      if (!policy.get().cache) {
+        await clear(k);
+        continue;
+      }
+      const cache = await read(cacheFile(k), null).catch(() => null);
+      if (cache?.owner && cache.owner === userKey(k) && Array.isArray(cache.games)) {
+        catalog[k] = cache.games.filter((g) => g.store === k && g.id === identity(k, g.key).id);
+        accounts[k].synced = cache.synced;
+      }
+    }
+    const data = await read(queueFile, []);
+    jobs = data.map((j) => {
+      const e = j.entry;
+      if (e.id !== identity(e.store, e.key).id || !['install', 'update', 'repair'].includes(j.action))
+        throw Error('Invalid download queue');
+      return { ...j, state: 'paused' };
+    });
+  }
+  function init() {
+    return (ready ??= load());
+  }
+  async function clear(k) {
+    await fs.rm(cacheFile(k), { force: true });
+    await fs.rm(path.join(root, k, 'art'), { recursive: true, force: true });
+    if (!busy.has(k)) await clients[k].clearCache();
+  }
+  async function sync(k, client) {
+    if (!userKey(k)) unavailable();
+    try {
+      const rows =
+        k === 'epic'
+          ? epicLibrary(JSON.parse(await client.run(['list', '--third-party', '--json'])))
+          : await gogLibrary(JSON.parse(await client.run(['auth'])), catalog.gog);
+      const entries = new Map(rows.map((row) => [row.id, row]));
+      if (k === 'gog')
+        for (const game of (await readLibrary()).games) {
+          const entry = entries.get(game.id);
+          if (!entry) continue;
+          try {
+            entry.version = (await inspect(client, entry)).version;
+          } catch {
+            /* unknown is not an update */
+          }
+        }
+      catalog[k] = [...entries.values()];
+      accounts[k] = { ...account(k), synced: Date.now() };
+      if (policy.get().cache)
+        await save(
+          cacheFile(k),
+          JSON.stringify({ owner: userKey(k), games: catalog[k], synced: accounts[k].synced })
+        );
+      else await fs.rm(cacheFile(k), { force: true });
+    } catch (e) {
+      accounts[k] = { ...accounts[k], ...account(k), error: true };
+      throw e;
+    }
+  }
+  async function accountAction(k, action, input) {
+    return exclusive(k, async (client) => {
+      try {
+        if (action === 'disconnect') {
+          await client.forget();
+          await clear(k);
+          catalog[k] = [];
+          accounts[k] = {};
+          return;
+        }
+        if (action === 'open') {
+          await client.run(['--version'], { download: true });
+          await shell.openExternal(loginUrls[k]);
+          return;
+        }
+        if (action === 'login') {
+          if (userKey(k)) throw Error('Disconnect the current account first');
+          await client.run(['auth'], { code: loginCode(k, input) });
+        } else if (action !== 'sync') unavailable();
+        await sync(k, client);
+      } finally {
+        change();
+      }
+    });
+  }
+  function persist() {
+    const data = JSON.stringify(jobs);
+    changing = changing.catch(() => {}).then(() => save(queueFile, data));
+    return changing;
+  }
+  async function pump() {
+    if (active) return;
+    const job = jobs.find((j) => j.state === 'queued');
+    if (!job) return;
+    active = job;
+    controller = new AbortController();
+    const { signal } = controller;
+    job.state = 'running';
+    job.error = undefined;
+    change();
+    try {
+      const { store, id } = job.entry;
+      if (!find(id) || job.owner !== userKey(store)) unavailable();
+      await exclusive(store, (client) =>
+        gate.write(async () => {
+          await verifyGameStopped();
+          const report = (patch) => {
+            job.progress = { ...job.progress, ...patch };
+            notify(false, snapshot().jobs);
+          };
+          await (services.install || install)({
+            job,
+            client,
+            signal,
+            report,
+            persist,
+            services,
+            archive: archive(id),
+          });
+        })()
+      );
+      jobs = jobs.filter((j) => j !== job);
+    } catch (err) {
+      job.state = signal.aborted ? 'paused' : 'failed';
+      job.error = signal.aborted ? undefined : err.message;
+    } finally {
+      active = null;
+      controller = null;
+      try {
+        await persist();
+      } catch {
+        job.error = 'Queue write failed';
+      }
+      change(true);
+      void pump();
+    }
+  }
+  async function command(id, action, options) {
+    const job = jobs.find((j) => j.entry.id === id);
+    if (job) {
+      if (action === 'pause') {
+        if (active === job) controller.abort();
+        else job.state = 'paused';
+      } else if (action === 'cancel' && active !== job) jobs = jobs.filter((j) => j !== job);
+      else if (action === 'resume' && active !== job) job.state = 'queued';
+      else throw Error('Invalid queue operation');
+    } else {
+      const entry = find(id);
+      if (
+        !entry ||
+        entry.unsupported ||
+        !userKey(entry.store) ||
+        !['install', 'update', 'repair'].includes(action)
+      )
+        unavailable();
+      const { root: base, runtime, dlcs, language, network } = options || {};
+      jobs.push({
+        entry,
+        action,
+        owner: userKey(entry.store),
+        options: { root: base, runtime, dlcs, language, network },
+        state: 'queued',
+      });
+    }
+    await persist();
+    change();
+    void pump();
+  }
+  async function cover(id, kind) {
+    const entry = find(id);
+    if (!entry || !['header', 'portrait'].includes(kind)) return null;
+    const k = entry.store,
+      url = artUrl(k, entry[kind] || entry.header || entry.portrait);
+    if (!url) return null;
+    const file = path.join(root, k, 'art', digest(url));
+    let bytes = policy.get().cache && (await fs.readFile(file).catch(() => null));
+    if (!bytes) {
+      bytes = await fetchBytes(url, { redirect: 'error' });
+      if (!find(id)) return null;
+      if (policy.get().cache) await save(file, bytes);
+    }
+    const type =
+      bytes[0] === 255
+        ? 'jpeg'
+        : bytes[0] === 137
+          ? 'png'
+          : bytes.toString('ascii', 8, 12) === 'WEBP'
+            ? 'webp'
+            : null;
+    return type ? 'data:image/' + type + ';base64,' + bytes.toString('base64') : null;
+  }
+  const handlers = {
+    list: () => snapshot(),
+    account: accountAction,
+    command,
+    cover,
+    info: async (id) => {
+      const game = find(id);
+      if (!game) unavailable();
+      const info = await exclusive(game.store, (c) => inspect(c, game));
+      game.version = info.version;
+      change();
+      return info;
+    },
+  };
+  for (const [action, handler] of Object.entries(handlers))
+    ipcMain.handle('stores:' + action, async (_event, ...args) => {
+      if (disabled && action !== 'list') unavailable();
+      await init();
+      return handler(...args);
+    });
+  async function launch(game) {
+    await init();
+    const { store: k, key, language } = game.store;
+    check(k);
+    await verifyTarget(game);
+    if (jobs.some((j) => j.entry.id === game.id)) throw Error('Dokończ pobieranie gry.');
+    if (k === 'gog') return [];
+    const online = !!game.firejail?.network;
+    return exclusive(k, async (client) => {
+      if (online && (!client.user || !find(game.id))) unavailable();
+      if (!online && !client.user) return [];
+      const result = JSON.parse(
+        await client.run([
+          'launch',
+          key,
+          '--json',
+          '--no-wine',
+          '--language',
+          language,
+          ...(online ? [] : ['--offline']),
+        ])
+      );
+      if (path.resolve(result.game_directory) !== game.installDir) throw Error('Invalid Epic path');
+      return [...result.game_parameters, ...result.egl_parameters];
+    });
+  }
+  async function removing(game, reuse) {
+    await init();
+    await verifyTarget(game);
+    const { store, key } = game.store;
+    if (busy.has(store) || jobs.some((j) => j.entry.id === game.id)) throw Error('Dokończ pobieranie gry.');
+    await save(archive(game.id), JSON.stringify({ ...game, store: { ...game.store, reuse } }));
+    if (store === 'epic')
+      await exclusive(store, (c) => c.run(['-y', 'uninstall', key, '--keep-files', '--skip-uninstaller']));
+    else await fs.rm(path.join(clients.gog.config, 'heroic_gogdl', 'manifests', key), { force: true });
+  }
+  return {
+    launch,
+    removing,
+    clear: () => Promise.all(names.map(clear)),
+    stop: () => controller?.abort(),
+    busy: () => !!active,
+  };
+}
+module.exports = { registerStores };

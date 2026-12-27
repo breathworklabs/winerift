@@ -23,6 +23,7 @@ function registerLaunch({
   modStore,
   DATA_FILE,
   inspectLaunch,
+  stores,
 }) {
   const launchRoots = new Map();
   const sessions = require('./active-session.cjs');
@@ -216,6 +217,7 @@ function registerLaunch({
       }
       launchRoots.set(game.id, dir);
     }
+    if (game.store) game = { ...game, args: [...(await stores.launch(game)), ...(game.args || [])] };
     const fps = await require('./fps-overlay.cjs').fpsOverlay(game);
     let command,
       args = [],
@@ -376,7 +378,14 @@ function registerLaunch({
         spawn,
         command,
         args,
-        { ...options, detached: true, stdio: [stream ? 'pipe' : 'ignore', log.fd, log.fd] },
+        {
+          ...options,
+          detached: true,
+          stdio: [
+            stream ? 'pipe' : 'ignore',
+            ...(game.store?.store === 'epic' ? ['ignore', 'ignore'] : [log.fd, log.fd]),
+          ],
+        },
         {
           onError: (err) => {
             if (!event.sender.isDestroyed())

@@ -2,6 +2,12 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron')
 app.setDesktopName('wine-game-manager.desktop');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+if (require('../package.json').version.endsWith('-dev') && !app.commandLine.hasSwitch('user-data-dir')) {
+  const profile = path.join(app.getPath('appData'), 'winerift-gog-epic-dev');
+  require('node:fs').mkdirSync(profile, { recursive: true, mode: 0o700 });
+  app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
+}
 // XWayland lets us verify the exact output before a streamed game is allowed to start.
 if (
   process.platform === 'linux' &&
@@ -69,12 +75,13 @@ ipcMain.handle('privacy:get', () => ({ ...policy.get(), root: require('./wizard-
 ipcMain.handle('privacy:save', async (_event, prefs) => {
   const hadCache = policy.get().cache;
   const result = policy.save(prefs);
-  if (hadCache && !result.cache) await steamLibrary.clear();
+  if (hadCache && !result.cache) await Promise.all([steamLibrary.clear(), stores.clear()]);
   if (!result.hltb && steamMetadata) (await steamMetadata).resetMetadataSession();
   return result;
 });
 ipcMain.handle('privacy:clear', async () => {
   await policy.clear();
+  await stores.clear();
   await steamLibrary.clear();
 });
 require('./image-cache-ipc.cjs').registerImageCacheIpc(ipcMain, policy);
@@ -205,6 +212,17 @@ const services = {
   serializeLibrary,
   wizardSessions,
 };
+const stores = require('./store-ipc.cjs').registerStores({
+  ...services,
+  policy,
+  safeStorage: require('electron').safeStorage,
+  verifyGameStopped,
+  notify(library, jobs) {
+    if (desktopWindow && !desktopWindow.isDestroyed())
+      desktopWindow.webContents.send('stores:changed', library, jobs);
+  },
+});
+services.stores = stores;
 require('./installation-ipc.cjs').registerInstallations(services);
 require('./storage.cjs').registerStorage({ ...services, modStore, saves, verifyGameStopped });
 require('./save-ipc.cjs').registerSaves({
@@ -599,6 +617,7 @@ app.whenReady().then(async () => {
     return;
   }
   app.on('before-quit', steamLibrary.cancel);
+  app.on('before-quit', stores.stop);
   app.on('second-instance', (_, argv) => {
     if (streaming.handle(argv)) return;
     openWindow();
