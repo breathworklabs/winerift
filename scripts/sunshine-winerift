@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Enter the host session from Sunshine Flatpak. No game name or command is accepted.
+set -euo pipefail
+umask 077
+case "$1" in
+  start) flag=--winerift-stream ;;
+  stop) flag=--winerift-stream-stop ;;
+  wait) ;;
+  *) exit 2 ;;
+esac
+if [[ -f /.flatpak-info ]]; then
+  exec /usr/bin/flatpak-spawn --host "$HOME/.local/bin/sunshine-winerift" "$1"
+fi
+mkdir -p "$HOME/.cache/winerift"
+exec >>"$HOME/.cache/winerift/sunshine.log" 2>&1
+printf '%s %s\n' "$(date --iso-8601=seconds)" "$1"
+runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/winerift-sunshine"
+mkdir -p "$runtime"
+session=""
+case "$1" in
+  start)
+    "$HOME/.local/bin/winerift-monitor" prepare
+    session=$(tr -d '-' < /proc/sys/kernel/random/uuid)
+    : > "$runtime/$session"
+    printf '%s\n' "$session" > "$runtime/current"
+    ;;
+  wait)
+    # This is the tile's main process. An ordinary Moonlight disconnect leaves it alive.
+    read -r session < "$runtime/current"
+    [[ $session =~ ^[0-9a-f]{32}$ ]] || exit 1
+    while [[ -f "$runtime/$session" && -f "$runtime/current" && $(<"$runtime/current") == "$session" ]]; do
+      sleep 0.4
+    done
+    exit 0
+    ;;
+  stop)
+    if [[ -f "$runtime/current" ]]; then
+      read -r session < "$runtime/current"
+      [[ $session =~ ^[0-9a-f]{32}$ ]] || exit 1
+      rm -f -- "$runtime/$session" "$runtime/current"
+    fi
+    ;;
+esac
+cd "$(dirname "$(readlink -f "$0")")/.."
+# A detached first instance must not keep Sunshine's synchronous prep-cmd waiting.
+exec /usr/bin/setsid --fork /opt/wine-game-manager/wine-game-manager --ozone-platform=x11 "$PWD" "$flag" "--winerift-session=$session" </dev/null

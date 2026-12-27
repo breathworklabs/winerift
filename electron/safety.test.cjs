@@ -172,7 +172,13 @@ test('Proton removal respects other games, private directories, sessions and unk
     );
   }
   const unknown = { id: 'two', launchScript: '/unknown' };
-  await assert.rejects(validateTrashTargets({ ...base, games: [game, unknown] }), /lokalizacje/);
+  await assert.rejects(
+    validateTrashTargets({
+      ...base,
+      games: [game, unknown, { id: 'three', name: 'Legacy Game', executable: '/unknown.exe' }],
+    }),
+    /Katalog instalacji.*\ntwo · Legacy Game$/
+  );
   assert.deepEqual(await validateTrashTargets({ ...base, games: [game, unknown], winePrefix: false }), []);
   await assert.rejects(
     validateTrashTargets({ ...base, userData: path.join(prefix, 'data') }),

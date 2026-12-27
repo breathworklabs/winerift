@@ -3,11 +3,12 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 if (!process.versions.electron) {
+  const flags = require('./smoke-display.cjs')();
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'graphics-smoke-'));
   try {
     const result = require('node:child_process').spawnSync(
       require('electron'),
-      ['--no-sandbox', '--disable-gpu', '--user-data-dir=' + root, __filename],
+      [...flags, '--user-data-dir=' + root, __filename],
       { stdio: 'inherit', timeout: 35000, env: { ...process.env, VITE_DEV_SERVER_URL: '' } }
     );
     if (result.error) throw result.error;

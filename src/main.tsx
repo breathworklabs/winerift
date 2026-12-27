@@ -1,3 +1,7 @@
+import { ShareButton, useSharing } from './StreamSharing';
+import { StreamReceivers } from './StreamReceivers';
+import { RetroidButton, RetroidPanel, retroidMode } from './RetroidPanel';
+import { RetroidPresence, useRetroidConnection } from './RetroidConnection';
 import { DesktopPanel, UpdateToast, GameMenu, useDesktop, type Popup, type MenuAction } from './DesktopTools';
 import type { Game } from './desktop';
 import { Integrations, offline as offlinePrefs, type Preferences } from './Integrations';
@@ -6,21 +10,29 @@ import { LibraryGrid } from './LibraryGrid';
 import { Appearance } from './Appearance';
 import { StoragePanel, GameDiskUsage } from './StoragePanel';
 import { GameMods } from './GameMods';
+import { statisticsGame, reportedBySteam, rankedBySteam } from './catalog/steamTime';
 import { PlayStats } from './PlayStats';
-import { readSort, sortLibrary, type LibrarySort } from './librarySort';
+import { useCatalog } from './catalog/useCatalog';
+import { clearSteamArt } from './catalog/steamArtwork';
+import { CatalogSidebar } from './catalog/Sidebar';
+import { SteamMenu, SteamAccount, steamPrimary } from './catalog/Steam';
+import { SteamDetail, steamTabName, type SteamTab } from './catalog/SteamDetail';
+import { CollectionDialog, type CollectionRequest } from './catalog/Collections';
+import type { Entry, Page, ViewState } from './catalog/types';
 import { LaunchDiagnosis } from './LaunchDiagnosis';
 import { RuntimeManager } from './RuntimeManager';
 import { SaveBackups } from './SaveBackups';
 import { useCoverUpdates } from './useCoverUpdates';
-import { Settings, Star, ChartColumn, Grid3X3 } from 'lucide-react';
+import { Settings, Star, Trash2, FolderPlus } from 'lucide-react';
 import { tr, localizeError } from './i18n';
 import { GameEditor } from './GameEditor';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { readLanguage, translate, type Language } from './i18n';
-import { AddGameWizard } from './AddGameWizard';
+import { AddGameWizard, type InstallerWindowState } from './AddGameWizard';
 import { bindMouseNavigation, type NavigationDirection } from './mouse-back';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import './catalog/catalog.css';
 import type { SteamMatch } from './SteamSearch';
 import { ReShadeStatusBadge } from './components/ReShadeStatusBadge';
 import { ReshadeSettings } from './components/ReshadeSettings';
@@ -28,7 +40,7 @@ import { ProfileRequirements } from './ProfileRequirements';
 
 import { validateLaunchProfile, type LaunchProfile } from './profileTemplates';
 import { GameUpdates } from './GameUpdates';
-import { HowLongToBeat, type HltbMatch } from './HowLongToBeat';
+import { CompletionCard, HowLongToBeat, type HltbMatch } from './HowLongToBeat';
 import { DeleteGameDialog } from './DeleteGameDialog';
 import { ScriptProfilePreview, type ScriptProfile } from './ScriptProfilePreview';
 import { LaunchCheck } from './LaunchCheck';
@@ -71,15 +83,16 @@ function App() {
   const [revision, setRevision] = useState(''),
     [games, setGames] = useState<Game[]>([]),
     [selected, setSelected] = useState<Game | null>(null),
-    [query, setQuery] = useState(''),
     [error, setError] = useState(''),
     [editing, setEditing] = useState(false),
     [steamMessage, setSteamMessage] = useState(''),
     [launching, setLaunching] = useState<
       Record<string, 'starting' | 'running' | 'timerStopped' | 'stopping'>
     >({});
-  const [favoritesOnly, setFavoritesOnly] = useState(false),
-    [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [steamId, setSteamId] = useState<string>();
+  const [steamPopup, setSteamPopup] = useState<{ x: number; y: number; id: string }>();
+  const [collection, setCollection] = useState<CollectionRequest>();
   const [notices, setNotices] = useState<
     Array<{ id: string; title: string; message: string; kind: 'success' | 'error' }>
   >([]);
@@ -94,7 +107,9 @@ function App() {
     id: string | null;
     editing: boolean;
     settings: boolean;
-    favorites: boolean;
+    catalog: ViewState;
+    steamId?: string;
+    scroll: number;
     tab: 'overview' | 'mods' | 'stats' | 'updates' | 'completion' | 'reshade' | 'saves' | 'diagnostics';
   };
   const history = useRef<View[]>([]);
@@ -138,12 +153,19 @@ function App() {
     [logBusy, setLogBusy] = useState(false),
     [timeEditing, setTimeEditing] = useState(false),
     [timeMinutes, setTimeMinutes] = useState('0'),
-    [deleting, setDeleting] = useState(false),
+    [deleting, setDeleting] = useState<Game | null>(null),
     [detailTab, setDetailTab] = useState<
       'overview' | 'mods' | 'stats' | 'updates' | 'completion' | 'reshade' | 'saves' | 'diagnostics'
     >('overview'),
     [profile, setProfile] = useState<ScriptProfile | null>(null);
   const api = window.gameManager;
+  const [retroidDialog, setRetroidDialog] = useState<{ game: Game; copy: boolean }>();
+  const retroidConnection = useRetroidConnection(api?.retroid);
+  const sharing = useSharing(api?.sharing, games, setError);
+  useEffect(
+    () => api?.sharing?.onStarted((id) => setLaunching((prev) => ({ ...prev, [id]: 'running' }))),
+    [api]
+  );
   const [prefs, setPrefs] = useState<Preferences>(offlinePrefs);
   const [root, setRoot] = useState('');
   useEffect(() => {
@@ -156,54 +178,73 @@ function App() {
       .catch((e) => setError(localizeError(e)));
   }, [api]);
 
-  const showStats = !selected && !settingsOpen && detailTab === 'stats';
+  const showStats = !selected && !steamId && !settingsOpen && detailTab === 'stats';
+  const content = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (selected && !editing && !settingsOpen) content.current?.scrollTo(0, 0);
+  }, [selected?.id, editing, settingsOpen]);
   const coverUpdates = useCoverUpdates(
     games,
     api,
-    prefs.news && !selected && !settingsOpen && !showStats,
+    prefs.news && !selected && !steamId && !settingsOpen && !showStats,
     prefs.cache
   );
-  const [sortMode, setSortMode] = useState<LibrarySort>(() =>
-    readSort(localStorage.getItem('wine-library-sort'))
-  );
-  const [launchTimes, setLaunchTimes] = useState<Record<string, number>>({});
-  useEffect(() => {
-    if (!api || sortMode !== 'recent') return;
-    let active = true;
-    api
-      .lastLaunches()
-      .then((times) => {
-        if (active) setLaunchTimes(times);
+  const { status, offline, setTray, offer, setOffer, setAutomatic } = useDesktop(api, games, (id) => {
+    if (!api) return;
+    void api
+      .getLibrary()
+      .then((l) => {
+        const game = l.games.find((g) => g.id === id);
+        if (!game) {
+          setError(tr('Nie znaleziono gry.'));
+          return;
+        }
+        navigate(() => {
+          pick(game);
+          void launch(game);
+        });
       })
-      .catch((e) => {
-        if (active) setError(localizeError(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, sortMode, games, launching]);
-  const [diskSizes, setDiskSizes] = useState<Record<string, number>>({});
+      .catch((e) => setError(localizeError(e)));
+  });
+
+  const catalog = useCatalog({
+    api,
+    games,
+    offline,
+    shared: sharing.ids,
+    launching,
+    updates: coverUpdates,
+    onError: setError,
+    language,
+    inLibrary: !selected && !steamId && !settingsOpen && !showStats,
+  });
+  const steamItem = steamId ? catalog.byId.get(steamId) : undefined;
+  const steamTab: SteamTab =
+    detailTab === 'completion' || detailTab === 'updates' || detailTab === 'stats' || detailTab === 'reshade'
+      ? detailTab
+      : 'overview';
+  function changeSteamTab(tab: SteamTab) {
+    if (tab === steamTab) return;
+    remember();
+    setDetailTab(tab);
+  }
+  const contextEntry = steamPopup && catalog.byId.get(steamPopup.id);
+  const position = useRef<number | null>(null);
+  const activeView = catalog.view;
+  useLayoutEffect(() => {
+    if (position.current !== null) {
+      const top = position.current;
+      position.current = null;
+      content.current?.scrollTo(0, top);
+      // Virtual rows use the measured window width after the first layout.
+      const frame = requestAnimationFrame(() => content.current?.scrollTo(0, top));
+      return () => cancelAnimationFrame(frame);
+    } else if (!editing) content.current?.scrollTo(0, 0);
+  }, [activeView, steamId, selected?.id, settingsOpen, showStats]);
   useEffect(() => {
-    if (!api?.storage || sortMode !== 'disk' || selected || settingsOpen) return;
-    let active = true;
-    void api.storage
-      .summary()
-      .then((rows) => {
-        if (active)
-          setDiskSizes(
-            Object.fromEntries(rows.filter((row) => row.bytes !== null).map((row) => [row.id, row.bytes!]))
-          );
-      })
-      .catch((e) => {
-        if (active) setError(localizeError(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, games, sortMode, selected, settingsOpen]);
-  const ordered = sortLibrary(games, sortMode, launchTimes, coverUpdates, diskSizes);
-  const matches = ordered.filter((g) => g.name.toLowerCase().includes(query.toLowerCase()));
-  const visibleGames = matches.filter((g) => !favoritesOnly || g.favorite);
+    if (steamId && !steamItem) setSteamId(undefined);
+    if (steamPopup && !contextEntry) setSteamPopup(undefined);
+  }, [steamItem, steamId, steamPopup, contextEntry]);
   const current = selected ? (games.find((g) => g.id === selected.id) ?? selected) : null;
   const [storageRevision, setStorageRevision] = useState(0);
   const [modRevision, setModRevision] = useState(0);
@@ -257,7 +298,7 @@ function App() {
     leaveDialog.current?.showModal();
   }
   useEffect(() => {
-    if (!dirty || wizardOpen || leave || saving) return;
+    if (!dirty || wizardOpen || deleting || retroidDialog || leave || saving) return;
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
@@ -272,7 +313,9 @@ function App() {
       id: selected?.id ?? null,
       editing,
       settings: settingsOpen,
-      favorites: favoritesOnly,
+      catalog: activeView,
+      steamId,
+      scroll: content.current?.scrollTop || 0,
       tab: detailTab,
     };
   }
@@ -284,7 +327,16 @@ function App() {
   }
   function restoreView(view: View) {
     setSettingsOpen(view.settings);
-    setFavoritesOnly(view.favorites);
+    position.current = view.scroll;
+    catalog.change({
+      ...view.catalog,
+      page:
+        view.catalog.page.startsWith('collection-') &&
+        !catalog.shelves.collections.some((c) => c.id === view.catalog.page)
+          ? 'all'
+          : view.catalog.page,
+    });
+    setSteamId(view.steamId && catalog.byId.has(view.steamId) ? view.steamId : undefined);
     setDetailTab(view.tab);
     setSelected(view.id ? (games.find((g) => g.id === view.id) ?? null) : null);
     setEditing(view.id ? view.editing : false);
@@ -309,9 +361,22 @@ function App() {
   }
   const navigationRef = useRef<(direction: NavigationDirection) => void>(() => {});
   navigationRef.current = (direction) => {
+    const retroid = document.querySelector<HTMLDialogElement>('.retroid-panel[open]');
+    if (retroid) {
+      if (direction === 'back') retroid.requestClose();
+      return;
+    }
+    if (collection || catalog.filtersOpen) {
+      if (direction === 'back') {
+        setCollection(undefined);
+        catalog.setFiltersOpen(false);
+      }
+      return;
+    }
     if (wizardOpen) return;
     if (deleting) {
-      if (direction === 'back') setDeleting(false);
+      if (direction === 'back')
+        content.current?.querySelector<HTMLDialogElement>('.delete-dialog')?.requestClose();
       return;
     }
     navigate(direction === 'back' ? back : forward);
@@ -372,14 +437,45 @@ function App() {
     }
     setWizardOpen(true);
   }
-  function library(favorites = false) {
-    if (settingsOpen || selected || showStats || favoritesOnly !== favorites) remember();
+  function library(page: Page = 'all') {
+    if (settingsOpen || selected || steamId || showStats || activeView.page !== page) remember();
     setDetailTab('overview');
     setSettingsOpen(false);
-    setFavoritesOnly(favorites);
+    setSteamId(undefined);
+    if (activeView.page !== page) {
+      const filters = { ...activeView.filters };
+      if (page === 'steam' || page === 'wine') delete filters.source;
+      const quick = page === 'wine' && activeView.quick === 'updates' ? 'all' : activeView.quick;
+      catalog.change({ page, filters, quick });
+    } else content.current?.scrollTo(0, 0);
     setSelected(null);
     setEditing(false);
     setError('');
+  }
+  function chooseEntry(entry: Entry) {
+    navigate(() => {
+      if (entry.game) {
+        pick(entry.game);
+        return;
+      }
+      if (steamId !== entry.id || settingsOpen) remember();
+      setSettingsOpen(false);
+      setSelected(null);
+      setEditing(false);
+      setDetailTab('overview');
+      setSteamId(entry.id);
+      setError('');
+    });
+  }
+  function playEntry(entry: Entry) {
+    if (entry.game) {
+      void launch(entry.game);
+      return;
+    }
+    if (entry.steam.tracking) return;
+    const { action } = steamPrimary(entry.steam);
+    if (action === 'scan') void catalog.steam.scan();
+    else void catalog.steam.run(entry.steam.appId, action);
   }
   async function showSavedGame(id: string) {
     if (!api) return;
@@ -393,7 +489,7 @@ function App() {
       setGames(latest.games);
       setRevision(latest.revision);
       setSavedGameId('');
-      setQuery('');
+      catalog.change({ query: '', page: 'all', filters: {}, quick: 'all' });
       pick(game);
       notify('added', tr('Gra została dodana do biblioteki.'), game.name);
     } catch (reason) {
@@ -502,7 +598,14 @@ function App() {
     games,
     prefs,
     current?.id,
-    JSON.stringify([matches.map((g) => g.id), favoritesOnly, settingsOpen, showStats])
+    JSON.stringify([
+      catalog.rows.map((g) => g.id),
+      activeView.size,
+      activeView.mode,
+      steamId,
+      settingsOpen,
+      showStats,
+    ])
   );
   async function act(fn: () => Promise<unknown>) {
     try {
@@ -962,6 +1065,7 @@ function App() {
   }, [prefs.hltb, selected?.id, editing, current?.hltb?.id]);
 
   const pick = (g: Game) => {
+    setSteamId(undefined);
     setSettingsOpen(false);
     setDetailTab('overview');
     setProfile(null);
@@ -974,23 +1078,6 @@ function App() {
     setError('');
   };
   const [popup, setPopup] = useState<Popup>();
-  const { status, offline, setTray, offer, setOffer, setAutomatic } = useDesktop(api, games, (id) => {
-    if (!api) return;
-    void api
-      .getLibrary()
-      .then((l) => {
-        const game = l.games.find((g) => g.id === id);
-        if (!game) {
-          setError(tr('Nie znaleziono gry.'));
-          return;
-        }
-        navigate(() => {
-          pick(game);
-          void launch(game);
-        });
-      })
-      .catch((e) => setError(localizeError(e)));
-  });
   function command(game: Game, action: MenuAction) {
     if (action === 'gameDir' || action === 'prefixDir' || action === 'saveDir' || action === 'logDir') {
       void api?.tools.folder(game.id, action).catch((e) => setError(localizeError(e)));
@@ -1005,8 +1092,21 @@ function App() {
         .catch((e) => setError(localizeError(e)));
       return;
     }
+    if (action === 'collection') {
+      setCollection({ entryId: game.id });
+      return;
+    }
     if (action === 'favorite') {
       void toggleFavorite(game);
+      return;
+    }
+    if (action === 'copyRetroid') {
+      setRetroidDialog({ game, copy: true });
+      return;
+    }
+    if (action === 'remove') {
+      if (game.id === selected?.id) navigate(() => setDeleting(game));
+      else setDeleting(game);
       return;
     }
     navigate(() => {
@@ -1020,6 +1120,17 @@ function App() {
     <main
       className="app-shell"
       onContextMenu={(event) => {
+        const steamEl = (event.target as Element).closest<HTMLElement>('[data-steam]');
+        if (steamEl) {
+          event.preventDefault();
+          const box = steamEl.getBoundingClientRect();
+          setSteamPopup({
+            id: 'steam:' + steamEl.dataset.steam,
+            x: event.clientX || box.left,
+            y: event.clientY || box.top,
+          });
+          return;
+        }
         const el = (event.target as Element).closest<HTMLElement>('[data-art]');
         const game = games.find((g) => g.id === el?.dataset.art);
         if (!game || !el) return;
@@ -1028,12 +1139,44 @@ function App() {
         setPopup({ game, x: event.clientX || box.left, y: event.clientY || box.top });
       }}
     >
+      {collection && (
+        <CollectionDialog request={collection} close={() => setCollection(undefined)} catalog={catalog} />
+      )}
+      {steamPopup && contextEntry?.steam && (
+        <SteamMenu
+          entry={contextEntry}
+          catalog={catalog}
+          point={steamPopup}
+          pick={() => chooseEntry(contextEntry)}
+          collect={() => setCollection({ entryId: contextEntry.id })}
+          close={() => setSteamPopup(undefined)}
+        />
+      )}
+      {catalog.steam.message && (
+        <div className="steam-notice" role="status">
+          {catalog.steam.message}
+        </div>
+      )}
       {popup && (
         <GameMenu
           popup={popup}
           close={() => setPopup(undefined)}
           select={(action) => command(popup.game, action)}
-          locked={!!launching[popup.game.id] || !!offline[popup.game.id]}
+          running={!!launching[popup.game.id]}
+          offline={!!offline[popup.game.id]}
+          canCopyToRetroid={!!api?.retroid && retroidMode(popup.game) === 'copy'}
+        />
+      )}
+      {api?.retroid && retroidDialog && (
+        <RetroidPanel
+          game={retroidDialog.game}
+          copy={retroidDialog.copy}
+          api={api.retroid}
+          connection={retroidConnection}
+          language={language}
+          running={!!launching[retroidDialog.game.id]}
+          onClose={() => setRetroidDialog(undefined)}
+          refresh={refresh}
         />
       )}
       {api?.portable && (
@@ -1194,88 +1337,37 @@ function App() {
             <small>{t('collection')}</small>
           </div>
         </div>
-        <button className="nav-all" onClick={() => navigate(() => library(false))}>
-          <Grid3X3 size={16} aria-hidden />
-          {t('library')}
-          <span>{games.length}</span>
-        </button>
-        <button
-          className={`nav-favorites ${favoritesOnly && !selected ? 'active' : ''}`}
-          onClick={() => navigate(() => library(true))}
-        >
-          <Star size={16} aria-hidden />
-          {t('favorites')}
-          <span>{games.filter((g) => g.favorite).length}</span>
-        </button>
-        <button
-          className={`nav-favorites nav-stats ${showStats ? 'active' : ''}`}
-          aria-current={showStats ? 'page' : undefined}
-          onClick={() =>
+        <CatalogSidebar
+          catalog={catalog}
+          language={language}
+          images={prefs.images}
+          cache={prefs.cache}
+          selectedId={steamId || current?.id}
+          stats={showStats}
+          settings={settingsOpen}
+          artwork={artwork}
+          localCovers={localCovers}
+          go={(page) => navigate(() => library(page))}
+          showStats={() =>
             navigate(() => {
               if (showStats) return;
               remember();
               setSelected(null);
+              setSteamId(undefined);
               setEditing(false);
               setSettingsOpen(false);
-              setFavoritesOnly(false);
               setDetailTab('stats');
               setError('');
             })
           }
-        >
-          <ChartColumn size={16} aria-hidden />
-          {tr('Statystyki')}
-        </button>
-        <div className="sidebar-heading">
-          {t('yourGames')}{' '}
-          <button
-            title={tr('Dodaj grę')}
-            onClick={() =>
-              navigate(() => {
-                if (editing) setSelected(current);
-                void addGame();
-              })
-            }
-          >
-            ＋
-          </button>
-        </div>
-        <input
-          className="sidebar-search"
-          placeholder={t('search')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          choose={chooseEntry}
+          add={() =>
+            navigate(() => {
+              void addGame();
+            })
+          }
+          collect={setCollection}
         />
-        <div className="game-list">
-          {matches.map((g) => (
-            <button
-              key={g.id}
-              data-art={g.id}
-              title={offline[g.id]}
-              className={`game-row ${offline[g.id] ? 'unavailable' : ''} ${current?.id === g.id ? 'active' : ''} ${g.favorite ? 'game-row-favorite' : ''}`}
-              onClick={() => navigate(() => pick(g))}
-            >
-              {artwork(g, 'headerImage') ? (
-                <img
-                  className={localCovers['logo:' + g.id] ? 'local-logo' : undefined}
-                  src={artwork(g, 'headerImage')}
-                  alt=""
-                />
-              ) : (
-                <span className="mini-placeholder">🎮</span>
-              )}
-              <span className="game-row-name">
-                {offline[g.id] ? '⚠ ' : ''}
-                {g.name}
-              </span>
-              {g.favorite && (
-                <span className="game-row-star" aria-label={tr('Ulubiona')}>
-                  ★
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
         <div className="import-area">
           <button className="import" disabled={importBusy} onClick={importGames}>
             {importBusy ? tr('◌　Importowanie…') : `＋　${t('importGames')}`}
@@ -1296,7 +1388,7 @@ function App() {
           </button>
         </div>
       </aside>
-      <section className="content">
+      <section className="content" ref={content}>
         {current && !editing && !settingsOpen && detailTab !== 'mods' && pendingSaves && (
           <div className="session-warning" role="status">
             {tr('Zapisy w sesji modów różnią się od zapisów gry. Sprawdź je w zakładce Mody.')}
@@ -1354,8 +1446,12 @@ function App() {
             <button
               type="button"
               className="breadcrumb-link"
-              onClick={() => navigate(() => library(false))}
-              aria-current={!settingsOpen && !selected && !showStats && !favoritesOnly ? 'page' : undefined}
+              onClick={() => navigate(() => library())}
+              aria-current={
+                !settingsOpen && !selected && !showStats && !steamId && activeView.page === 'all'
+                  ? 'page'
+                  : undefined
+              }
             >
               {t('library')}
             </button>
@@ -1366,6 +1462,38 @@ function App() {
                 </span>
                 <span className="breadcrumb-current" aria-current="page">
                   {t('settings')}
+                </span>
+              </>
+            ) : steamItem ? (
+              <>
+                <span className="breadcrumb-separator" aria-hidden>
+                  /
+                </span>
+                {activeView.page !== 'all' && (
+                  <>
+                    <button className="breadcrumb-link" onClick={() => library(activeView.page)}>
+                      {catalog.pageName}
+                    </button>
+                    <span className="breadcrumb-separator" aria-hidden>
+                      /
+                    </span>
+                  </>
+                )}
+                {steamTab !== 'overview' && (
+                  <>
+                    <button
+                      className="breadcrumb-link breadcrumb-game"
+                      onClick={() => changeSteamTab('overview')}
+                    >
+                      {steamItem.name}
+                    </button>
+                    <span className="breadcrumb-separator" aria-hidden>
+                      /
+                    </span>
+                  </>
+                )}
+                <span className="breadcrumb-current" aria-current="page">
+                  {steamTab === 'overview' ? steamItem.name : steamTabName(steamTab)}
                 </span>
               </>
             ) : selected ? (
@@ -1425,18 +1553,24 @@ function App() {
                 </span>
                 <span aria-current="page">{tr('Statystyki')}</span>
               </>
-            ) : favoritesOnly ? (
+            ) : activeView.page !== 'all' ? (
               <>
                 <span className="breadcrumb-separator" aria-hidden="true">
                   /
                 </span>
                 <span className="breadcrumb-current" aria-current="page">
-                  {t('favorites')}
+                  {catalog.pageName}
                 </span>
               </>
             ) : null}
           </nav>
           <div className="top-spacer" />
+          <div className="device-actions">
+            {api?.sharing && <StreamReceivers receivers={sharing.receivers} />}
+            {api?.retroid && (
+              <RetroidPresence api={api.retroid} connection={retroidConnection} language={language} />
+            )}
+          </div>
         </div>
         {savedGameId && refreshFailure && (
           <div className="error global-error" role="alert">
@@ -1457,8 +1591,15 @@ function App() {
             artStatus={artStatus}
             api={api.privacy}
             value={prefs}
-            change={setPrefs}
-            clear={clearArt}
+            change={(prefs) => {
+              setPrefs(prefs);
+              void catalog.steam.scan();
+            }}
+            clear={() => {
+              clearArt();
+              clearSteamArt();
+              void catalog.steam.scan();
+            }}
           />
         )}
         {settingsOpen ? (
@@ -1473,10 +1614,18 @@ function App() {
                 artStatus={artStatus}
                 api={api.privacy}
                 value={prefs}
-                change={setPrefs}
-                clear={clearArt}
+                change={(prefs) => {
+                  setPrefs(prefs);
+                  void catalog.steam.scan();
+                }}
+                clear={() => {
+                  clearArt();
+                  clearSteamArt();
+                  void catalog.steam.scan();
+                }}
               />
             )}
+            <SteamAccount catalog={catalog} settings />
             {api?.tools && (
               <DesktopPanel
                 api={api.tools}
@@ -1489,7 +1638,13 @@ function App() {
                 setOffer={setOffer}
               />
             )}
-            <Appearance {...{ theme, setTheme, language, setLanguage }} />
+            <Appearance
+              {...{ theme, setTheme, language }}
+              setLanguage={(value) => {
+                localStorage.setItem('wine-library-language', value);
+                setLanguage(value);
+              }}
+            />
             {api && (
               <RuntimeManager
                 api={api.runtimes}
@@ -1526,35 +1681,46 @@ function App() {
         ) : showStats ? (
           <div className="library-view">
             <PlayStats
-              games={games}
+              games={catalog.entries.map(statisticsGame)}
+              steamSeconds={reportedBySteam(catalog.entries)}
+              steamRanking={rankedBySteam(catalog.entries)}
               language={language}
               onGame={(id) => {
-                const game = games.find((g) => g.id === id);
-                if (game) {
-                  pick(game);
+                const entry = catalog.byId.get(id);
+                if (entry?.steam) {
+                  chooseEntry(entry);
+                  setDetailTab('stats');
+                } else if (entry?.game) {
+                  pick(entry.game);
                   setDetailTab('stats');
                 }
               }}
             />
           </div>
+        ) : steamItem?.steam && api ? (
+          <SteamDetail
+            key={steamItem.id}
+            sharing={sharing}
+            api={api}
+            catalog={catalog}
+            entry={steamItem}
+            prefs={prefs}
+            tab={steamTab}
+            change={changeSteamTab}
+            onError={setError}
+            collect={() => setCollection({ entryId: steamItem.id })}
+          />
         ) : !selected ? (
           <LibraryGrid
-            offline={offline}
-            {...{
-              api,
-              games,
-              visibleGames,
-              favoritesOnly,
-              language,
-              diskSizes,
-              sortMode,
-              setSortMode,
-              launching,
-              coverUpdates,
-              artwork,
-              localCovers,
-            }}
-            pick={(game) => navigate(() => pick(game))}
+            catalog={catalog}
+            api={api}
+            language={language}
+            artwork={artwork}
+            localCovers={localCovers}
+            images={prefs.images}
+            cache={prefs.cache}
+            pick={chooseEntry}
+            play={playEntry}
             addGame={() =>
               navigate(() => {
                 void addGame();
@@ -1677,18 +1843,48 @@ function App() {
                 </button>
               )}
               <div className="game-actions">
+                {api?.sharing && current && (current.executable || current.launchScript) && (
+                  <ShareButton game={current} sharing={sharing} language={language} />
+                )}
+                {api?.retroid && current && retroidMode(current) && (
+                  <RetroidButton
+                    game={current}
+                    language={language}
+                    running={!!launching[current.id]}
+                    onOpen={() => setRetroidDialog({ game: current, copy: false })}
+                  />
+                )}
+                <button
+                  className="collection-button secondary"
+                  onClick={() => setCollection({ entryId: selected.id })}
+                  title={tr('Dodaj do kolekcji')}
+                >
+                  <FolderPlus size={16} />
+                  <span>{tr('Kolekcje')}</span>
+                </button>
                 <button
                   className="favorite-button"
+                  title={selected.favorite ? tr('W ulubionych') : tr('Dodaj do ulubionych')}
+                  aria-label={selected.favorite ? tr('W ulubionych') : tr('Dodaj do ulubionych')}
                   disabled={favoriteBusy}
                   aria-pressed={!!selected.favorite}
                   onClick={() => toggleFavorite(selected)}
                 >
                   <Star size={16} fill={selected.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
-                  {selected.favorite ? tr('W ulubionych') : tr('Dodaj do ulubionych')}
+                  <span>{selected.favorite ? tr('W ulubionych') : tr('Dodaj do ulubionych')}</span>
                 </button>
                 <button className="icon-button" onClick={openEdit}>
                   <Settings size={16} aria-hidden="true" />
                   {tr('Ustawienia')}
+                </button>
+                <button
+                  className="remove-game"
+                  aria-haspopup="dialog"
+                  disabled={!!launching[selected.id]}
+                  onClick={() => setDeleting(current ?? selected)}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  {tr('Usuń grę')}
                 </button>
               </div>
             </div>
@@ -1790,32 +1986,17 @@ function App() {
                         <strong>{current?.installedVersion || tr('Nie ustalono')}</strong>
                         <span>{tr('Aktualizacje i wersja')}　↗</span>
                       </button>
-                      <button
-                        className="overview-card"
+                      <CompletionCard
+                        match={current?.hltb}
+                        lookup={{
+                          loading: prefs.hltb && hltbLoading === selected.id,
+                          items: prefs.hltb && hltbUnavailable === selected.id ? [] : undefined,
+                        }}
                         onClick={() => {
                           remember();
                           setDetailTab('completion');
                         }}
-                      >
-                        <span className="overview-icon">◴</span>
-                        <small>{tr('CZAS UKOŃCZENIA')}</small>
-                        <strong>
-                          {current?.hltb?.mainStoryHours
-                            ? `${current.hltb.mainStoryHours} ${tr('godz.')} · ${tr('fabuła')}`
-                            : current?.hltb?.mainExtraHours
-                              ? `${current.hltb.mainExtraHours} ${tr('godz.')} · ${tr('z dodatkami')}`
-                              : current?.hltb?.completionistHours
-                                ? `${current.hltb.completionistHours} ${tr('godz.')} · 100%`
-                                : prefs.hltb && hltbLoading === selected.id
-                                  ? tr('Wyszukiwanie…')
-                                  : prefs.hltb && hltbUnavailable === selected.id
-                                    ? tr('Sprawdź dopasowanie')
-                                    : current?.hltb
-                                      ? tr('Brak czasu w serwisie')
-                                      : tr('Brak danych')}
-                        </strong>
-                        <span>HowLongToBeat　↗</span>
-                      </button>
+                      />
                       <button
                         className="overview-card"
                         onClick={() => {
@@ -1859,7 +2040,7 @@ function App() {
                     {api?.storage && (
                       <GameDiskUsage
                         key={selected.id}
-                        api={api.storage}
+                        read={api.storage.game}
                         id={selected.id}
                         language={language}
                       />
@@ -2065,9 +2246,6 @@ function App() {
                 <button className="side-link" onClick={openEdit}>
                   {tr('Konfiguracja gry')} <span>›</span>
                 </button>
-                <button className="side-link muted" onClick={() => setDeleting(true)}>
-                  {tr('Usuń grę')} <span>›</span>
-                </button>
               </div>
             </div>
           </div>
@@ -2088,8 +2266,11 @@ function App() {
             onChooseExecutable={async () => (await api.chooseExecutable()) ?? undefined}
             onChooseDirectory={async () => (await api.chooseWizardDirectory()) ?? undefined}
             onStopInstaller={() => api.stopInstaller()}
-            onInstall={async (config, report) => {
+            onShowInstaller={() => api.showInstaller()}
+            onInstall={async (config, report, reportWindow) => {
               let installing = false;
+              let windowState: InstallerWindowState = 'waiting';
+              let closing = false;
               report(
                 'prefix',
                 'running',
@@ -2099,9 +2280,16 @@ function App() {
               );
               const off = api.onInstallerStage((stage) => {
                 if (typeof stage === 'object') {
+                  if ('window' in stage) {
+                    windowState = stage.window;
+                    if (!closing) reportWindow(windowState);
+                    return;
+                  }
+                  closing = stage.helpers;
+                  reportWindow(closing ? 'closing' : windowState);
                   const message = stage.helpers
                     ? tr('Oczekiwanie na zamknięcie usług Wine')
-                    : tr('Instalator czeka na zakończenie procesów');
+                    : tr('Aktywne procesy instalatora');
                   report('install', 'running', message + ' — ' + stage.processes);
                   return;
                 }
@@ -2168,19 +2356,22 @@ function App() {
             }}
           />
         )}
-        {selected && deleting && (
+        {deleting && (
           <DeleteGameDialog
-            key={selected.id}
-            game={current ?? selected}
-            onClose={() => setDeleting(false)}
+            key={deleting.id}
+            game={deleting}
+            onClose={() => setDeleting(null)}
             onDelete={async (request) => {
               if (!api) throw new Error(tr('Aplikacja jest niedostępna.'));
               const result = await api.deleteGame(request);
               if (result.cancelled) return;
               if (result.removed) {
-                setDeleting(false);
-                setSelected(null);
-                await refresh();
+                setDeleting(null);
+                if (request.id === selected?.id) {
+                  setEditing(false);
+                  setSelected(null);
+                }
+                await refresh().catch((e) => setError(localizeError(e)));
               }
             }}
           />

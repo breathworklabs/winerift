@@ -15,9 +15,9 @@
     "package:linux": "npm run build && bash scripts/package-linux.sh",
     "package:preview": "WINERIFT_PREVIEW=1 npm run package:linux",
     "sign:release": "bash scripts/sign-release.sh",
-    "lint": "eslint electron src scripts tests vite.config.ts eslint.config.js",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"electron/**/*.cjs\" \"tests/**/*.mjs\" \"scripts/**/*.cjs\" vite.config.ts eslint.config.js",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"electron/**/*.cjs\" \"tests/**/*.mjs\" \"scripts/**/*.cjs\" vite.config.ts eslint.config.js"
+    "lint": "eslint electron steam-service src scripts tests vite.config.ts eslint.config.js",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"electron/**/*.cjs\" \"steam-service/**/*.cjs\" \"tests/**/*.mjs\" \"scripts/**/*.cjs\" vite.config.ts eslint.config.js",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"electron/**/*.cjs\" \"steam-service/**/*.cjs\" \"tests/**/*.mjs\" \"scripts/**/*.cjs\" vite.config.ts eslint.config.js"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

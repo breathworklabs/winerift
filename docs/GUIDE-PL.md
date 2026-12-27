@@ -6,6 +6,10 @@ Lokalna aplikacja Electron, React i TypeScript do uruchamiania gier Wine i Firej
 
 Kod projektu udostępniany jest na [licencji MIT](../LICENSE). [Informacje o zależnościach](../THIRD_PARTY_NOTICES.txt) można odtworzyć poleceniem `node scripts/notices.cjs`. Do uruchomienia narzędzi użyj Node.js 24 i `npm ci`. W razie potrzeby zainstaluj binaria Electrona poleceniem `npx --no-install install-electron`.
 
+## Biblioteka Steam
+
+W sekcji **Źródła** wybierz **Steam**. W jednej bibliotece możesz też przeglądać lokalne gry WineRift i Steam, dodawać je do kolekcji i filtrować. [Instrukcja Steam](STEAM.md) opisuje podłączanie konta, dwa sposoby uruchamiania, pomiar czasu, ReShade i Retroida.
+
 ## Skróty, diagnostyka i aktualizacje
 
 Kliknij prawym przyciskiem okładkę lub nazwę gry na pasku bocznym. Z menu możesz uruchomić grę, przejść do konfiguracji lub zapisów, zmienić ulubione oraz utworzyć skrót na pulpicie albo w menu aplikacji. Skrót uruchamia grę z bieżącą konfiguracją WineRift. Na GNOME może być konieczne wybranie **Zezwól na uruchamianie**. Po przeniesieniu AppImage lub zmianie nazwy gry ponownie wybierz utworzenie skrótu. WineRift aktualizuje własne skróty i chroni ręczne poprawki. Przy starszych skrótach bez sumy kontrolnej może poprosić o potwierdzenie.
@@ -54,6 +58,16 @@ Czas gry jest oszacowaniem na podstawie grupy procesów i może być niepełny, 
 
 Po włączeniu okładek i pamięci podręcznej grafiki powiązanych gier Steam są zapisywane lokalnie w katalogu `image-cache` danych aplikacji; po pierwszym pobraniu mogą być wyświetlane bez dostępu do sieci.
 
+## Dodawanie gry
+
+Wybierz **Dodaj grę**, a następnie **Instalator EXE** lub **Istniejąca gra**. Wybierz plik albo wklej jego ścieżkę. WineRift podpowie nazwę gry na podstawie folderu lub nazwy pliku. Wpisaną przez Ciebie nazwę zachowa nawet po zmianie EXE. Przycisk **Użyj wykrytej nazwy** przywraca podpowiedź. Jeśli nazwy nie da się ustalić, wpisz ją przed rozpoczęciem instalacji.
+
+### Okno instalatora
+
+Po przygotowaniu środowiska WineRift czeka na okno instalatora. Gdy zostaniesz w kreatorze, instalator pojawi się nad nim. Jeśli okno zniknie za innym programem lub je zminimalizujesz, kliknij **Pokaż instalator**. Przycisk przywołuje też bieżące pytanie instalatora, na przykład wybór języka.
+
+Wykrywanie okien wymaga X11 lub XWayland oraz programów `wmctrl`, `xprop` i `xwininfo`. Jeśli wykrywanie jest niedostępne, przełącz okna skrótem **Alt + Tab**.
+
 ## Powrót do instalacji po restarcie
 
 Otwórz **Dodaj grę → Niedokończone instalacje → Wznów**. Sprawdź proponowany plik EXE i wybierz **Dodaj grę**. Kreator użyje przygotowanego prefixu. Po zapisie otworzy kartę gry. Jeśli odświeżenie widoku się nie powiedzie, kliknij **Odśwież bibliotekę**.
@@ -80,7 +94,9 @@ Karta gry pokazuje stan zaznaczonych składników. DXVK i ReShade mają osobną 
 
 ## Usuwanie gry
 
-Na karcie gry wybierz **Usuń grę**. Domyślnie usuwasz tylko wpis z biblioteki. Zaznacz katalog gry lub prefix Wine albo Proton, jeśli chcesz przenieść go do systemowego kosza. Sprawdź lokalizację zapisów gry i pliku EXE, ponieważ mogą znajdować się wewnątrz prefixu. Jeśli wybrany katalog zawiera drugi widoczny w oknie, zaznacz oba. Menedżer przeniesie wspólny katalog nadrzędny jeden raz.
+Na karcie gry kliknij **Usuń grę** obok **Ustawień**. Możesz też kliknąć prawym przyciskiem myszy okładkę lub nazwę gry na pasku bocznym i wybrać **Usuń grę**. Otworzy się okno z nazwą gry i opcjami usuwania.
+
+Domyślnie usuwasz tylko wpis z biblioteki. Zaznacz katalog gry lub prefix Wine albo Proton, jeśli chcesz przenieść go do systemowego kosza. Sprawdź lokalizację zapisów gry i pliku EXE, ponieważ mogą znajdować się wewnątrz prefixu. Jeśli wybrany katalog zawiera drugi widoczny w oknie, zaznacz oba. Menedżer przeniesie wspólny katalog nadrzędny jeden raz.
 
 Zamknij gry, Wine, Proton i Firejail przed przenoszeniem plików. Menedżer blokuje przenoszenie, gdy ścieżki innych gier są współdzielone lub nie można potwierdzić ich położenia. Przywracanie plików z kosza w Nemo nie przywraca wpisu w bibliotece.
 
@@ -107,6 +123,84 @@ Manor Lords i Disciples: Domination mają osobne pliki wersji. ENDLESS Legend 2 
 Lista w kreatorze pokazuje wspólne środowiska z systemu, /opt i bibliotek Steam. Przy dodawaniu gry kreator pomija prywatne kopie środowisk z katalogów innych gier. Już zapisane gry zachowują swoje ścieżki. Przy wznawianiu instalacji aplikacja nadal sprawdza dostępność wcześniej wybranej kopii.
 
 Przy zamknięciu gry z Protonem w ciągu 15 sekund aplikacja sprawdza log pod kątem błędu ładowania biblioteki klienta Steam i braku miejsca. W razie wykrycia jednego z tych błędów pomija zapis czasu sesji.
+
+## Retroid Pocket 6 przez USB i Wi-Fi
+
+W prawym górnym rogu biblioteki widzisz wykrytą konsolę i aktywne połączenia. W bibliotece na RP6 przy zegarze pojawia się wskaźnik połączenia z PC. Po rozłączeniu jego zmiana może potrwać kilkanaście sekund.
+
+1. Zainstaluj WineRift Android w wersji debug, a na PC narzędzie z projektu Android (`./scripts/install-cli.sh`). Do pierwszego połączenia włącz debugowanie USB i zaakceptuj komputer na konsoli.
+2. Kliknij wskaźnik Retroida na PC i wybierz **Sparuj Wi-Fi**. Gdy zapali się zielony wskaźnik Wi-Fi, możesz odłączyć USB. Połączenie działa w tej samej sieci lokalnej, przy otwartej bibliotece i włączonym ekranie RP6. Debugowanie bezprzewodowe pozostaje wyłączone.
+3. Zamknij grę na obu urządzeniach. W szczegółach gry na PC otwórz **Retroid** obok przycisku ulubionych. Jeśli oba połączenia są aktywne, możesz wybrać **USB** lub **Wi-Fi**. Po zmianie połączenia ponownie porównaj zapisy.
+4. Żeby cofnąć dostęp, wybierz wskaźnik PC na konsoli i **Usuń parowanie**. Opcja **Zapomnij** na PC usuwa lokalne dane połączenia. Plik `retroid-sync/wifi-pair.json` jest prywatny i nie powinien być udostępniany.
+
+Do przesyłania gier, zmian nośnika i pobierania raportów potrzebujesz USB. Synchronizacja zapisów i czasu gry działa także przez Wi-Fi.
+
+### Kopiowanie z PC
+
+1. Kliknij prawym przyciskiem okładkę lub tytuł w lewym menu i wybierz **Kopiuj na Retroida**. Możesz podłączyć kabel USB już po otwarciu okna.
+2. Sprawdź rozmiar gry i wolne miejsce. Wybierz **Pamięć wewnętrzna** lub **Karta SD**. Rozwiń **Pliki z PC**, żeby sprawdzić katalog i plik EXE. Jeśli WineRift wykryje lokalny ReShade x64, możesz dołączyć preset.
+3. Potwierdź przyciskiem **Kopiuj na Retroida**. Po przerwaniu połączenia ponów kopiowanie na ten sam nośnik. WineRift sprawdzi przesłane pliki i wznowi transfer. Oryginał zostaje na PC. Gdy gra jest już zainstalowana, panel oferuje **Aktualizuj grę**.
+4. Wybierz **Synchronizuj**, jeśli chcesz osobno porównać zapisy i czas gry.
+
+WineRift obsługuje wpisy z EXE i rozpoznane skrypty Wine lub Proton z jednoznaczną ścieżką do gry. Kopiuje pliki gry dla Windows. Nie uruchamia skryptu i nie przenosi środowiska PC. Weryfikacja plików nie gwarantuje uruchomienia gry na Androidzie.
+
+### Zarządzanie kopią na konsoli
+
+- **Przenieś grę** przenosi istniejącą instalację między nośnikami konsoli. Po weryfikacji uruchom grę z nowego miejsca, sprawdź zapisy, wyjdź i odśwież panel PC. Dopiero wtedy można potwierdzić usunięcie poprzedniej kopii.
+- **Synchronizuj** pokazuje zapis z PC i RP6, daty, rozmiary, skróty SHA-256 oraz nowe sesje. Przy konflikcie domyślne jest **Pomiń**. Strzałka wskazuje kierunek zapisu. Aby połączyć wyłącznie czas gry, pozostaw wszystkie różne pliki na **Pomiń** i naciśnij **Zastosuj synchronizację**. Ponowna synchronizacja nie dodaje ponownie znanych sesji.
+- Na RP6 **X** otwiera ustawienia gry, a **Y** listę sesji. Wybierz sesję, aby zobaczyć szczegóły i zdarzenia lub zapisać ZIP na konsoli.
+- **Pobierz raport** pobiera logi ostatniej sesji do katalogu `retroid-reports` obok biblioteki. Przejrzyj je przed udostępnieniem. Mogą zawierać ścieżki i dane z gry.
+
+W **FF Resonance** opcja **Retroid → Synchronizuj** porównuje czas gry i numerowane zapisy postępu `GameSaveData<numer>.sav` z jednego konta Steam. Ustawienia grafiki i sterowania pozostają osobne. Jeśli na RP6 brakuje profilu Wine, pierwsze porównanie wykonaj przez USB. Kolejne mogą działać przez Wi-Fi. Różne konta lub kilka profili wstrzymują kopiowanie. Dla istniejącego wpisu ze skryptem Protona dostępne są synchronizacja i pobieranie raportów z konsoli. Sam skrypt nie jest uruchamiany podczas synchronizacji.
+
+Przed nadpisaniem obie wersje są kopiowane do `retroid-sync/<gra>/history/<operacja>` obok pliku `library.json`. Podgląd rozpoznaje pliki bezpośrednio w folderach `SteamData`, `Saves` i `SaveGames` oraz powiązaną kopię Unity w Dave the Diver. Brak plików w podglądzie nie gwarantuje, że gra nie ma zapisów w innym miejscu. Odinstalowanie aplikacji na konsoli może usunąć również dane z karty SD.
+
+W grze kliknij obie gałki **L3 + R3**, aby otworzyć lub zamknąć panel ReShade. **SELECT + L3** przełącza efekty. Android Wstecz otwiera menu WineRift.
+
+## Graj z PC na Retroidzie
+
+W szczegółach lokalnej gry WineRift wybierz **Udostępnij**. Turkusowa ikona transmisji pojawi się w prawym górnym rogu okładki i przy tytule w lewym menu. W ulubionych grach znajdziesz ją pod gwiazdką. **Udostępniono** wyłącza udostępnianie. Kafelek **WineRift** w Sunshine udostępnia wybrane gry wszystkim sparowanym klientom Moonlight. Zmiana listy gier nie wymaga restartu Sunshine.
+
+W grze Steam wybierz **Retroid → Skonfiguruj uruchamianie**. Wskaż plik EXE i Protona, zapisz wybór i kliknij **Udostępnij**. Transmisja gier Steam wymaga tytułu działającego bez klienta i używa osobnego folderu Protona, wspólnego z bezpośrednim startem na komputerze. Nie tworzy dodatkowego profilu ReShade w grze. [Szczegóły](STEAM.md#retroid).
+
+Na RP6 otwórz bibliotekę WineRift w tej samej sieci. Na komputerze zostaw otwarte WineRift i Sunshine. Karty z oznaczeniem **PC** mają przycisk **Graj z PC**. Gra działa na komputerze i tam zapisuje postęp. Czas sesji mierzy komputer. Po powrocie do biblioteki konsola pobierze nowy czas. Jeśli masz również instalację na RP6, przycisk **Graj** uruchamia ją lokalnie. Obie wersje pozostają na jednej karcie. Do porównania lokalnych zapisów nadal służy **Retroid → Synchronizuj**.
+
+**Ekran i pad.** Każda gra uruchomiona przez **Graj z PC** dostaje ten sam wirtualny monitor przez Wayland i X11. Działa to także ze skryptami, które wyłączają X11 i korzystają z `WAYLAND_DISPLAY`. Własny skrypt powinien zachować adres ekranu przekazany przez WineRift. Wpisanie na stałe `wayland-0` lub `:0` może skierować grę na pulpit komputera.
+
+WineRift czeka do trzech sekund na pad Sunshine, żeby gra mogła go wykryć już podczas startu. Po wznowieniu transmisji Wine może ponownie wykryć kontroler w izolacji Firejail. Jeśli tytuł sprawdza pady tylko raz, połącz kontroler z RP6 przed wyborem **Graj z PC**. Zwykłe uruchomienie na komputerze zachowuje dotychczasowe ustawienia.
+
+**ReShade na ekranie OLED w lokalnych grach WineRift.** Przy starcie przez WineRift w Sunshine gra z lokalnym ReShade i dostępnym shaderem CAS otrzymuje osobny profil **WineRift-Stream**. Działa w nim tylko wyostrzanie CAS z siłą 1,0. Filtry kolorów Levels, DPX i Technicolor2 pozostają w profilu PC. Uruchomienie gry bezpośrednio z biblioteki na komputerze korzysta z dotychczasowego presetu. Wznowienie trwającej gry w Moonlight zachowuje profil wybrany przy starcie.
+
+Profil transmisji powstaje obok właściwego pliku EXE i jest odtwarzany przy każdym starcie z PC przez Sunshine. W podkatalogu **WineRift-Stream** znajdziesz konfigurację, preset i log ReShade. WineRift zachowuje własne ustawienia ścieżki bazowej użytkownika. Gdy nie rozpozna skryptu, biblioteki proxy lub katalogu z shaderami, pozostawia oryginalną konfigurację. Nie instaluje ReShade w grach bez tej nakładki.
+
+Parowanie Moonlight z Sunshine i parowanie WineRift przez USB są niezależne. Pierwsze obsługuje obraz, dźwięk i sterowanie. Drugie pozwala wymieniać katalog, wybór gry i dane synchronizacji przez Wi-Fi. Katalog zawiera nazwę komputera, identyfikatory hosta i kafelka oraz tytuły, czas i miniatury wybranych gier. WineRift przechowuje wybór obok biblioteki w pliku `streaming.json`. Skrót Moonlight trafia do `sunshine.json`.
+
+**Powrót do biblioteki.** Zapisz postęp w grze. Na RP6 użyj systemowego **Wstecz** albo przytrzymaj **L1 + R1**, dołóż **Start + Select** i puść wszystkie cztery przyciski. To rozłącza obraz. Jeśli Moonlight pokaże listę komputerów, naciśnij jeszcze raz **Wstecz**. Otwórz kartę gry w WineRift i poczekaj na połączenie Wi-Fi z PC.
+
+- **Wznów** wraca do działającej gry.
+- **Zakończ grę** prosi grę na komputerze o zamknięcie. W potwierdzeniu domyślnie wybrane jest **Anuluj**. Wybierz przyciskiem w prawo **Zakończ grę** i zatwierdź **A**. Po zakończeniu gry WineRift rozliczy czas, zakończy sesję Sunshine i zwolni utworzony dla niej ekran.
+- Gdy gra nadal działa po 12 sekundach, wybierz **Wznów**, aby sprawdzić, czy czeka na zapis lub potwierdzenie wyjścia. **Wymuś zamknięcie** wymaga osobnej zgody i może spowodować utratę niezapisanego postępu.
+- Jeśli wyjdziesz z gry przez jej własne menu, na karcie zobaczysz **Zakończ sesję**. Przycisk zamyka pozostawioną sesję Sunshine.
+
+Sterowanie działa przez sparowane WineRift i dotyczy tylko aktualnej transmisji udostępnionej gry. Jeśli PC jest offline lub masz starszą konfigurację kafelka, po wyjściu z gry możesz zakończyć sesję bezpośrednio w Moonlight. Wybierz komputer, przytrzymaj **WineRift**, następnie wybierz **Quit Session** i potwierdź.
+
+### Konfiguracja na tym komputerze
+
+Polecenie `python3 -B scripts/install-sunshine.py --plan` wyświetla parametry kafelka WineRift bez zapisu ani połączenia z hostem. Istniejący kafelek obsługuje oba źródła gier.
+
+Integracja jest przygotowana dla GNOME, głównego monitora G27Q20 na DP-3, wirtualnego Sunshine DP1 na DP-1 i Sunshine z Flatpaka. Skrypt zachowuje tryb głównego monitora. Po prawej uruchamia tymczasowo ekran 1920 × 1080 przy 60 Hz. Do wyboru ekranu używa gdctl, XWayland, xrandr, xwininfo, xdotool, SDL2 i Gamescope. Ścieżka lokalnego środowiska Electron to `/opt/wine-game-manager/wine-game-manager`.
+
+Przed pierwszą konfiguracją lub aktualizacją kafelka włącz DP-1 skryptem `./scripts/sunshine-monitor.py wlacz`. W ustawieniach Sunshine wybierz DP-1. Jeżeli GNOME wyświetli wybór ekranu do przechwytywania, wskaż wirtualny monitor. Przy działającym Sunshine i zakończonych transmisjach uruchom `./scripts/install-sunshine.py`. Instalator zachowuje kopię listy aplikacji, dodaje kafelek lub aktualizuje jego poprzednią standardową wersję i ustawia uruchamianie WineRift przez XWayland. Po zmianie kafelka uruchom ponownie Sunshine i WineRift. Wyłącz ręcznie włączony ekran poleceniem `~/.local/bin/winerift-monitor wylacz`. Kolejne uruchomienia z biblioteki RP6 włączą go automatycznie. Do zwykłego zamykania okna gry służy pakiet `python3-xlib` na PC.
+
+Instalator korzysta z systemowych programów `sway` i `swaymsg`. Gdy ich brakuje, pobiera pakiet Sway przez APT i umieszcza te dwa programy z informacją o licencji w `~/.local/lib/winerift/sway`. Potrzebne są też biblioteki pakietu i Xwayland. Środowisko działa tylko wewnątrz okna transmisji. Można je przygotować osobno poleceniem `./scripts/install-stream-runtime.sh`.
+
+Na tym komputerze instalator dodaje do istniejącej usługi Flatpaka plik `~/.config/systemd/user/app-dev.lizardbyte.app.Sunshine.service.d/60-winerift-display.conf`. Przy starcie Sunshine włącza DP-1 na czas sprawdzania przechwytywania obrazu. Zwalnia ekran, gdy usługa odpowiada i żadna sesja go nie przejęła. Ekran włączony wcześniej ręcznie pozostaje aktywny. Aby wycofać tę zmianę, usuń tylko ten plik i wykonaj `systemctl --user daemon-reload`.
+
+**Diagnostyka.** Sprawdź `~/.cache/winerift/sunshine.log`, log gry w WineRift i dziennik usługi `sunshine.service`. Polecenie `~/.local/bin/winerift-monitor status` pokaże położenie monitorów. Przy włączonym DP-1 polecenie `python3 electron/stream-game.py --check` sprawdzi widoczność ekranu dla SDL i obecność programów Sway. Przed startem gry WineRift sprawdza położenie okna Gamescope i prywatne ekrany. W logu zapisuje tryb ekranu, stan pada przy starcie oraz osobno wynik gry i Gamescope.
+
+Jeżeli po zalogowaniu Moonlight zgłasza błąd 503, sprawdź, czy na PC pojawiło się systemowe pytanie o udostępnianie. Wybierz **DP-1, 1920 × 1080**. Monitor może być opisany jako Xiaomi 27″. Jeżeli zgoda wygasła, po zakończeniu transmisji uruchom `systemctl --user restart sunshine.service` i potwierdź wybór w GNOME.
+
+Jeśli widzisz okno **Gamescope WSI Layer Error** z tekstem „Hooking has failed somewhere”, sprawdź, czy w logu gry pojawia się „Failed to connect to gamescope socket”. W takim przypadku Firejail może nie widzieć gniazda Gamescope. WineRift uruchamia gry z PC przez osobny ekran XWayland i wyłącza warstwę Gamescope WSI tylko w procesie gry oraz jego procesach potomnych. Po aktualizacji wystarczy ponownie uruchomić grę. Lokalny start z biblioteki PC zachowuje dotychczasowe ustawienia.
 
 ## Kopie zapisów gier
 

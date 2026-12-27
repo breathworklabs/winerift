@@ -7,13 +7,18 @@ import {
   Clock3,
   History,
   LayoutGrid,
+  ArrowDownAZ,
+  ArrowDownZA,
   ArrowUpCircle,
 } from 'lucide-react';
 import { sortModes, type LibrarySort } from './librarySort';
 import { tr } from './i18n';
 
 const choices = {
-  default: { label: 'Domyślna kolejność', icon: LayoutGrid },
+  az: { label: 'Nazwa A–Z', icon: ArrowDownAZ },
+  za: { label: 'Nazwa Z–A', icon: ArrowDownZA },
+  shortest: { label: 'Najkrótszy czas gry', icon: Clock3 },
+  default: { label: 'Najpierw zainstalowane', icon: LayoutGrid },
   playtime: { label: 'Najdłuższy czas gry', icon: Clock3 },
   recent: { label: 'Ostatnio uruchamiane', icon: History },
   disk: { label: 'Najwięcej miejsca na dysku', icon: HardDrive },

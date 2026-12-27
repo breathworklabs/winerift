@@ -29,8 +29,21 @@
   background: #30465c;
   color: white;
 }
-.game-context button:nth-child(6) {
+.game-context button[data-action='desktop'] {
   border-top: 1px solid #394958;
+}
+.game-context button[data-action='copyRetroid'] svg {
+  color: #77ddcf;
+}
+.game-context .menu-usb {
+  margin-left: auto;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #1e444a;
+  color: #95eee0;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.5px;
 }
 .game-context svg,
 .system-tools dt {
@@ -131,23 +144,25 @@
 .update-toast .update-link:is(:hover, :focus-visible) {
   background: #33657e;
 }
-.game-context button:nth-child(8) {
+.game-context button[data-action='gameDir'] {
   border-top: 1px solid #7491a350;
 }
-[data-theme='light'] .game-context {
-  background: #fff;
-  border-color: #a1b7c5;
-  color: #17334a;
+@media (max-height: 540px) {
+  .game-context button {
+    padding-block: 7px;
+  }
 }
-[data-theme='light'] .game-context button {
+.game-context button.remove-game {
+  margin-top: 5px;
+  border-top: 1px solid #a0586080;
+  color: #ffb4b4;
+}
+.game-context .remove-game svg {
   color: inherit;
 }
-[data-theme='light'] .game-context svg {
-  color: #137299;
-}
-[data-theme='light'] .game-context button:is(:focus-visible, :hover) {
-  background: #daedf7;
-  color: #103449;
+.game-context button.remove-game:is(:focus-visible, :hover):enabled {
+  background: #69343d;
+  color: #fff0f0;
 }
 [data-theme='light'] .missing-path {
   color: #fff;

@@ -320,7 +320,7 @@ export async function inspectReShade(gameExe: string): Promise<ReShadeStatus> {
   const managed = marker?.proxy;
   const proxy = managed ?? 'dxgi.dll';
   const dll = (await fs.lstat(path.join(dir, proxy)).catch(() => null))?.isFile();
-  const ini = await fs.readFile(path.join(dir, 'ReShade.ini'), 'utf8').catch(() => '');
+  const ini = dll && !managed ? await readConfig(dir).catch(() => '') : '';
   return {
     ...status,
     proxy,
@@ -363,7 +363,18 @@ async function readConfig(dir: string): Promise<string> {
   if (!stat) return '[GENERAL]\n';
   if (!stat.isFile() || stat.isSymbolicLink())
     throw new Error('ReShade.ini nie jest zwykłym plikiem; przerwano dla bezpieczeństwa.');
-  return fs.readFile(file, 'utf8');
+  const handle = await fs.open(
+    file,
+    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK
+  );
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > 1024 * 1024)
+      throw new Error('Nieprawidłowy rozmiar pliku ReShade.ini.');
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
+  }
 }
 
 async function preserveConfig(dir: string): Promise<{ file: string; existed: boolean }> {

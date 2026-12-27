@@ -37,7 +37,7 @@ rm "$bin/resources/default_app.asar"
 cp -r assets dist PRIVACY.md LICENSE THIRD_PARTY_NOTICES.txt "$app/"
 cp public/icon.png "$app/public/"
 find electron -maxdepth 1 -type f -name '*.cjs' ! -name '*.test.cjs' -exec cp {} "$app/electron/" \;
-cp electron/mod-import.py "$app/electron/"
+cp electron/{mod-import,stream-game,stream_display}.py "$app/electron/"
 cp src/{updates,metadata}.ts "$app/src/"
 cp src/main/reshade.ts "$app/src/main/"
 node -e 'const {name,version,previewVersion,type,main,license,author}=require("./package.json");console.log(JSON.stringify({name,version,previewVersion,type,main,license,author,libraryIntegrations:process.env.WINERIFT_PREVIEW!=="1"}))' >"$app/package.json"

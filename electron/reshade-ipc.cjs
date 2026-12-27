@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { isSteamTarget } = require('./steam-effects.cjs');
 
 /** Register preset-only IPC. `verifyGameStopped` must inspect the launch supervisor's
  * process group/session state and known Wine/Firejail processes. It must return false
@@ -10,11 +11,23 @@ function registerReshadeIpc(
     verifyGameStopped,
     guardWrite = (handler) => handler,
     presetLibrary,
+    steamLibrary,
     defaultPresetPath = path.join(__dirname, '../assets/default-preset.ini'),
   }
 ) {
   if (typeof verifyGameStopped !== 'function') throw new TypeError('verifyGameStopped callback is required');
   const modulePromise = import('../src/main/reshade.ts');
+  async function resolveExe(value, write = false) {
+    if (isSteamTarget(value)) return (await steamLibrary.effects.resolve(value, write)).executable;
+    return localExe(value);
+  }
+  function update(handler) {
+    return guardWrite(async (event, value, ...args) => {
+      const result = await handler(event, value, ...args);
+      if (isSteamTarget(value)) steamLibrary.effectsChanged(Number(value.split(':')[1]));
+      return result;
+    });
+  }
   ipcMain.handle('reshade:inspect', async (_event, gameExe) => {
     const api = await modulePromise;
     return api.inspectReShade(await resolveExe(gameExe));
@@ -28,8 +41,8 @@ function registerReshadeIpc(
   );
   ipcMain.handle(
     'reshade:presets:apply',
-    guardWrite(async (_event, gameExe, presetPath) => {
-      const exe = await resolveExe(gameExe);
+    update(async (_event, gameExe, presetPath) => {
+      const exe = await resolveExe(gameExe, true);
       if (!(await verifyGameStopped(exe)))
         throw new Error('Nie można potwierdzić, że gra Wine/Proton/Firejail jest zamknięta.');
       if (
@@ -43,8 +56,8 @@ function registerReshadeIpc(
   );
   ipcMain.handle(
     'reshade:remove',
-    guardWrite(async (_event, gameExe, acknowledged) => {
-      const exe = await resolveExe(gameExe);
+    update(async (_event, gameExe, acknowledged) => {
+      const exe = await resolveExe(gameExe, true);
       if (acknowledged !== true) throw new Error('Potwierdź przywrócenie kopii ReShade.');
       const api = await modulePromise;
       return api.removeReShade(exe, { verifyGameStopped: (target) => verifyGameStopped(target) });
@@ -52,8 +65,8 @@ function registerReshadeIpc(
   );
   ipcMain.handle(
     'reshade:install',
-    guardWrite(async (_event, gameExe, dllPath, shaderDirectory, acknowledged, proxy) => {
-      const exe = await resolveExe(gameExe);
+    update(async (_event, gameExe, dllPath, shaderDirectory, acknowledged, proxy) => {
+      const exe = await resolveExe(gameExe, true);
       if (acknowledged !== true)
         throw new Error('Potwierdź zachowanie istniejącej konfiguracji przed instalacją.');
       const dll = validateAbsolutePath(dllPath);
@@ -71,7 +84,7 @@ function registerReshadeIpc(
   );
 }
 
-function resolveExe(value) {
+function localExe(value) {
   if (typeof value !== 'string' || !path.isAbsolute(value) || !value.toLowerCase().endsWith('.exe'))
     throw new Error('Nieprawidłowa ścieżka EXE gry.');
   return require('./unreal-exe.cjs').gameBinary(value);

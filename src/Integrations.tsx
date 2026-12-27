@@ -49,7 +49,9 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
     [
       'cache',
       tr('Pamięć podręczna na dysku'),
-      tr('Zachowuje grafiki i wiadomości na tym komputerze. Wyłączenie nie usuwa starych plików.'),
+      tr(
+        'Zapisuje grafiki, wiadomości i listę gier połączonego konta Steam. Wyłączenie usuwa kopię listy. Grafiki i wiadomości możesz wyczyścić osobno.'
+      ),
     ],
   ] as const;
   async function apply(next?: Preferences) {
@@ -65,7 +67,7 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
         for (const key of Object.keys(localStorage))
           if (key.startsWith('steam-news-v2:')) localStorage.removeItem(key);
         clear();
-        setMessage(tr('Wyczyszczono grafiki i wiadomości. Zachowano dopasowania gier.'));
+        setMessage(tr('Wyczyszczono pamięć podręczną. Zachowano lokalne okładki i dopasowania gier.'));
       }
     } catch (e) {
       setMessage(localizeError(e));
@@ -89,7 +91,7 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
       <h2>{tr('Integracje zewnętrzne')}</h2>
       <p>
         {tr(
-          'Połączenia są bezpośrednie. Serwisy widzą Twój adres IP. Możesz korzystać z biblioteki bez tych usług i zmienić wybór w ustawieniach.'
+          'Komputer łączy się bezpośrednio z poniższymi usługami. Widzą one Twój adres IP. Synchronizacją biblioteki zarządzasz osobno w sekcji „Konto Steam”.'
         )}
       </p>
       <div className="integration-options">
@@ -121,7 +123,7 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
           {tr('Zapisz wybór')}
         </button>
         <button disabled={busy} className="secondary" onClick={() => apply(offline)}>
-          {tr('Wyłącz wszystkie')}
+          {tr('Wyłącz te usługi')}
         </button>
         {value.configured && (
           <button className="text-button" disabled={busy} onClick={() => apply()}>

@@ -67,7 +67,7 @@ app.once('browser-window-created', (_, win) => {
     try {
       await wait("document.querySelectorAll('.integration-options input').length===5");
       assert.equal(await run("document.querySelectorAll('.integration-options input:checked').length"), 0);
-      await click('.grid .card');
+      await click('.grid .card[data-art=Test]');
       await wait("!!document.querySelector('.game-view')");
       assert.deepEqual(calls, []);
       await click('.integration-options label:nth-child(4) input');
@@ -77,7 +77,7 @@ app.once('browser-window-created', (_, win) => {
       await click('.settings-nav');
       await click('.privacy-actions .secondary');
       await wait('window.gameManager.privacy.get().then(p=>p.configured&&!p.hltb)');
-      await run("document.querySelectorAll('.game-row')[1].click()");
+      await run("document.querySelector('.game-row[data-art=Other]').click()");
       await wait("!!document.querySelector('.game-view')");
       await new Promise((r) => setTimeout(r, 500));
       assert.equal(calls.length, 2);
@@ -87,7 +87,7 @@ app.once('browser-window-created', (_, win) => {
       });
       await wait("document.querySelectorAll('.grid .card').length===2");
       assert.equal(await run("!!document.querySelector('.first-choice')"), false);
-      await run("document.querySelectorAll('.grid .card')[1].click()");
+      await run("document.querySelector('.grid .card[data-art=Other]').click()");
       await wait("!!document.querySelector('.game-view')");
       await new Promise((r) => setTimeout(r, 500));
       assert.equal(calls.length, 2);

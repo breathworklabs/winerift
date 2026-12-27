@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { API, Game } from './desktop';
 import { tr, localizeError } from './i18n';
-import { Play, Settings, Star, Monitor, LayoutGrid, Archive, FolderOpen, RefreshCw } from 'lucide-react';
+import {
+  Play,
+  Settings,
+  Star,
+  Monitor,
+  LayoutGrid,
+  Archive,
+  Copy,
+  FolderOpen,
+  FolderPlus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import './desktop-tools.css';
 type Status = {
   version?: string;
@@ -295,17 +307,31 @@ export function DesktopPanel({
 }
 export type Popup = { game: Game; x: number; y: number };
 export type MenuAction =
-  FolderAction | 'launch' | 'edit' | 'favorite' | 'saves' | 'desktop' | 'menu' | 'details';
+  | FolderAction
+  | 'launch'
+  | 'edit'
+  | 'favorite'
+  | 'collection'
+  | 'saves'
+  | 'copyRetroid'
+  | 'desktop'
+  | 'menu'
+  | 'details'
+  | 'remove';
 export function GameMenu({
   popup,
   close,
   select,
-  locked,
+  running,
+  offline,
+  canCopyToRetroid,
 }: {
   popup: Popup;
   close: () => void;
   select: (action: MenuAction) => void;
-  locked: boolean;
+  running: boolean;
+  offline: boolean;
+  canCopyToRetroid: boolean;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -329,13 +355,16 @@ export function GameMenu({
     ['details', tr('Szczegóły gry'), FolderOpen],
     ['edit', tr('Konfiguracja gry'), Settings],
     ['favorite', popup.game.favorite ? tr('Usuń z ulubionych') : tr('Dodaj do ulubionych'), Star],
+    ['collection', tr('Dodaj do kolekcji'), FolderPlus],
     ['saves', tr('Zapisy gry'), Archive],
+    ['copyRetroid', tr('Kopiuj na Androida'), Copy],
     ['desktop', tr('Skrót na pulpicie'), Monitor],
     ['menu', tr('Skrót w menu aplikacji'), LayoutGrid],
     ['gameDir', tr('Otwórz folder gry'), FolderOpen],
     ['prefixDir', tr('Otwórz prefix'), FolderOpen],
     ['saveDir', tr('Otwórz folder zapisów'), FolderOpen],
     ['logDir', tr('Otwórz folder logów'), FolderOpen],
+    ['remove', tr('Usuń grę'), Trash2],
   ] as const;
   return (
     <div
@@ -362,20 +391,29 @@ export function GameMenu({
         }
       }}
     >
-      {actions.map(([key, label, Icon]) => (
-        <button
-          role="menuitem"
-          key={key}
-          disabled={key === 'launch' && locked}
-          onClick={() => {
-            close();
-            select(key);
-          }}
-        >
-          <Icon size={16} />
-          {label}
-        </button>
-      ))}
+      {actions
+        .filter(([key]) => key !== 'copyRetroid' || canCopyToRetroid)
+        .map(([key, label, Icon]) => (
+          <button
+            role="menuitem"
+            key={key}
+            data-action={key}
+            className={key === 'remove' ? 'remove-game' : undefined}
+            aria-haspopup={key === 'remove' || key === 'copyRetroid' ? 'dialog' : undefined}
+            disabled={
+              ((key === 'launch' || key === 'copyRetroid') && (running || offline)) ||
+              (key === 'remove' && running)
+            }
+            onClick={() => {
+              close();
+              select(key);
+            }}
+          >
+            <Icon size={16} />
+            {label}
+            {key === 'copyRetroid' && <span className="menu-usb">USB</span>}
+          </button>
+        ))}
     </div>
   );
 }

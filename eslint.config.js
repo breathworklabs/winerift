@@ -14,7 +14,7 @@ export default [
     ],
   },
   {
-    files: ['electron/**/*.cjs', 'scripts/**/*.cjs', 'tests/**/*.mjs', '*.js'],
+    files: ['electron/**/*.cjs', 'steam-service/**/*.cjs', 'scripts/**/*.cjs', 'tests/**/*.mjs', '*.js'],
     languageOptions: { globals: globals.node },
     rules: {
       ...js.configs.recommended.rules,

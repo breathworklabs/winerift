@@ -124,7 +124,7 @@ input {
   background: #293c4b;
   color: #fff;
 }
-.game-row img,
+.game-row > img,
 .mini-placeholder {
   width: 38px;
   height: 27px;
@@ -246,7 +246,7 @@ p {
   transform: translateY(-4px);
   box-shadow: 0 12px 25px #0009;
 }
-.poster img {
+.poster > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -323,7 +323,8 @@ p {
 .game-toolbar {
   display: flex;
   align-items: center;
-  gap: 30px;
+  flex-wrap: wrap;
+  gap: 14px 30px;
   background: #1a2936;
   padding: 18px 44px;
 }
@@ -390,9 +391,6 @@ p {
 }
 .side-link:hover {
   background: #29465a;
-}
-.muted {
-  color: #9aa8b2;
 }
 .edit-view {
   max-width: 1050px;
@@ -596,21 +594,16 @@ p {
   font-size: 12px;
   color: #b1c3ce;
 }
-.delete-dialog-backdrop {
-  position: fixed;
-  inset: 0;
+.delete-dialog::backdrop {
   background: #000b;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  padding: 20px;
 }
 .delete-dialog {
+  color: inherit;
   background: #1b2b39;
   border: 1px solid #3a5264;
   border-radius: 8px;
   padding: 24px;
-  width: min(560px, 100%);
+  width: min(560px, 100% - 40px);
   box-shadow: 0 12px 40px #0009;
 }
 .delete-dialog h2 {
@@ -619,6 +612,9 @@ p {
 }
 .delete-dialog p {
   font-size: 13px;
+}
+.delete-dialog .error {
+  white-space: pre-line;
 }
 .delete-option {
   display: flex;
@@ -1001,7 +997,6 @@ p {
   }
   .game-view > .game-toolbar {
     gap: 12px;
-    flex-wrap: wrap;
     padding-top: 14px;
     padding-bottom: 14px;
   }
@@ -1354,6 +1349,29 @@ p {
 .game-actions .favorite-button[aria-pressed='true']:hover {
   background: #504431;
 }
+.game-actions .remove-game {
+  color: #ffb4b4;
+  border-color: #a05860;
+  background: #412932;
+}
+.game-actions .remove-game svg {
+  color: inherit;
+}
+.game-actions .remove-game:is(:hover, :focus-visible):enabled {
+  color: #fff0f0;
+  border-color: #f38c91;
+  background: #793840;
+}
+@media (max-width: 1100px) {
+  .game-toolbar {
+    gap: 12px 18px;
+    padding-inline: 24px;
+  }
+  .game-actions button {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+}
 .favorites-empty {
   font-size: 13px;
   line-height: 1.6;
@@ -1370,11 +1388,6 @@ p {
   flex: 1;
   overflow-wrap: anywhere;
 }
-.game-row-star {
-  flex: none;
-  color: #f0c974;
-  font-size: 13px;
-}
 .card-favorite .poster {
   outline: 2px solid #bd9754;
   outline-offset: 2px;
@@ -1384,22 +1397,6 @@ p {
 }
 .card-favorite strong {
   color: #f2d69a;
-}
-.favorite-badge {
-  position: absolute;
-  z-index: 1;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border: 1px solid #e6c276;
-  border-radius: 50%;
-  background: #342d20ef;
-  color: #ffd77c;
-  font-size: 16px;
-  box-shadow: 0 2px 9px #0009;
 }
 /* Keep every poster aligned even when game titles wrap. */
 .grid {
@@ -1438,7 +1435,7 @@ p {
   min-height: 44px;
   align-items: center;
 }
-.game-row img,
+.game-row > img,
 .game-row .mini-placeholder {
   flex: 0 0 38px;
 }
@@ -1449,10 +1446,6 @@ p {
   -webkit-line-clamp: 2;
   line-height: 1.35;
   text-align: left;
-}
-.game-row-star {
-  align-self: flex-start;
-  margin-top: 0;
 }
 .status-toast-busy .status-toast-icon {
   width: 26px;
@@ -1659,14 +1652,12 @@ select:not([multiple]):not([size]) {
   font: inherit;
   font-size: 12px;
 }
-[data-theme='light'] .app-shell {
+[data-theme='light'] .app-shell,
+[data-theme='light'] .delete-dialog {
   filter: invert(1) hue-rotate(180deg);
 }
 [data-theme='light'] .app-shell img,
 [data-theme='light'] .app-shell .hero {
-  filter: invert(1) hue-rotate(180deg);
-}
-[data-theme='light'] .app-shell .hero-content {
   filter: invert(1) hue-rotate(180deg);
 }
 .firejail-help {
@@ -2539,7 +2530,6 @@ select:not([multiple]):not([size]) {
   opacity: 0.75;
 }
 .game-toolbar:has(.force-stop) {
-  flex-wrap: wrap;
   gap: 16px;
 }
 .poster img.local-logo,
@@ -2561,9 +2551,6 @@ select:not([multiple]):not([size]) {
   .hero h1 {
     font-size: 30px;
     -webkit-line-clamp: 2;
-  }
-  .game-toolbar {
-    flex-wrap: wrap;
   }
 }
 [data-theme='light'] .grid .card .sort-detail {

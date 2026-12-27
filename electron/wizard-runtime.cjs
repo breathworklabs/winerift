@@ -14,6 +14,7 @@ async function discoverRuntimes({
   home = os.homedir(),
   gameRoot = defaultRoot,
   includeLegacy = false,
+  standaloneProton = false,
   toolsRoot = '/opt',
 } = {}) {
   const candidates = [
@@ -114,6 +115,7 @@ async function discoverRuntimes({
   const found = [];
   const seen = new Set();
   for (const candidate of candidates) {
+    if (standaloneProton && candidate.kind !== 'proton') continue;
     try {
       await fs.access(candidate.path, fs.constants.X_OK);
       const real = await fs.realpath(candidate.path);
@@ -121,7 +123,8 @@ async function discoverRuntimes({
       // Firejail --private replaces HOME; Firejail's whitelist does not make
       // Steam compatibility-tool trees reliably visible. Do not offer those
       // Proton runtimes as supported; local tools outside HOME remain usable.
-      if ([candidate.path, real].some((p) => inHome(home, p))) continue;
+      // A direct Steam game launch does not replace HOME with a Firejail private directory.
+      if (!standaloneProton && [candidate.path, real].some((p) => inHome(home, p))) continue;
       if (!seen.has(real)) {
         seen.add(real);
         found.push(candidate);

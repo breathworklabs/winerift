@@ -103,3 +103,19 @@ test('Steam retries a spaced dash as a subtitle only after an empty search', asy
   await searchSteamGames('Another - Game');
   assert.deepEqual(queries, ['Age of Mythology - Retold', 'Age of Mythology: Retold', 'Another - Game']);
 });
+
+test('HLTB surfaces HTML verification pages without sending a title or retrying', async () => {
+  const calls: string[] = [];
+  await assert.rejects(
+    searchHowLongToBeat('Unmatched game', undefined, async (url) => {
+      calls.push(String(url));
+      return new Response('<html><title>Client Challenge</title></html>', {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }),
+    /HowLongToBeat sent an HTML page/
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0]).pathname, '/api/search/site/init');
+  assert.ok(!calls[0].includes('Unmatched'));
+});

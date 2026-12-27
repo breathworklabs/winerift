@@ -1,6 +1,58 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('gameManager', {
+  steamLibrary:
+    process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift'
+      ? undefined
+      : {
+          list: (revision) => ipcRenderer.invoke('steam-library:list', revision),
+          account: (action) => ipcRenderer.invoke('steam-library:account', action),
+          cover: (id, kind) => ipcRenderer.invoke('steam-library:cover', id, kind),
+          usage: (id, mode) => ipcRenderer.invoke('steam-library:usage', id, mode),
+          action: (id, action) => ipcRenderer.invoke('steam-library:action', id, action),
+          effects: (id, action) => ipcRenderer.invoke('steam-library:effects', id, action),
+          launchOptions: (id) => ipcRenderer.invoke('steam-library:launch', id, 'options'),
+          chooseProgram: (id) => ipcRenderer.invoke('steam-library:launch', id, 'choose'),
+          saveLaunch: (id, options) => ipcRenderer.invoke('steam-library:launch', id, 'save', options),
+          onChange(callback) {
+            const notify = () => callback();
+            ipcRenderer.on('steam-library:changed', notify);
+            return () => ipcRenderer.removeListener('steam-library:changed', notify);
+          },
+        },
+  sharing: {
+    configured: () => ipcRenderer.invoke('stream:configured'),
+    receivers: () => ipcRenderer.invoke('stream:receivers'),
+    list: () => ipcRenderer.invoke('stream:shares'),
+    set: (id, enabled) => ipcRenderer.invoke('stream:set', id, enabled),
+    onStarted(callback) {
+      const notify = (_event, id) => callback(id);
+      ipcRenderer.on('stream:started', notify);
+      return () => ipcRenderer.removeListener('stream:started', notify);
+    },
+  },
+  retroid: {
+    status: () => ipcRenderer.invoke('retroid:status'),
+    pair: () => ipcRenderer.invoke('retroid:pair'),
+    forget: () => ipcRenderer.invoke('retroid:forget'),
+    inspect: (id, transport) => ipcRenderer.invoke('retroid:inspect', id, transport),
+    plan: (id, transport) => ipcRenderer.invoke('retroid:plan', id, transport),
+    report: (id) => ipcRenderer.invoke('retroid:report', id),
+    reveal: (id, session) => ipcRenderer.invoke('retroid:reveal', id, session),
+    sync: (id, request) => ipcRenderer.invoke('retroid:sync', id, request),
+    finish: (id, storage) => ipcRenderer.invoke('retroid:finish', id, { storage }),
+    transfer: async (id, request, onProgress) => {
+      const receive = (_, gameId, value) => {
+        if (gameId === id && onProgress) onProgress(value);
+      };
+      ipcRenderer.on('retroid:progress', receive);
+      try {
+        return await ipcRenderer.invoke('retroid:transfer', id, request);
+      } finally {
+        ipcRenderer.removeListener('retroid:progress', receive);
+      }
+    },
+  },
   tools: {
     folder: (id, kind) => ipcRenderer.invoke('desktop:folder', id, kind),
     status: () => ipcRenderer.invoke('desktop:status'),
@@ -77,6 +129,7 @@ contextBridge.exposeInMainWorld('gameManager', {
   chooseWizardDirectory: () => ipcRenderer.invoke('wizard:choose-directory'),
   prepareExistingGame: (request) => ipcRenderer.invoke('wizard:prepare-existing', request),
   stopInstaller: () => ipcRenderer.invoke('wizard:stop-installer'),
+  showInstaller: () => ipcRenderer.invoke('wizard:show-installer'),
   prepareInstallerGame: (request) => ipcRenderer.invoke('wizard:prepare-installer', request),
   onInstallerStage: (callback) => {
     const listener = (_event, stage) => callback(stage);

@@ -2,6 +2,12 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron')
 app.setDesktopName('wine-game-manager.desktop');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+// XWayland lets us verify the exact output before a streamed game is allowed to start.
+if (
+  process.platform === 'linux' &&
+  require('node:fs').existsSync(path.join(app.getPath('userData'), 'sunshine.json'))
+)
+  app.commandLine.appendSwitch('ozone-platform', 'x11');
 const { gameBinary } = require('./unreal-exe.cjs');
 
 let steamMetadata;
@@ -41,13 +47,36 @@ const policy = require('./integrations.cjs').integrations(
   400,
   require('../package.json').libraryIntegrations === false
 );
+const steamLibrary = require('./steam-ipc.cjs').registerSteam({
+  app,
+  ipcMain,
+  shell,
+  dialog,
+  safeStorage: require('electron').safeStorage,
+  onChanged: () => {
+    if (desktopWindow && !desktopWindow.isDestroyed())
+      desktopWindow.webContents.send('steam-library:changed');
+  },
+  onStreamChanged: () => onSessionsChanged(),
+  onIdle: () => {
+    if (!BrowserWindow.getAllWindows().length) onSessionsChanged();
+  },
+  guardLaunch: (work) => gate.launch(work)(),
+  policy,
+  uiText,
+});
 ipcMain.handle('privacy:get', () => ({ ...policy.get(), root: require('./wizard-runtime.cjs').defaultRoot }));
 ipcMain.handle('privacy:save', async (_event, prefs) => {
+  const hadCache = policy.get().cache;
   const result = policy.save(prefs);
+  if (hadCache && !result.cache) await steamLibrary.clear();
   if (!result.hltb && steamMetadata) (await steamMetadata).resetMetadataSession();
   return result;
 });
-ipcMain.handle('privacy:clear', () => policy.clear());
+ipcMain.handle('privacy:clear', async () => {
+  await policy.clear();
+  await steamLibrary.clear();
+});
 require('./image-cache-ipc.cjs').registerImageCacheIpc(ipcMain, policy);
 const { registerReshadeIpc } = require('./reshade-ipc.cjs');
 const { graphicsGate, registerGraphics } = require('./graphics.cjs');
@@ -58,7 +87,7 @@ async function verifyGameStopped() {
     throw new Error(
       uiText('Nie udało się sprawdzić aktywnych procesów.', 'Unable to verify running processes.')
     );
-  if (status.active || running.size) {
+  if (status.active || running.size || steamLibrary.busy()) {
     const processes = status.processes.slice(0, 8).map((p) => p.comm + ' (PID ' + p.pid + ')');
     if (!processes.length) processes.push(...[...running.values()].map((s) => 'PID ' + s.pid));
     throw new Error(
@@ -91,6 +120,7 @@ require('./mod-ipc.cjs').registerMods({
   uiText,
 });
 registerReshadeIpc(ipcMain, {
+  steamLibrary,
   presetLibrary: path.join(app.getPath('userData'), 'presets'),
   verifyGameStopped,
   guardWrite: gate.write,
@@ -184,13 +214,28 @@ require('./save-ipc.cjs').registerSaves({
   verifyGameStopped,
   pendingPlaytime: (id) => playtime.pending(id),
 });
-const { recoverGames, playtime } = require('./launch-ipc.cjs').registerLaunch({
+const { recoverGames, playtime, launchStream } = require('./launch-ipc.cjs').registerLaunch({
   ...services,
   onSessionsChanged,
   saves,
   modStore,
   DATA_FILE,
   inspectLaunch,
+});
+let desktopWindow;
+const streaming = require('./streaming.cjs').registerStreaming({
+  ...services,
+  launchStream,
+  steam: steamLibrary.stream,
+  desktop: () => desktopWindow,
+});
+require('./retroid.cjs').registerRetroid({
+  ...services,
+  saves,
+  verifyGameStopped,
+  DATA_FILE,
+  playtime,
+  streaming,
 });
 async function sourceReShade(game) {
   let exe = game.executable;
@@ -225,19 +270,29 @@ async function sourceReShade(game) {
     await fs.access(file);
   return { preset, dll, shaders };
 }
+const { isSteamTarget } = require('./steam-effects.cjs');
+async function reshadeGame(games, id, write = false) {
+  return isSteamTarget(id) ? steamLibrary.effects.resolve(id, write) : games.find((g) => g.id === id);
+}
 ipcMain.handle('reshade:source-games', async (_event, targetId) => {
   const library = await readLibrary(),
     results = [];
-  const target = library.games.find((game) => game.id === targetId);
+  const target = await reshadeGame(library.games, targetId);
   const { binaryBits } = await import('../src/main/reshade.ts');
   if (!target?.executable) return [];
   const bits = await binaryBits(await gameBinary(target.executable));
   if (!bits) return [];
-  for (const game of library.games) {
+  const candidates = [...library.games];
+  if (isSteamTarget(targetId)) candidates.push(...(await steamLibrary.effectsSources(target.appId)));
+  for (const game of candidates) {
     if (game.id === targetId) continue;
     try {
       const source = await sourceReShade(game);
-      if (source && (await binaryBits(source.dll, true)) === bits)
+      if (
+        source &&
+        path.dirname(source.dll) !== path.dirname(target.executable) &&
+        (await binaryBits(source.dll, true)) === bits
+      )
         results.push({ id: game.id, name: game.name });
     } catch {}
   }
@@ -248,8 +303,8 @@ ipcMain.handle(
   gate.write(async (_event, targetId, sourceId, proxy) =>
     serializeLibrary(async () => {
       const library = await readLibrary(),
-        target = library.games.find((game) => game.id === targetId),
-        source = library.games.find((game) => game.id === sourceId);
+        target = await reshadeGame(library.games, targetId, true),
+        source = await reshadeGame(library.games, sourceId);
       if (!target || !source || target.id === source.id || !target.executable || target.launchScript)
         throw new Error(
           'Automatyczna instalacja wymaga gry uruchamianej bezpośrednio przez Wine i innej gry źródłowej.'
@@ -277,6 +332,7 @@ ipcMain.handle(
         assets.preset,
         proxy
       );
+      if (isSteamTarget(targetId)) steamLibrary.effectsChanged(target.appId);
       return { source: source.name };
     })
   )
@@ -457,13 +513,14 @@ ipcMain.handle('game:script-profile', async (_event, id) => {
 });
 function onSessionsChanged() {
   tools.updateTray();
-  if (!running.size && !BrowserWindow.getAllWindows().length && app.isReady()) {
+  streaming.sessionsChanged();
+  if (!running.size && !steamLibrary.busy() && !BrowserWindow.getAllWindows().length && app.isReady()) {
     if (playtime.outstanding().some((e) => e.volatile)) openWindow();
     else if (!gate.busy()) app.quit();
   }
 }
 function openWindow() {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = desktopWindow;
   if (!win) {
     createWindow();
     return;
@@ -480,10 +537,15 @@ function createWindow() {
     icon: path.join(__dirname, '../public/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      backgroundThrottling: false,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+  desktopWindow = win;
+  win.on('closed', () => {
+    if (desktopWindow === win) desktopWindow = undefined;
   });
   state.track(win);
   win.on('close', (event) => {
@@ -536,13 +598,15 @@ app.whenReady().then(async () => {
     app.quit();
     return;
   }
+  app.on('before-quit', steamLibrary.cancel);
   app.on('second-instance', (_, argv) => {
+    if (streaming.handle(argv)) return;
     openWindow();
     tools.requestGame(argv);
   });
   tools.requestGame(process.argv);
   app.on('window-all-closed', () => {
-    if (!running.size) app.quit();
+    if (!running.size && !steamLibrary.busy()) app.quit();
   });
   Menu.setApplicationMenu(null);
   const presetDir = path.join(app.getPath('userData'), 'presets');
@@ -599,5 +663,5 @@ app.whenReady().then(async () => {
   } catch (e) {
     console.warn(e.message);
   }
-  createWindow();
+  if (!streaming.handle(process.argv)) createWindow();
 });

@@ -28,7 +28,16 @@
 .add-wizard-header .eyebrow {
   margin-bottom: 7px;
 }
+.add-wizard-header > div {
+  min-width: 0;
+}
+.wizard-destination {
+  color: #b0dceb;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 .add-wizard-header h2 {
+  overflow-wrap: anywhere;
   color: #f4f8fc;
   font-size: 25px;
   margin: 0;
@@ -83,14 +92,28 @@
   grid-template-columns: 1fr 1fr;
   gap: 15px 16px;
 }
-.add-wizard-fields > label {
+.add-wizard-fields > label,
+.wizard-name {
   min-width: 0;
   color: #a9bfcc;
   font-size: 11px;
 }
 .add-wizard-fields > label:first-child,
-.add-wizard-fields > label:nth-child(2) {
+.wizard-name {
   grid-column: 1/-1;
+}
+.wizard-name-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wizard-name-heading span {
+  color: #94cdb6;
+}
+.wizard-name-heading .wizard-pick-link {
+  font-size: inherit;
+  padding: 0;
 }
 .add-wizard-fields input,
 .add-wizard-fields select {
@@ -163,6 +186,64 @@
 .wizard-progress > strong {
   font-size: 12px;
   color: #cfe9f3;
+}
+.wizard-window {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  border: 1px solid #3a627b;
+  border-radius: 8px;
+  padding: 18px;
+  background: linear-gradient(105deg, #1e394c, #192e3e);
+  color: #89d9f7;
+}
+.wizard-window > svg {
+  flex: none;
+}
+.wizard-window-status {
+  flex: 1;
+  min-width: 0;
+}
+.wizard-window-status strong {
+  font-size: 15px;
+  color: #f1f9fd;
+}
+.wizard-window-status p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #afc5d4;
+}
+.wizard-window .wizard-show-installer {
+  flex: none;
+  padding: 10px 17px;
+  font-size: 14px;
+  letter-spacing: 0.025em;
+  border-radius: 5px;
+}
+.wizard-installing .wizard-stages li:first-child {
+  border-top: 0;
+}
+.wizard-installing .wizard-stage-text {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wizard-window-spinner {
+    animation: wizard-rotate 1s linear infinite;
+  }
+}
+@keyframes wizard-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 580px) {
+  .wizard-window {
+    flex-wrap: wrap;
+  }
+  .wizard-window .wizard-show-installer {
+    width: 100%;
+  }
 }
 .wizard-progress > p {
   font-size: 11px;
@@ -276,7 +357,7 @@
     grid-template-columns: 1fr;
   }
   .add-wizard-fields > label:first-child,
-  .add-wizard-fields > label:nth-child(2) {
+  .wizard-name {
     grid-column: auto;
   }
   .wizard-path {
@@ -349,9 +430,6 @@
 }
 .wizard-install-tips li + li {
   margin-top: 5px;
-}
-.wizard-install-tips code {
-  color: #b0dceb;
 }
 .wizard-stage-mark {
   flex: 0 0 18px;

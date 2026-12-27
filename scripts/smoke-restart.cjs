@@ -8,7 +8,7 @@ const wine = '/usr/local/bin/wine';
 const gameId = 'restart-test';
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 if (!process.versions.electron) {
-  assert.ok(process.env.XAUTHORITY?.includes('xvfb-run.'), 'Use a separate xvfb-run display');
+  const flags = require('./smoke-display.cjs')();
   const tmp = fs.mkdtempSync('/tmp/wgm-crash-');
   const data = path.join(tmp, 'manager'),
     dir = path.join(tmp, 'game'),
@@ -73,7 +73,7 @@ if (!process.versions.electron) {
     for (const phase of ['crash', 'recover', 'relaunch']) {
       const result = cp.spawnSync(
         require('electron'),
-        ['--no-sandbox', '--disable-gpu', '--user-data-dir=' + data, __filename, phase],
+        [...flags, '--user-data-dir=' + data, __filename, phase],
         { env, timeout: 55000, stdio: 'inherit' }
       );
       if (result.error) throw result.error;

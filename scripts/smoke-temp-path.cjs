@@ -13,8 +13,8 @@ app.once('browser-window-created', (_, win) => {
   }
   win.webContents.once('did-finish-load', async () => {
     try {
-      await wait('document.querySelector(".sidebar-heading button")');
-      await run('document.querySelector(".sidebar-heading button").click()');
+      await wait('document.querySelector("button.side-add[aria-label=\'Dodaj grę\']")');
+      await run('document.querySelector("button.side-add[aria-label=\'Dodaj grę\']").click()');
       await wait('document.querySelector(".wizard-mode button")');
       for (const index of [0, 1]) {
         await run('document.querySelectorAll(".wizard-mode button")[' + index + '].click()');

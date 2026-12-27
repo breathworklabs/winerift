@@ -78,19 +78,20 @@ async function validateTrashTargets({ game, games, installDir = false, winePrefi
   if (rawTargets.length !== Number(installDir) + Number(winePrefix))
     throw new Error('Gra nie ma skonfigurowanej wybranej ścieżki.');
   const canonicalTargets = [];
-  if (
-    rawTargets.length &&
-    games.some(
-      (other) =>
-        other.id !== game.id &&
-        (other.launchScript || other.executable) &&
-        !other.installDir &&
-        !other.winePrefix &&
-        !other.protonCompatDataPath
-    )
-  ) {
+  const missing = games.filter(
+    (other) =>
+      other.id !== game.id &&
+      (other.launchScript || other.executable) &&
+      !other.installDir &&
+      !other.winePrefix &&
+      !other.protonCompatDataPath
+  );
+  if (missing.length) {
+    const names = missing.map((other) => other.name || other.id).join(' · ');
     throw new Error(
-      'Nie można bezpiecznie usunąć plików: inna gra nie ma zapisanych ścieżek instalacji i prefixu. Najpierw uzupełnij jej lokalizacje.'
+      'Nie można sprawdzić, czy inne gry korzystają z tych plików. Uzupełnij pole „Katalog instalacji” w ustawieniach wymienionych gier.' +
+        '\n' +
+        names
     );
   }
   for (const raw of rawTargets) {

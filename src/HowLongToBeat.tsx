@@ -1,17 +1,22 @@
 import { tr, localizeError } from './i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Timer } from 'lucide-react';
 import './updates.css';
 
 export type HltbMatch = {
   id: string;
   name: string;
+  releaseYear?: number;
   mainStoryHours?: number;
   mainExtraHours?: number;
   completionistHours?: number;
   allStylesHours?: number;
   checkedAt?: string;
 };
+export type Lookup = { loading?: boolean; items?: HltbMatch[]; issue?: string };
 type Props = {
+  lookup?: Lookup;
+  children?: React.ReactNode;
   enabled: boolean;
   gameId: string;
   gameName: string;
@@ -22,7 +27,8 @@ type Props = {
 };
 
 function duration(hours?: number) {
-  return typeof hours === 'number' && Number.isFinite(hours) && hours > 0 ? `${hours} ${tr('godz.')}` : '—';
+  if (typeof hours !== 'number' || !Number.isFinite(hours) || hours <= 0) return '—';
+  return hours.toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'pl-PL') + ' ' + tr('godz.');
 }
 function checkedDate(value?: string) {
   if (!value) return undefined;
@@ -36,9 +42,57 @@ function checkedDate(value?: string) {
       });
 }
 
-export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose, open }: Props) {
+export function hltbError(error: unknown) {
+  const message = String(error);
+  if (/HowLongToBeat (?:sent an HTML page|returned HTTP 40[13])/.test(message)) {
+    return tr('Serwis nie udostępnił wyników aplikacji. Otwórz HowLongToBeat w przeglądarce.');
+  }
+  return tr('Nie udało się połączyć z HowLongToBeat. Spróbuj ponownie później.');
+}
+
+export function CompletionCard({
+  match,
+  lookup,
+  onClick,
+}: {
+  match?: HltbMatch;
+  lookup: Lookup;
+  onClick: () => void;
+}) {
+  function summary() {
+    if (match?.mainStoryHours) return duration(match.mainStoryHours) + ' · ' + tr('fabuła');
+    if (match?.mainExtraHours) return duration(match.mainExtraHours) + ' · ' + tr('z dodatkami');
+    if (match?.completionistHours) return duration(match.completionistHours) + ' · 100%';
+    if (match?.allStylesHours) return duration(match.allStylesHours) + ' · ' + tr('średnio');
+    if (match) return tr('Brak czasu w serwisie');
+    if (lookup.loading) return tr('Wyszukiwanie…');
+    if (lookup.issue) return tr('Sprawdź w serwisie');
+    return lookup.items ? tr('Sprawdź dopasowanie') : tr('Brak danych');
+  }
+  return (
+    <button className="overview-card completion-card" onClick={onClick}>
+      <Timer className="overview-icon" aria-hidden="true" size={23} />
+      <small>{tr('CZAS UKOŃCZENIA')}</small>
+      <strong aria-live="polite">{summary()}</strong>
+      <span>{match?.id === 'manual' ? tr('Wpisano ręcznie') : 'HowLongToBeat'}　↗</span>
+    </button>
+  );
+}
+
+export function HowLongToBeat({
+  enabled,
+  gameId,
+  gameName,
+  match,
+  search,
+  choose,
+  open,
+  lookup,
+  children,
+}: Props) {
+  const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(gameName),
-    [items, setItems] = useState<HltbMatch[] | null>(null),
+    [results, setItems] = useState<HltbMatch[] | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
@@ -48,19 +102,25 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
     setError('');
     setNotice('');
   }, [gameId, gameName]);
+  useEffect(() => {
+    if (match?.id === 'manual') {
+      setItems(null);
+      setError('');
+      setNotice('');
+    }
+  }, [match]);
+  const items = results ?? (enabled && !match && !error && !busy ? lookup?.items : undefined);
+  const searching = busy || !!lookup?.loading;
   async function find() {
-    if (busy || query.trim().length < 2) return;
+    if (searching || query.trim().length < 2) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
+      setItems(null);
       setItems(await search(query.trim()));
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? localizeError(e)
-          : tr('Nie można pobrać danych HowLongToBeat. Otwórz serwis i wybierz dopasowanie ręcznie.')
-      );
+      setError(hltbError(e));
     } finally {
       setBusy(false);
     }
@@ -83,9 +143,13 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
       setBusy(false);
     }
   }
+  const manual = match?.id === 'manual';
+  const averagesOnly =
+    match?.allStylesHours && !match.mainStoryHours && !match.mainExtraHours && !match.completionistHours;
+  const failure = error || (!match && !results && !busy && lookup?.issue);
   async function openPage() {
     try {
-      await open(`https://howlongtobeat.com/?q=${encodeURIComponent(gameName)}`);
+      await open(`https://howlongtobeat.com/?q=${encodeURIComponent(query.trim() || gameName)}`);
     } catch (e) {
       setError(localizeError(e));
     }
@@ -96,29 +160,42 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
         <div>
           <span className="updates-kicker">{tr('PLANOWANIE ROZGRYWKI')}</span>
           <h2 id="hltb-heading">{tr('Czas ukończenia')}</h2>
-          <p>{tr('Szacunkowy czas na podstawie zgłoszeń graczy HowLongToBeat.')}</p>
+          <p>
+            {manual
+              ? tr('Czasy zapisane ręcznie w tym profilu.')
+              : tr('Szacunkowy czas na podstawie zgłoszeń graczy HowLongToBeat.')}
+          </p>
         </div>
-        <span className="updates-source hltb-source">HOWLONGTOBEAT</span>
+        <span className="updates-source hltb-source">{manual ? tr('Wpisano ręcznie') : 'HOWLONGTOBEAT'}</span>
       </header>
       {match ? (
         <>
           <div className="hltb-match">
             <div>
-              <span className="updates-label">{tr('DOPASOWANA GRA')}</span>
+              <span className="updates-label">{manual ? tr('Twoja gra') : tr('DOPASOWANA GRA')}</span>
               <strong>{match.name}</strong>
             </div>
             {enabled && (
-              <button className="text-button" onClick={() => setItems([])}>
-                {tr('Zmień dopasowanie')}
+              <button
+                className="text-button"
+                onClick={() => {
+                  input.current?.focus();
+                  input.current?.select();
+                }}
+              >
+                {manual ? tr('Znajdź grę w HowLongToBeat') : tr('Zmień dopasowanie')}
               </button>
             )}
           </div>
           <div className="hltb-times">
-            {[
-              [tr('Fabuła'), match.mainStoryHours],
-              [tr('Fabuła i dodatki'), match.mainExtraHours],
-              [tr('Ukończenie 100%'), match.completionistHours],
-            ].map(([label, hours]) => (
+            {(averagesOnly
+              ? [[tr('Wszystkie style gry'), match.allStylesHours]]
+              : [
+                  [tr('Fabuła'), match.mainStoryHours],
+                  [tr('Fabuła i dodatki'), match.mainExtraHours],
+                  [tr('Ukończenie 100%'), match.completionistHours],
+                ]
+            ).map(([label, hours]) => (
               <article className="hltb-time-card" key={String(label)}>
                 <span className="updates-label">{label}</span>
                 <strong>{duration(hours as number | undefined)}</strong>
@@ -127,15 +204,25 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
           </div>
           {checkedDate(match.checkedAt) && (
             <p className="hltb-checked">
-              {tr('Ostatnio sprawdzono:')} {checkedDate(match.checkedAt)}
+              {manual ? tr('Zapisano') : tr('Ostatnio sprawdzono:')} {checkedDate(match.checkedAt)}
             </p>
           )}
         </>
       ) : (
-        <div className="updates-empty hltb-empty">
-          <span>◴</span>
-          <p>{tr('Nie wybrano dopasowania HowLongToBeat.')}</p>
-        </div>
+        !items &&
+        !searching &&
+        !failure &&
+        enabled && (
+          <div className="updates-empty hltb-empty">
+            <span>◴</span>
+            <p>{tr('Nie wybrano dopasowania HowLongToBeat.')}</p>
+          </div>
+        )
+      )}
+      {failure && (
+        <p className="updates-error" role="alert">
+          {failure}
+        </p>
       )}
       {enabled ? (
         <div className="hltb-search">
@@ -143,6 +230,8 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
           <div className="hltb-search-row">
             <input
               id="hltb-search-input"
+              maxLength={200}
+              ref={input}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -150,8 +239,8 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
               }}
               placeholder={tr('Wpisz tytuł gry')}
             />
-            <button className="updates-button" disabled={busy || query.trim().length < 2} onClick={find}>
-              {busy ? (
+            <button className="updates-button" disabled={searching || query.trim().length < 2} onClick={find}>
+              {searching ? (
                 <>
                   <span className="spinner" />
                   {tr('Szukam…')}
@@ -165,7 +254,7 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
       ) : (
         <p>{tr('Automatyczne wyszukiwanie HowLongToBeat możesz włączyć w ustawieniach.')}</p>
       )}
-      {busy && !items && (
+      {searching && !items && (
         <div className="updates-skeleton hltb-skeleton">
           <i />
           <i />
@@ -179,6 +268,7 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
               <span>
                 <strong>{item.name}</strong>
                 <small>
+                  {item.releaseYear ? item.releaseYear + ' · ' : ''}
                   {duration(item.mainStoryHours)} · {tr('fabuła')}
                 </small>
               </span>
@@ -192,11 +282,7 @@ export function HowLongToBeat({ enabled, gameId, gameName, match, search, choose
           {tr('Brak wyników. Spróbuj krótszej nazwy albo sprawdź serwis bezpośrednio.')}
         </p>
       )}
-      {error && (
-        <p className="updates-error" role="alert">
-          {error}
-        </p>
-      )}
+      {children}
       {notice && (
         <p className="updates-success" role="status">
           {notice}

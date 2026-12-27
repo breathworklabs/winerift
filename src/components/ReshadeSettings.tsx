@@ -22,11 +22,13 @@ export function ReshadeSettings({
   api,
   getScriptProfile,
   openEdit,
+  steam,
 }: {
   game: Game;
   api: Api;
   getScriptProfile: (id: string) => Promise<{ executablePathHint?: string }>;
   openEdit: () => void;
+  steam?: { preset?: string; onChange: () => void };
 }) {
   const [checked, setChecked] = useState<{
     id: string;
@@ -64,6 +66,17 @@ export function ReshadeSettings({
   }, [game.id, revision]);
   async function enable() {
     if (!sourceId || busy) return;
+    if (
+      steam &&
+      !window.confirm(
+        game.name +
+          '\n' +
+          game.executable +
+          '\n\n' +
+          tr('Zainstalować ReShade i preset z wybranej gry? WineRift utworzy kopię poprzednich plików.')
+      )
+    )
+      return;
     setBusy(true);
     setMessage('');
     try {
@@ -72,6 +85,7 @@ export function ReshadeSettings({
         `${tr('Skopiowano ReShade i aktywny preset z gry')}: ${result.source}. ${tr('Uruchom grę, aby sprawdzić działanie.')}`
       );
       setRevision((n) => n + 1);
+      steam?.onChange();
     } catch (error) {
       setMessage(localizeError(error));
     } finally {
@@ -116,20 +130,25 @@ export function ReshadeSettings({
     <ReshadePresets
       game={{ ...game, executable: exe }}
       api={api}
-      activePreset={activePreset}
-      onApplied={() => setReportVersion((n) => n + 1)}
+      activePreset={steam?.preset || activePreset}
+      onApplied={() => {
+        setReportVersion((n) => n + 1);
+        steam?.onChange();
+      }}
     />
   );
   return (
     <div className="reshade-workflow">
-      <header className="rs-heading">
-        <h2>ReShade</h2>
-        {exe && (
-          <span className={current.installed ? 'rs-ready' : 'rs-inactive'}>
-            {current.installed ? tr('Wykryto') : tr('Nie wykryto')}
-          </span>
-        )}
-      </header>
+      {!steam && (
+        <header className="rs-heading">
+          <h2>ReShade</h2>
+          {exe && (
+            <span className={current.installed ? 'rs-ready' : 'rs-inactive'}>
+              {current.installed ? tr('Wykryto') : tr('Nie wykryto')}
+            </span>
+          )}
+        </header>
+      )}
       {current.managed && !current.installed && (
         <p role="alert">{tr('Brakuje DLL. Przywróć kopię w sekcji instalacji i ponownie włącz ReShade.')}</p>
       )}
@@ -189,7 +208,7 @@ export function ReshadeSettings({
                   </div>
                 </section>
               )}
-          {!current.inferred && (
+          {!current.inferred && !steam && (
             <GraphicsPanel
               gameName={game.name}
               api={api}
@@ -225,7 +244,10 @@ export function ReshadeSettings({
                 managed={current.managed}
                 verifiedFormat={current.verifiedFormat}
                 installed={current.installed}
-                onChanged={() => setRevision((n) => n + 1)}
+                onChanged={() => {
+                  setRevision((n) => n + 1);
+                  steam?.onChange();
+                }}
               />
             </div>
           </details>

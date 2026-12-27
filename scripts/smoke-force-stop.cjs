@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const cp = require('node:child_process');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 if (!process.versions.electron) {
-  assert.ok(process.env.XAUTHORITY?.includes('xvfb-run.'));
+  const flags = require('./smoke-display.cjs')();
   const dir = fs.mkdtempSync('/tmp/wgm-stop-');
   const data = path.join(dir, 'data'),
     root = path.join(dir, 'private');
@@ -30,11 +30,11 @@ if (!process.versions.electron) {
   };
   fs.writeFileSync(path.join(data, 'library.json'), JSON.stringify({ version: 1, games: [game] }));
   try {
-    cp.execFileSync(
-      require('electron'),
-      ['--no-sandbox', '--disable-gpu', '--user-data-dir=' + data, __filename],
-      { env: { ...process.env, VITE_DEV_SERVER_URL: '' }, timeout: 30000, stdio: 'inherit' }
-    );
+    cp.execFileSync(require('electron'), [...flags, '--user-data-dir=' + data, __filename], {
+      env: { ...process.env, VITE_DEV_SERVER_URL: '' },
+      timeout: 30000,
+      stdio: 'inherit',
+    });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -67,6 +67,12 @@ if (!process.versions.electron) {
           await run('document.querySelector("' + selector + '").click()');
         }
         await until('!!document.querySelector(".force-stop:enabled")');
+        assert.ok(await run('!!document.querySelector(".game-toolbar .remove-game:disabled")'));
+        await run(
+          'document.querySelector(".game-row").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}))'
+        );
+        await until('!!document.querySelector(".game-context .remove-game:disabled")');
+        await run('document.querySelector(".game-context button:enabled").blur()');
         assert.equal(dialogs, 1);
         await sleep(2300);
         assert.deepEqual(await run('gameManager.runningGames()'), ['fixture']);
@@ -90,6 +96,7 @@ if (!process.versions.electron) {
         await sleep(1500);
         await run('document.querySelector(".force-stop").click()');
         await until('!!document.querySelector(".game-toolbar .play:enabled")');
+        assert.ok(await run('!!document.querySelector(".game-toolbar .remove-game:enabled")'));
         assert.equal(dialogs, 2);
         assert.deepEqual(await run('gameManager.runningGames()'), []);
         const game = JSON.parse(fs.readFileSync(path.join(data, 'library.json'))).games[0];

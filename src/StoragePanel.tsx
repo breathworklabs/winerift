@@ -12,7 +12,8 @@ type Row = {
   removable: boolean;
 };
 type Point = { id: string; count: number; created: number };
-type Kind = Row['kind'] | 'installation' | 'bundle' | 'exe';
+type Kind =
+  Row['kind'] | 'installation' | 'bundle' | 'exe' | 'compatdata' | 'shadercache' | 'workshop' | 'direct';
 type Summary = {
   id: string;
   name: string;
@@ -21,7 +22,12 @@ type Summary = {
   measuredAt?: number;
   volumes: { mount: string; bytes: number }[];
 };
-type Usage = { dirty: boolean; measuredAt: number; rows: { kind: Kind; bytes: number }[] };
+export type Usage = {
+  dirty: boolean;
+  partial?: boolean;
+  measuredAt: number;
+  rows: { kind: Kind; bytes: number }[];
+};
 export type StorageAPI = {
   summary(): Promise<Summary[]>;
   game(id: string, refresh: boolean | 'cached'): Promise<Usage | null>;
@@ -32,8 +38,12 @@ export type StorageAPI = {
 };
 export function formatDiskSize(n: number) {
   if (n < 1024) return n + ' B';
-  if (n < 2 ** 20) return (n / 1024).toFixed(1) + ' KiB';
-  return n >= 2 ** 30 ? (n / 2 ** 30).toFixed(2) + ' GiB' : (n / 2 ** 20).toFixed(2) + ' MiB';
+  const size = (value: number, digits: number) => {
+    const number = value.toFixed(digits);
+    return document.documentElement.lang === 'pl' ? number.replace('.', ',') : number;
+  };
+  if (n < 2 ** 20) return size(n / 1024, 1) + ' KiB';
+  return n >= 2 ** 30 ? size(n / 2 ** 30, 2) + ' GiB' : size(n / 2 ** 20, 2) + ' MiB';
 }
 export function StoragePanel({
   api,
@@ -250,6 +260,10 @@ function DiskSummary({
 }
 const palette: Record<Kind, string> = {
   installation: '#6cc8eb',
+  compatdata: '#ad9df2',
+  shadercache: '#e7c16b',
+  workshop: '#70d5a3',
+  direct: '#e99a76',
   bundle: '#6cc8eb',
   exe: '#6cc8eb',
   prefix: '#ad9df2',
@@ -258,7 +272,17 @@ const palette: Record<Kind, string> = {
   save: '#e7c16b',
   dxvk: '#da97ce',
 };
-export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: string; language: Language }) {
+export function GameDiskUsage<Id extends string | number>({
+  read,
+  id,
+  language,
+  breakdown = false,
+}: {
+  read: (id: Id, refresh: boolean | 'cached') => Promise<Usage | null>;
+  id: Id;
+  language: Language;
+  breakdown?: boolean;
+}) {
   const panel = useRef<HTMLElement>(null);
   const [usage, setUsage] = useState<Usage | null>();
   const [busy, setBusy] = useState(false);
@@ -266,6 +290,10 @@ export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: stri
   const [revision, setRevision] = useState(0);
   const names: Record<Kind, string> = {
     installation: tr('Pliki gry'),
+    compatdata: tr('Dane Protona'),
+    shadercache: tr('Pamięć shaderów'),
+    workshop: tr('Warsztat Steam'),
+    direct: tr('Proton w WineRift'),
     bundle: tr('Gra i prefix'),
     exe: tr('Folder EXE'),
     prefix: 'Prefix',
@@ -280,7 +308,7 @@ export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: stri
       setBusy(true);
       setError('');
       try {
-        const result = await api.game(id, revision > 0);
+        const result = await read(id, revision > 0);
         if (active) setUsage(result);
       } catch (e) {
         if (active)
@@ -302,8 +330,7 @@ export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: stri
     if (revision > 0) void load();
     else {
       const target = panel.current!;
-      void api
-        .game(id, 'cached')
+      void read(id, 'cached')
         .then((result) => {
           if (!active) return;
           if (result) setUsage(result);
@@ -317,7 +344,7 @@ export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: stri
       active = false;
       observer.disconnect();
     };
-  }, [api, id, revision]);
+  }, [read, id, revision]);
   const rows = usage?.rows.filter((row) => row.bytes > 0) ?? [];
   const total = rows.reduce((sum, row) => sum + row.bytes, 0);
   const measuredAt = usage ? new Date(usage.measuredAt) : undefined;
@@ -340,7 +367,7 @@ export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: stri
           {busy ? tr('Sprawdzanie…') : tr('Odśwież')}
         </button>
       </header>
-      {measuredAt && rows.length > 1 && (
+      {measuredAt && rows.length > (breakdown ? 0 : 1) && (
         <>
           <div className="usage-bar" aria-hidden="true">
             {rows.map((row) => (
@@ -360,6 +387,7 @@ export function GameDiskUsage({ api, id, language }: { api: StorageAPI; id: stri
           </small>
         </>
       )}
+      {usage?.partial && <p className="usage-stale">{tr('Pominięto niedostępne foldery lub dowiązania.')}</p>}
       {usage === null && !error && !busy && <p>{tr('Brak danych')}</p>}
       {error && (
         <p role="alert" className="error">

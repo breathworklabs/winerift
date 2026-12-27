@@ -3,19 +3,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 if (!process.versions.electron) {
+  const flags = require('./smoke-display.cjs')();
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'delete-smoke-'));
   const home = path.join(root, 'home');
   fs.mkdirSync(home);
   try {
     const result = require('node:child_process').spawnSync(
       require('electron'),
-      ['--no-sandbox', '--disable-gpu', '--user-data-dir=' + path.join(root, 'library'), __filename],
+      [...flags, '--user-data-dir=' + path.join(root, 'library'), __filename],
       {
         stdio: 'inherit',
         timeout: 30000,
         env: {
           ...process.env,
           HOME: home,
+          XDG_CONFIG_HOME: path.join(home, '.config'),
+          XDG_CACHE_HOME: path.join(home, '.cache'),
           XDG_DATA_HOME: path.join(home, '.local/share'),
           VITE_DEV_SERVER_URL: '',
         },
@@ -59,6 +62,10 @@ if (!process.versions.electron) {
   games[2].launchScript = launcher;
   fs.mkdirSync(data, { recursive: true });
   fs.writeFileSync(path.join(data, 'library.json'), JSON.stringify({ version: 1, games }));
+  fs.writeFileSync(
+    path.join(data, 'integrations.json'),
+    JSON.stringify({ metadata: false, images: false, news: false, hltb: false, cache: false })
+  );
   if (!process.env.CHECK_WINEHQ)
     global.fetch = async () => {
       throw Error('Offline');
@@ -94,10 +101,30 @@ if (!process.versions.electron) {
         }
         throw Error(expr + ' ' + (await run('document.body.innerText.slice(-650)')));
       }
+      const submit = 'document.querySelector(".delete-dialog .delete-actions button:last-child:enabled")';
+      async function openFromMenu(selector) {
+        const target = 'document.querySelector("' + selector + '")';
+        await until(target);
+        await run(target + '.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}))');
+        await until('document.querySelector(".game-context .remove-game:enabled")');
+        await run('document.querySelector(".game-context .remove-game").click()');
+        await until('document.querySelector(".delete-dialog:modal")');
+        assert.equal(await run('document.querySelector("#delete-game-title").innerText'), 'Usuń Beta');
+        assert.equal(await run('document.querySelectorAll(".delete-option input:checked").length'), 0);
+      }
       try {
-        await until('document.querySelector(".game-row")');
-        await run('document.querySelector(".game-row").click()');
-        await until('document.querySelector(".side-link.muted")');
+        await openFromMenu('.grid .card[data-art=Beta]');
+        await run('document.querySelector(".delete-dialog .delete-actions button").click()');
+        await until('!document.querySelector(".delete-dialog")');
+        assert.equal(await run('document.querySelectorAll(".grid .card").length'), 3);
+        await run('document.querySelector(".game-row[data-art=Alpha]").click()');
+        await until('document.querySelector(".game-toolbar .remove-game:enabled")');
+        assert.ok(
+          await run(`(() => {
+          const box = document.querySelector(".game-toolbar .remove-game").getBoundingClientRect();
+          return box.width > 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+        })()`)
+        );
         await run(
           '[...document.querySelectorAll(".detail-tabs button")].find(b=>b.textContent.trim()==="Zapisy").click()'
         );
@@ -112,13 +139,13 @@ if (!process.versions.electron) {
         const loadLevel = () => Number(fs.readFileSync(save, 'utf8').match(/^level (\d+)$/)[1]);
         assert.equal(loadLevel(), 1);
         await run('document.querySelector(".detail-tabs button").click()');
-        await run('document.querySelector(".side-link.muted").click()');
-        await until('document.querySelector(".delete-dialog")');
+        await run('document.querySelector(".game-toolbar .remove-game").click()');
+        await until('document.querySelector(".delete-dialog:modal")');
+        assert.equal(await run('document.querySelector("#delete-game-title").innerText'), 'Usuń Alpha');
         assert.equal(await run('document.querySelectorAll(".delete-option input:checked").length'), 0);
         await run('document.querySelector(".delete-option input").click()');
         await until('document.querySelector(".delete-dialog .delete-actions button:last-child:disabled")');
         await run('document.querySelectorAll(".delete-option input")[1].click()');
-        const submit = 'document.querySelector(".delete-dialog .delete-actions button:last-child:enabled")';
         await until(submit);
         await run(submit + '.click()');
         await until(submit);
@@ -171,7 +198,12 @@ if (!process.versions.electron) {
         assert.ok(fs.existsSync(trashed), 'Expected Alpha in the isolated trash');
         fs.renameSync(trashed, games[0].installDir);
         assert.equal(fs.readFileSync(games[0].executable, 'utf8'), 'Alpha');
-        await run('gameManager.deleteGame({id:"Beta",deleteInstall:false,deletePrefix:false})');
+        await run('document.querySelector(".game-row[data-art=Gamma]").click()');
+        await until('document.querySelector(".hero h1")?.innerText === "Gamma"');
+        await openFromMenu('.game-row[data-art=Beta]');
+        await run(submit + '.click()');
+        await until('!document.querySelector(".game-row[data-art=Beta]")');
+        assert.equal(await run('document.querySelector(".hero h1").innerText'), 'Gamma');
         assert.deepEqual(await run('gameManager.getLibrary().then(x=>x.games.map(g=>g.id))'), ['Gamma']);
         for (const game of games.slice(1)) assert.equal(fs.readFileSync(game.executable, 'utf8'), game.name);
         await run('gameManager.launchGame({id:"Gamma"})');

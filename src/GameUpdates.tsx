@@ -12,7 +12,8 @@ type Props = {
   source?: string;
   versionDate?: number;
   checkLocal: () => Promise<void>;
-  onSave: (value: string) => Promise<void>;
+  onSave?: (value: string) => Promise<void>;
+  steamBuild?: { id?: number; updated?: number; status: string };
   getNews: (appId: number) => Promise<SteamNewsItem[]>;
   openLink: (url: string) => Promise<void>;
 };
@@ -36,6 +37,7 @@ export function GameUpdates({
   versionDate,
   checkLocal,
   onSave,
+  steamBuild,
   getNews,
   openLink,
 }: Props) {
@@ -118,6 +120,7 @@ export function GameUpdates({
       timeStyle: 'short',
     });
   async function save() {
+    if (!onSave) return;
     setSaving(true);
     setMessage('');
     try {
@@ -136,14 +139,28 @@ export function GameUpdates({
         <div>
           <span className="updates-kicker">{tr('WERSJA I AKTUALIZACJE')}</span>
           <h2 id="game-version-heading">{tr('Wersja gry')}</h2>
-          <p>{tr('Sprawdź zapisaną wersję i najnowsze ogłoszenia ze Steam.')}</p>
+          <p>
+            {steamBuild
+              ? tr('Instalacją i aktualizacjami gry zarządza klient Steam.')
+              : tr('Sprawdź zapisaną wersję i najnowsze ogłoszenia ze Steam.')}
+          </p>
         </div>
         <span className="updates-source">{appId ? 'STEAM' : tr('GRA LOKALNA')}</span>
       </header>
       <div className="version-grid">
         <article className="version-card">
-          <span className="updates-label">{tr('ZAINSTALOWANA WERSJA')}</span>
-          {editing ? (
+          <span className="updates-label">{steamBuild ? 'STEAM BUILD ID' : tr('ZAINSTALOWANA WERSJA')}</span>
+          {steamBuild ? (
+            <>
+              <strong className="version-value">{steamBuild.id || '—'}</strong>
+              {release && <span className="version-explanation">{steamBuild.status}</span>}
+              {steamBuild.updated && (
+                <span className="version-explanation">
+                  {tr('Ostatnia aktualizacja')} · {showDate(steamBuild.updated)}
+                </span>
+              )}
+            </>
+          ) : editing ? (
             <div className="version-edit">
               <input
                 aria-label={tr('Wersja gry')}
@@ -182,28 +199,36 @@ export function GameUpdates({
             </>
           )}
         </article>
-        <article className="version-card official-version">
-          <span className="updates-label">
-            {release?.publisherVersion
-              ? tr('WERSJA OGŁOSZONA NA STEAM')
-              : tr('OSTATNIE OGŁOSZENIE Z WERSJĄ WINDOWS')}
-          </span>
-          <strong className="version-value">
-            {release?.windowsVersion || release?.publisherVersion || tr('Nie ustalono')}
-          </strong>
-          {release ? (
-            <button
-              className="text-button"
-              onClick={() => void openLink(release.url).catch((e) => setMessage(localizeError(e)))}
-            >
-              {release.title} · {formatDate(release.date)} ↗
-            </button>
-          ) : (
-            <span className="version-explanation">
-              {tr('Steam nie podaje wiarygodnego numeru wersji dla każdej gry.')}
+        {steamBuild && !release ? (
+          <article className="version-card">
+            <span className="updates-label">{tr('Stan gry')}</span>
+            <strong className="version-value">{steamBuild.status}</strong>
+            <span className="version-explanation">{tr('Klient Steam')}</span>
+          </article>
+        ) : (
+          <article className="version-card official-version">
+            <span className="updates-label">
+              {release?.publisherVersion
+                ? tr('WERSJA OGŁOSZONA NA STEAM')
+                : tr('OSTATNIE OGŁOSZENIE Z WERSJĄ WINDOWS')}
             </span>
-          )}
-        </article>
+            <strong className="version-value">
+              {release?.windowsVersion || release?.publisherVersion || tr('Nie ustalono')}
+            </strong>
+            {release ? (
+              <button
+                className="text-button"
+                onClick={() => void openLink(release.url).catch((e) => setMessage(localizeError(e)))}
+              >
+                {release.title} · {formatDate(release.date)} ↗
+              </button>
+            ) : (
+              <span className="version-explanation">
+                {tr('Steam nie podaje wiarygodnego numeru wersji dla każdej gry.')}
+              </span>
+            )}
+          </article>
+        )}
       </div>
       {editing && (
         <p className="version-explanation">
@@ -211,7 +236,11 @@ export function GameUpdates({
         </p>
       )}
       <div className="release-check" role="status">
-        <strong>{status}</strong>
+        <strong>
+          {steamBuild
+            ? tr('Numer kompilacji Steam może różnić się od wersji podanej przez wydawcę.')
+            : status}
+        </strong>
         {!!checked && (
           <small>
             {cached ? tr('Zapisany wynik') : tr('Sprawdzono')} · {showDate(checked)}
@@ -251,7 +280,11 @@ export function GameUpdates({
         </button>
       </div>
       {!enabled ? (
-        <p>{tr('Aktualizacje Steam są wyłączone w ustawieniach.')}</p>
+        <p className="version-explanation">
+          {steamBuild
+            ? tr('Ogłoszenia są wyłączone. Włącz „Aktualizacje gier” w ustawieniach integracji.')
+            : tr('Aktualizacje Steam są wyłączone w ustawieniach.')}
+        </p>
       ) : !appId ? (
         <div className="updates-empty">
           <span>↗</span>
@@ -301,11 +334,13 @@ export function GameUpdates({
           </div>
         )
       )}
-      <aside className="updates-caveat">
-        {tr(
-          'Ogłoszenia mogą dotyczyć innej edycji lub gałęzi gry. Nie oznaczają same w sobie, że brakuje Ci aktualizacji.'
-        )}
-      </aside>
+      {enabled && (
+        <aside className="updates-caveat">
+          {tr(
+            'Ogłoszenia mogą dotyczyć innej edycji lub gałęzi gry. Nie oznaczają same w sobie, że brakuje Ci aktualizacji.'
+          )}
+        </aside>
+      )}
       {newsError && (
         <p className="updates-error" role="alert">
           {newsError}

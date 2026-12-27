@@ -1,0 +1,370 @@
+[data-theme='light'] .retroid-panel {
+  filter: invert(1) hue-rotate(180deg);
+}
+.game-actions .retroid-open svg {
+  color: #7aded7;
+}
+.retroid-panel {
+  width: min(760px, 94vw);
+  max-height: 92vh;
+  color: #e3f1f7;
+  background: #14212d;
+  padding: 0;
+  border: 1px solid #385568;
+  border-radius: 14px;
+  box-shadow: 0 22px 90px #030b13b0;
+  font-size: 14px;
+  color-scheme: dark;
+  overflow: hidden;
+}
+.retroid-panel[open] {
+  display: flex;
+  flex-direction: column;
+}
+.retroid-panel::backdrop {
+  background: #030b14ba;
+}
+.retroid-panel header,
+.retroid-panel footer,
+.retroid-line,
+.retroid-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.retroid-panel header {
+  padding: 20px 24px;
+  background: linear-gradient(112deg, #18394a, #162330);
+  border-bottom: 1px solid #2b4357;
+}
+.retroid-badge {
+  background: #183041;
+  color: #68e0d4;
+  border: 1px solid #367677;
+  padding: 11px;
+  border-radius: 12px;
+  display: flex;
+}
+.retroid-panel h2 {
+  margin: 3px 0 0;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.retroid-panel h2 span {
+  font-weight: 450;
+  color: #afc3d0;
+}
+.retroid-panel small {
+  font-size: 11px;
+  display: block;
+  line-height: 1.6;
+  color: #a2bbcd;
+  font-weight: 450;
+}
+.retroid-panel header small {
+  font-weight: 700;
+  color: #77dcd4;
+  letter-spacing: 1.6px;
+}
+.retroid-panel section {
+  padding: 20px 24px;
+  overflow: auto;
+  min-height: 64px;
+}
+.retroid-line {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.retroid-line span {
+  font-size: 12px;
+  color: #b1c7d6;
+}
+.retroid-panel button,
+.retroid-panel select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #e7f4f9;
+  background: #213546;
+  border: 1px solid #3c5569;
+  border-radius: 7px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 8px 14px;
+}
+.retroid-panel button:hover:enabled {
+  background: #2c485d;
+  border-color: #5683a1;
+}
+.retroid-panel :focus-visible {
+  outline: 2px solid #66d9cf;
+  outline-offset: 2px;
+}
+.retroid-panel button.retroid-close {
+  margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+  padding: 6px;
+}
+.retroid-volumes {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+}
+.retroid-volumes button {
+  min-height: 74px;
+  gap: 14px;
+  background: #192938;
+  text-align: left;
+  justify-content: flex-start;
+}
+.retroid-volumes button svg:last-child {
+  margin-left: auto;
+}
+.retroid-volumes button[aria-pressed='true'] {
+  background: #153b40;
+  border-color: #54c6ba;
+  color: #83e8db;
+}
+.retroid-usb-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 9px;
+  background: #192e3e;
+}
+.retroid-usb-guide svg {
+  flex: none;
+  color: #77dcd4;
+}
+.retroid-usb-guide p {
+  margin: 5px 0;
+}
+.retroid-source {
+  font-size: 12px;
+  margin-top: 14px;
+  color: #b2c9d7;
+  overflow-wrap: anywhere;
+}
+.retroid-source summary {
+  cursor: pointer;
+}
+.retroid-source .retroid-copy {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #0d1b26;
+  font-size: 12px;
+}
+.retroid-panel label {
+  display: flex;
+  align-items: center;
+  margin-top: 16px;
+  gap: 9px;
+  font-size: 13px;
+}
+.retroid-panel input {
+  accent-color: #5ce0be;
+  width: 16px;
+  height: 16px;
+}
+.retroid-panel p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #b2c9d7;
+  overflow-wrap: anywhere;
+}
+.retroid-panel p:last-child {
+  margin-bottom: 0;
+}
+.retroid-panel .retroid-alert {
+  color: #ffc27e;
+}
+.retroid-panel .retroid-copy {
+  user-select: text;
+}
+.retroid-time {
+  padding: 13px;
+  border-radius: 6px;
+  background: #0d1b26;
+  color: #a7bdcb;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.retroid-time b {
+  color: #d9e8f1;
+}
+.retroid-time strong {
+  margin-left: auto;
+  color: #73e6cf;
+}
+.retroid-grid {
+  font-size: 12px;
+  overflow-x: auto;
+}
+.retroid-grid > div {
+  min-width: 540px;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 114px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 2px;
+  border-bottom: 1px solid #314353;
+}
+.retroid-grid span {
+  overflow-wrap: anywhere;
+}
+.retroid-grid select {
+  padding: 6px;
+}
+.retroid-status {
+  padding: 12px;
+  color: #7ce6cf;
+  background: #122f35;
+  border-radius: 6px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.retroid-status progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-bottom: 8px;
+  accent-color: #4ad6bb;
+}
+.retroid-panel footer {
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-top: 1px solid #324455;
+  background: #101e2a;
+}
+.retroid-panel footer div {
+  flex: 1;
+}
+.retroid-panel .retroid-action {
+  background: #57d4be;
+  color: #052423;
+  border-color: transparent;
+}
+.retroid-panel .retroid-action:hover:enabled {
+  background: #79e5cd;
+}
+
+.retroid-presence {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.topbar .retroid-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #364b5b;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #aabfce;
+  white-space: nowrap;
+  background: #172534;
+}
+.topbar .retroid-indicator[data-online='true'] {
+  background: #132e35;
+  border-color: #265657;
+  color: #80e6d1;
+}
+.topbar .retroid-indicator:hover {
+  border-color: #61aaaf;
+}
+.retroid-device-name {
+  color: #e2edf6;
+  max-width: 145px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.retroid-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin: 0 2px;
+  flex-shrink: 0;
+  background: #8199aa;
+}
+[data-online='true'] .retroid-dot,
+.retroid-dot[data-online='true'] {
+  background: #5be7b6;
+  box-shadow: 0 0 0 3px #5be7b618;
+}
+.retroid-connection {
+  width: min(540px, 94vw);
+}
+.retroid-links {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.retroid-links > div {
+  display: grid;
+  grid-template-columns: 20px 58px 12px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 14px;
+  color: #aac2d3;
+  background: #10202b;
+  border: 1px solid #2e4858;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.retroid-links > div[data-online='true'] {
+  color: #8ce6cf;
+  border-color: #315755;
+}
+.retroid-links b {
+  color: #e4f2f8;
+}
+.retroid-links span {
+  font-size: 13px;
+}
+.retroid-transport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 0 15px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #2b4153;
+}
+.retroid-transport button {
+  padding: 6px 12px;
+  min-height: 32px;
+}
+.retroid-transport button[aria-pressed='true'] {
+  border-color: #55ccbf;
+  background: #173d42;
+  color: #8af0dd;
+}
+.retroid-transport .retroid-pair,
+.retroid-transport small {
+  margin-left: auto;
+}
+.retroid-transport .retroid-pair {
+  color: #7de6d8;
+}
+[data-theme='light'] .retroid-indicator {
+  filter: invert(1) hue-rotate(180deg);
+}
+@media (max-width: 920px) {
+  .retroid-indicator .retroid-device-name {
+    display: none;
+  }
+  .topbar .retroid-indicator {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+}

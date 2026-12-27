@@ -10,7 +10,11 @@ test('library order is stable, respects missing data and never reorders saved ga
     { id: 'd', playtimeSeconds: 35 },
   ];
   const order = (key: string) =>
-    sortLibrary(games, readSort(key), { b: 9, c: 1 }, { a: '', d: '1 → 2' }, { c: 0, b: 1024, d: 8192 })
+    sortLibrary(games, readSort(key), {
+      launches: { b: 9, c: 1 },
+      updates: { a: '', d: '1 → 2' },
+      disk: { c: 0, b: 1024, d: 8192 },
+    })
       .map((g) => g.id)
       .join('');
   assert.equal(order('playtime'), 'cbda');

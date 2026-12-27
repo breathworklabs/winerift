@@ -6,9 +6,12 @@ const path = require('node:path');
 const Module = require('node:module');
 
 const mainPath = path.join(__dirname, 'main.cjs');
-const modulePaths = ['wizard-runtime.cjs', 'wizard-prefix.cjs', 'wizard-installer.cjs'].map((file) =>
-  path.join(__dirname, file)
-);
+const modulePaths = [
+  'wizard-runtime.cjs',
+  'wizard-prefix.cjs',
+  'wizard-installer.cjs',
+  'installer-window.cjs',
+].map((file) => path.join(__dirname, file));
 
 async function loadMain(t, existingRoot) {
   const root = existingRoot || (await fs.mkdtemp(path.join(os.tmpdir(), 'wizard-ipc-')));
@@ -99,7 +102,8 @@ async function loadMain(t, existingRoot) {
   };
   const originals = modulePaths.map((file) => require.cache[file]);
   const originalLoad = Module._load;
-  for (const [index, exports] of [fakeRuntime, fakePrefix, fakeInstaller].entries()) {
+  const windows = { prepareSetupWindow: async () => undefined };
+  for (const [index, exports] of [fakeRuntime, fakePrefix, fakeInstaller, windows].entries()) {
     const file = modulePaths[index];
     require.cache[file] = { id: file, filename: file, loaded: true, exports };
   }
@@ -128,7 +132,17 @@ async function loadMain(t, existingRoot) {
       send() {},
     },
   };
-  return { root, userData, gameParent, handlers, event, home, dialog: fakeElectron.dialog };
+  return {
+    root,
+    userData,
+    gameParent,
+    handlers,
+    event,
+    home,
+    dialog: fakeElectron.dialog,
+    fakeInstaller,
+    windows,
+  };
 }
 
 async function prepareInstaller(app, name = 'Fixture Game') {
@@ -145,6 +159,61 @@ async function prepareInstaller(app, name = 'Fixture Game') {
     winePrefix: path.join(app.gameParent, name, 'prefix'),
   });
 }
+
+test('only the initiating window can reveal or stop a live installer', async (t) => {
+  const app = await loadMain(t);
+  const show = app.handlers.get('wizard:show-installer');
+  const stop = app.handlers.get('wizard:stop-installer');
+  const foreign = { sender: {} };
+  const messages = [];
+  app.event.sender.send = (channel, status) => messages.push([channel, status]);
+  let raised = 0;
+  let closed = false;
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  app.windows.prepareSetupWindow = async ({ notify }) => ({
+    onSpawn() {
+      notify('ready');
+      started.resolve();
+    },
+    show(...args) {
+      assert.deepEqual(args, []);
+      raised++;
+      return true;
+    },
+    close() {
+      closed = true;
+    },
+  });
+  const run = app.fakeInstaller.runWineInstaller;
+  app.fakeInstaller.runWineInstaller = async (options) => {
+    options.onSpawn();
+    await finish.promise;
+    return run(options);
+  };
+  assert.equal(await show(app.event), false);
+  const pending = prepareInstaller(app);
+  try {
+    await Promise.race([pending, started.promise]);
+    assert.deepEqual(messages, [
+      ['wizard:installer-stage', 'install'],
+      ['wizard:installer-stage', { window: 'waiting' }],
+      ['wizard:installer-stage', { window: 'ready' }],
+    ]);
+    assert.equal(await show(foreign), false);
+    assert.equal(await stop(foreign), false);
+    assert.equal(await show(app.event, '0xdeadbeef'), true);
+    assert.equal(await stop(app.event), true);
+    assert.equal(closed, true);
+    assert.equal(await show(app.event), false);
+  } finally {
+    finish.resolve();
+    await pending;
+  }
+  assert.equal(await show(app.event), false);
+  assert.equal(await stop(app.event), false);
+  assert.equal(raised, 1);
+});
 
 test('installer completion can be retried after a library write failure without duplicating a game', async (t) => {
   const app = await loadMain(t);

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WineRift · Sunshine</title>
+    <link href="stream.css" rel="stylesheet" />
+    <script defer src="stream.js"></script>
+  </head>
+  <body>
+    <img id="hero" alt="" />
+    <main>
+      <header>
+        <span>Wine<b>Rift</b></span
+        ><small><i></i> Sunshine</small>
+      </header>
+      <section>
+        <img id="poster" alt="" hidden />
+        <article>
+          <div id="counter">BIBLIOTEKA PC</div>
+          <h1>Łączę z biblioteką…</h1>
+          <p id="duration"></p>
+          <div id="actions" hidden>
+            <button id="prev" aria-label="Poprzednia gra">‹</button>
+            <button id="play"><span>▶</span> Graj</button>
+            <button id="next" aria-label="Następna gra">›</button>
+          </div>
+          <p id="status" role="status"></p>
+        </article>
+      </section>
+      <footer>
+        <span><strong>A</strong> Graj</span
+        ><span id="choose"><strong>‹</strong> <strong>›</strong> Wybierz grę</span>
+      </footer>
+    </main>
+  </body>
+</html>

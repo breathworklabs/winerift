@@ -111,12 +111,12 @@ app.once('browser-window-created', (_, win) =>
       await run(
         'document.querySelector(".grid .card").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}))'
       );
-      await click('.game-context button:nth-child(9)');
+      await click('.game-context [data-action="prefixDir"]');
       await wait(() => opened === prefix);
       await run(
         'document.querySelector(".grid .card").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}))'
       );
-      await click('.game-context button:nth-child(6)');
+      await click('.game-context [data-action="desktop"]');
       await wait(() => fs.readdirSync(dir + '/Desktop').length === 1);
       const launcher = dir + '/Desktop/' + fs.readdirSync(dir + '/Desktop')[0];
       await wait(() => fs.readFileSync(launcher, 'utf8').includes('--winerift-game='));

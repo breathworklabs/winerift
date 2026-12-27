@@ -5,7 +5,7 @@ import type { RuntimeAPI } from './RuntimeManager';
 import type { Language } from './i18n';
 import type { PlaySession } from './playStatsData';
 import type { Diagnose } from './LaunchDiagnosis';
-import type { AddGameConfig, PendingInstallation } from './AddGameWizard';
+import type { AddGameConfig, InstallerWindowState, PendingInstallation } from './AddGameWizard';
 import type { NavigationDirection } from './mouse-back';
 import type { SteamMatch } from './SteamSearch';
 import type { GraphicsApi } from './components/GraphicsPanel';
@@ -43,6 +43,9 @@ export type Game = GameLaunchSettings & {
 };
 import type { PrivacyAPI } from './Integrations';
 export type API = {
+  steamLibrary?: import('./catalog/types').SteamAPI;
+  sharing?: import('./StreamSharing').SharingApi;
+  retroid?: import('./RetroidPanel').RetroidApi;
   tools: import('./DesktopTools').ToolsAPI;
   localCover(id: string, kind?: 'logo' | 'poster'): Promise<string | null>;
   getSteamArtwork(id: number): Promise<Pick<SteamMatch, 'portraitImage' | 'heroImage'>>;
@@ -67,6 +70,7 @@ export type API = {
     config: AddGameConfig
   ): Promise<{ completed: boolean; gameId: string; copied: boolean }>;
   stopInstaller(): Promise<boolean>;
+  showInstaller(): Promise<boolean>;
   prepareInstallerGame(config: AddGameConfig): Promise<{
     interrupted?: boolean;
     graphics?: { source?: string; error?: string };
@@ -75,7 +79,14 @@ export type API = {
     executableCandidates: string[];
   }>;
   onInstallerStage(
-    callback: (stage: 'install' | 'prefix' | number | { helpers: boolean; processes: string }) => void
+    callback: (
+      stage:
+        | 'install'
+        | 'prefix'
+        | number
+        | { helpers: boolean; processes: string }
+        | { window: InstallerWindowState }
+    ) => void
   ): () => void;
   finishInstallerGame(request: {
     contextId: string;

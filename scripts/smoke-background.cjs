@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 if (!process.versions.electron) {
-  assert.ok(process.env.XAUTHORITY?.includes('xvfb-run.'));
+  const flags = require('./smoke-display.cjs')();
   const dir = fs.mkdtempSync('/tmp/wgm-background-');
   try {
     const data = dir + '/data',
@@ -32,11 +32,11 @@ if (!process.versions.electron) {
     fs.writeFileSync(data + '/tray-enabled', '');
     const shortcut = require('../electron/desktop-tools.cjs').shortcut(game, ['winerift']);
     const arg = shortcut.match(/--winerift-game=[a-f0-9]{64}/)[0];
-    execFileSync(
-      require('electron'),
-      ['--no-sandbox', '--disable-gpu', '--user-data-dir=' + data, __filename, arg],
-      { env: { ...process.env, VITE_DEV_SERVER_URL: '' }, timeout: 40000, stdio: 'inherit' }
-    );
+    execFileSync(require('electron'), [...flags, '--user-data-dir=' + data, __filename, arg], {
+      env: { ...process.env, VITE_DEV_SERVER_URL: '' },
+      timeout: 40000,
+      stdio: 'inherit',
+    });
     assert.ok(fs.existsSync(data + '/verified'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

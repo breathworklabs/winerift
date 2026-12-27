@@ -124,6 +124,10 @@ function registerLaunch({
         .catch((error) => console.warn('Mods:', error.message));
     if (session.modEntry) await require('./game-usage.cjs').markUsageDirty(app, gameId);
     launchRoots.delete(gameId);
+    if (session.streaming && session.exitCode === 125) {
+      trackingReliable = false;
+      reason = 'stream-failed';
+    }
     if (session.protonLog && elapsed <= 15 && reason === 'process-group-exited') {
       const failure = earlyLaunchFailure(await readTail(session.protonLog).catch(() => ''), elapsed);
       if (failure) {
@@ -156,23 +160,22 @@ function registerLaunch({
   }
 
   const startingGames = new Set();
-  ipcMain.handle(
-    'game:launch',
-    gate.launch(async (event, game) => {
-      if (!game || typeof game.id !== 'string') throw new Error('Nieprawidłowa gra.');
-      if (startingGames.has(game.id) || running.has(game.id))
-        throw new Error('Ta gra jest już śledzona jako uruchomiona.');
-      startingGames.add(game.id);
-      try {
-        return await startGame(event, game);
-      } finally {
-        startingGames.delete(game.id);
-        if (!running.has(game.id)) launchRoots.delete(game.id);
-      }
-    })
-  );
+  const launch = gate.launch(async (event, game, stream = false) => {
+    if (!game || typeof game.id !== 'string') throw new Error('Nieprawidłowa gra.');
+    if (startingGames.has(game.id) || running.has(game.id))
+      throw new Error('Ta gra jest już śledzona jako uruchomiona.');
+    startingGames.add(game.id);
+    try {
+      return await startGame(event, game, stream);
+    } finally {
+      startingGames.delete(game.id);
+      if (!running.has(game.id)) launchRoots.delete(game.id);
+    }
+  });
+  // Renderer arguments can never turn an ordinary launch into a streaming launch.
+  ipcMain.handle('game:launch', (event, game) => launch(event, game));
 
-  async function startGame(event, game) {
+  async function startGame(event, game, stream) {
     if (playtime.pending(game.id)) {
       let recovered;
       try {
@@ -348,14 +351,32 @@ function registerLaunch({
         }
         args = await guarded(args, priv, cwd);
       }
+      let streamGraphics;
+      if (stream) {
+        options.env = { ...(options.env || process.env) };
+        try {
+          const profile = await require('./stream-reshade.cjs').prepareStreamReShade(
+            game,
+            app.getPath('home'),
+            options.env
+          );
+          if (profile) streamGraphics = 'ReShade w transmisji · tylko CAS · ' + profile;
+        } catch (error) {
+          // A missing shader or read-only installation should not block remote play.
+          streamGraphics = 'Pominięto profil CAS · ' + error.message;
+        }
+        args = [path.join(__dirname, 'stream-game.py'), '--controlled', command, ...args];
+        command = '/usr/bin/python3';
+      }
       log = await fs.open(logFile, 'w', 0o600);
+      if (streamGraphics) await log.write('WineRift: ' + streamGraphics + '\n');
       const startedAt = Date.now();
       let session;
       const child = spawnWithHandlers(
         spawn,
         command,
         args,
-        { ...options, detached: true, stdio: ['ignore', log.fd, log.fd] },
+        { ...options, detached: true, stdio: [stream ? 'pipe' : 'ignore', log.fd, log.fd] },
         {
           onError: (err) => {
             if (!event.sender.isDestroyed())
@@ -372,6 +393,7 @@ function registerLaunch({
         }
       );
       session = {
+        streaming: stream,
         modEntry: setup?.entry,
         pid: child.pid,
         startedAt,
@@ -382,6 +404,14 @@ function registerLaunch({
         exitCode: null,
         exitSignal: null,
       };
+      if (stream && child.stdin) {
+        // A one-shot pipe belongs to this exact launcher, even if its PID is reused.
+        child.stdin.on('error', (error) => console.warn('WineRift stream:', error.message));
+        child.stdin.unref();
+        session.requestClose = () => {
+          if (child.stdin.writable) child.stdin.end('q');
+        };
+      }
       running.set(game.id, session);
       onSessionsChanged();
       trackSession(game.id, session);
@@ -553,6 +583,6 @@ function registerLaunch({
       return true;
     })
   );
-  return { recoverGames, playtime };
+  return { recoverGames, playtime, launchStream: (sender, id) => launch({ sender }, { id }, true) };
 }
 module.exports = { registerLaunch };

@@ -227,3 +227,7 @@
   color: #8adcf6;
   font-weight: 550;
 }
+
+.stats-source + .stats-source {
+  margin-top: 22px;
+}

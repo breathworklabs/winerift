@@ -2,10 +2,13 @@ import { Space } from './DesktopTools';
 import { inPrivateTemp } from './firejailPaths';
 import { tr, localizeError } from './i18n';
 import { FirejailHelp } from './FirejailHelp';
+import { suggestGameTitle } from './gameTitle';
 import { useEffect, useRef, useState } from 'react';
+import { AppWindow, LoaderCircle } from 'lucide-react';
 import './AddGameWizard.css';
 
 export type AddGameMode = 'installer' | 'existing';
+export type InstallerWindowState = 'waiting' | 'ready' | 'unsupported' | 'closing';
 export type WizardRuntime = {
   id: string;
   name: string;
@@ -63,9 +66,13 @@ type Props = {
   onClose: () => void;
   /** Must return an explicit completion result; resolving without one is not treated as success. */
   onCreate: (config: AddGameConfig, reportStage: AddGameStageReport) => Promise<AddGameCreateResult>;
-  /** Runs the installer in the newly prepared Wine prefix and resolves when its window exits. */
   onStopInstaller?: () => Promise<boolean>;
-  onInstall?: (config: AddGameConfig, reportStage: AddGameStageReport) => Promise<AddGameInstallContext>;
+  onShowInstaller?: () => Promise<boolean>;
+  onInstall?: (
+    config: AddGameConfig,
+    reportStage: AddGameStageReport,
+    reportWindow: (state: InstallerWindowState) => void
+  ) => Promise<AddGameInstallContext>;
   /** Registers the installed game after the user selects its main executable. */
   onFinishInstall?: (
     context: AddGameInstallContext,
@@ -92,6 +99,7 @@ export function AddGameWizard({
   onClose,
   onCreate,
   onStopInstaller,
+  onShowInstaller,
   onInstall,
   onFinishInstall,
   onChooseExecutable,
@@ -101,13 +109,16 @@ export function AddGameWizard({
   onOpenInstallLog,
 }: Props) {
   const [mode, setMode] = useState<AddGameMode>('existing');
-  const [name, setName] = useState('');
   const [sourcePath, setSourcePath] = useState('');
+  const [customName, setCustomName] = useState<string>();
+  const suggestedName = suggestGameTitle(sourcePath);
+  const name = customName ?? suggestedName;
   const [locationRoot, setLocationRoot] = useState(defaultRoot);
   const [installDirOverride, setInstallDirOverride] = useState('');
   const [runtimeId, setRuntimeId] = useState(runtimeOptions.find((option) => option.supported)?.id ?? '');
   const [network, setNetwork] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [installerWindow, setInstallerWindow] = useState<InstallerWindowState>('waiting');
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState(false);
   const [completionMessage, setCompletionMessage] = useState(
@@ -150,7 +161,7 @@ export function AddGameWizard({
     setPendingAction(item.contextId);
     setPendingError('');
     try {
-      setName(item.name);
+      setCustomName(item.name);
       setMode('installer');
       setInstallContext({
         contextId: item.contextId,
@@ -223,11 +234,17 @@ export function AddGameWizard({
     isAbsolutePath(winePrefix) &&
     !!selectedRuntime?.supported;
 
+  function changeSource(path: string) {
+    setSourcePath(path);
+    setCustomName((value) => (value?.trim() ? value : undefined));
+    setError('');
+  }
+
   async function pickExecutable() {
     if (!onChooseExecutable) return;
     try {
       const path = await onChooseExecutable(mode);
-      if (path) setSourcePath(path);
+      if (path) changeSource(path);
     } catch (reason) {
       setError(localizeError(reason));
     }
@@ -288,7 +305,8 @@ export function AddGameWizard({
       if (mode === 'installer') {
         if (!onInstall) throw new Error(tr('Instalacja EXE nie jest jeszcze dostępna.'));
         setStopping(false);
-        const context = await onInstall(config, reportStage);
+        setInstallerWindow('waiting');
+        const context = await onInstall(config, reportStage, setInstallerWindow);
         setInstallContext(context);
         setResumedInstallation(!!context.interrupted);
         setInstalledExecutable(
@@ -364,6 +382,17 @@ export function AddGameWizard({
     }
   }
 
+  const installing = busy && mode === 'installer' && !installContext;
+  const started = stages.install?.status === 'running';
+  const folderName = name
+    .replace(/[<>:"/\\|?*]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[. ]+$/, '');
+  const installerFolder = (
+    <code className="wizard-destination">C:\Games\{folderName || tr('Nazwa gry')}</code>
+  );
+
   return (
     <div className="add-wizard-backdrop" role="presentation">
       <section className="add-wizard" role="dialog" aria-modal="true" aria-labelledby="add-wizard-title">
@@ -371,20 +400,26 @@ export function AddGameWizard({
           <div>
             <div className="eyebrow">{tr('BIBLIOTEKA GIER')}</div>
             <h2 id="add-wizard-title">
-              {installContext !== undefined ? tr('Wskaż plik gry') : tr('Dodaj grę')}
+              {installing ? name : installContext !== undefined ? tr('Wskaż plik gry') : tr('Dodaj grę')}
             </h2>
             <p>
-              {installContext !== undefined
-                ? resumedInstallation
-                  ? tr(
-                      'Wznawiasz niedokończoną sesję. Sprawdź katalog instalacji i wskaż główny plik EXE gry.'
-                    )
-                  : tr(
-                      'Proces instalatora zakończył działanie. Wybierz główny plik EXE, który będzie uruchamiał grę.'
-                    )
-                : mode === 'installer'
-                  ? tr('Uruchom instalator Windows w osobnym środowisku.')
-                  : tr('Skonfiguruj uruchamianie istniejącej gry w osobnym środowisku.')}
+              {installing ? (
+                <>
+                  {tr('Proponowany folder w instalatorze')} {installerFolder}
+                </>
+              ) : installContext !== undefined ? (
+                resumedInstallation ? (
+                  tr('Wznawiasz niedokończoną sesję. Sprawdź katalog instalacji i wskaż główny plik EXE gry.')
+                ) : (
+                  tr(
+                    'Proces instalatora zakończył działanie. Wybierz główny plik EXE, który będzie uruchamiał grę.'
+                  )
+                )
+              ) : mode === 'installer' ? (
+                tr('Uruchom instalator Windows w osobnym środowisku.')
+              ) : (
+                tr('Skonfiguruj uruchamianie istniejącej gry w osobnym środowisku.')
+              )}
             </p>
           </div>
           <button
@@ -398,7 +433,49 @@ export function AddGameWizard({
           </button>
         </header>
 
-        {finished ? (
+        {installing ? (
+          <div className="wizard-installing">
+            <InstallerWindow
+              state={started ? installerWindow : 'prefix'}
+              stopping={stopping}
+              onShow={onShowInstaller}
+            />
+            <div className="wizard-progress">
+              <StageList stages={stages} />
+            </div>
+            {started && onStopInstaller && (
+              <footer className="add-wizard-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={stopping}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        tr('Zatrzymać instalator? Pliki pozostaną na dysku, ale mogą być niekompletne.')
+                      )
+                    )
+                      return;
+                    setStopping(true);
+                    try {
+                      if (!(await onStopInstaller())) setStopping(false);
+                    } catch (e) {
+                      setError(localizeError(e));
+                      setStopping(false);
+                    }
+                  }}
+                >
+                  {stopping ? tr('Zatrzymywanie…') : tr('Zakończ instalator i przejdź do wyboru EXE')}
+                </button>
+              </footer>
+            )}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        ) : finished ? (
           <div className="wizard-result" role="status">
             <span className="wizard-result-icon">✓</span>
             <h3>{tr('Operacja zakończona')}</h3>
@@ -509,9 +586,8 @@ export function AddGameWizard({
                 className={mode === 'installer' ? 'selected' : ''}
                 disabled={busy || installContext !== undefined || !onInstall}
                 onClick={() => {
+                  if (mode !== 'installer') changeSource('');
                   setMode('installer');
-                  setSourcePath('');
-                  setError('');
                 }}
               >
                 <strong>{tr('Instalator EXE')}</strong>
@@ -524,8 +600,8 @@ export function AddGameWizard({
                 className={mode === 'existing' ? 'selected' : ''}
                 disabled={busy || installContext !== undefined}
                 onClick={() => {
+                  if (mode !== 'existing') changeSource('');
                   setMode('existing');
-                  setSourcePath('');
                 }}
               >
                 <strong>{tr('Istniejąca gra')}</strong>
@@ -661,19 +737,6 @@ export function AddGameWizard({
               <>
                 <div className="add-wizard-fields">
                   <label>
-                    {tr('Nazwa gry')}
-                    <input
-                      value={name}
-                      onChange={(event) => {
-                        setName(event.target.value);
-                        setError('');
-                      }}
-                      placeholder={tr('np. Rayman Legends')}
-                      disabled={busy}
-                      autoFocus
-                    />
-                  </label>
-                  <label>
                     {mode === 'installer' ? tr('Instalator Windows (.exe)') : tr('Plik EXE istniejącej gry')}
                     <div className="wizard-path">
                       <input
@@ -681,10 +744,8 @@ export function AddGameWizard({
                           mode === 'installer' ? tr('Ścieżka instalatora EXE') : tr('Ścieżka EXE gry')
                         }
                         value={sourcePath}
-                        onChange={(event) => {
-                          setSourcePath(event.target.value);
-                          setError('');
-                        }}
+                        onChange={(event) => changeSource(event.target.value)}
+                        autoFocus
                         placeholder="/path/to/file.exe"
                         disabled={busy}
                       />
@@ -698,6 +759,40 @@ export function AddGameWizard({
                       </button>
                     </div>
                   </label>
+                  <div className="wizard-name">
+                    <div className="wizard-name-heading">
+                      <label htmlFor="wizard-game-name">{tr('Nazwa gry')}</label>
+                      {suggestedName &&
+                        (customName === undefined ? (
+                          <span>{tr('Wykryto automatycznie')}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="wizard-pick-link"
+                            title={suggestedName}
+                            disabled={busy}
+                            onClick={() => {
+                              setCustomName(undefined);
+                              setError('');
+                            }}
+                          >
+                            {tr('Użyj wykrytej nazwy')}
+                          </button>
+                        ))}
+                    </div>
+                    <input
+                      id="wizard-game-name"
+                      value={name}
+                      onChange={(event) => {
+                        setCustomName(event.target.value);
+                        setError('');
+                      }}
+                      placeholder={
+                        sourcePath ? tr('np. Rayman Legends') : tr('Nazwa pojawi się po wybraniu EXE')
+                      }
+                      disabled={busy}
+                    />
+                  </div>
                   <label>
                     {mode === 'installer' ? tr('Lokalizacja instalacji') : tr('Lokalizacja konfiguracji')}
                     <input
@@ -825,8 +920,7 @@ export function AddGameWizard({
                     <strong>{tr('W oknie instalatora')}</strong>
                     <ul>
                       <li>
-                        {tr('Wybierz lokalizację na dysku')} <b>C:</b> ({tr('np.')}{' '}
-                        <code>C:\Games\Timberborn</code>
+                        {tr('Wybierz lokalizację na dysku')} <b>C:</b> ({tr('np.')} {installerFolder}
                         {tr('), zamiast dysku Z:.')}
                       </li>
                       <li>
@@ -848,30 +942,6 @@ export function AddGameWizard({
                       )}
                 </p>
 
-                {busy && mode === 'installer' && stages.install?.status === 'running' && onStopInstaller && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={stopping}
-                    onClick={async () => {
-                      if (
-                        !window.confirm(
-                          tr('Zatrzymać instalator? Pliki pozostaną na dysku, ale mogą być niekompletne.')
-                        )
-                      )
-                        return;
-                      setStopping(true);
-                      try {
-                        if (!(await onStopInstaller())) setStopping(false);
-                      } catch (e) {
-                        setError(localizeError(e));
-                        setStopping(false);
-                      }
-                    }}
-                  >
-                    {stopping ? tr('Zatrzymywanie…') : tr('Zakończ instalator i przejdź do wyboru EXE')}
-                  </button>
-                )}
                 {busy && (
                   <div className="wizard-progress" role="status">
                     <strong>{tr('Konfiguracja w toku')}</strong>
@@ -901,6 +971,68 @@ export function AddGameWizard({
           </>
         )}
       </section>
+    </div>
+  );
+}
+
+function InstallerWindow({
+  state,
+  stopping,
+  onShow,
+}: {
+  state: InstallerWindowState | 'prefix';
+  stopping: boolean;
+  onShow?: () => Promise<boolean>;
+}) {
+  const [opening, setOpening] = useState(false);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    setMissing(false);
+  }, [state]);
+  const ready = state === 'ready' && !stopping;
+  const lines = {
+    prefix: [
+      tr('Przygotowuję środowisko gry…'),
+      tr('WineRift otworzy instalator po zakończeniu tego etapu.'),
+    ],
+    waiting: [tr('Czekam na okno instalatora…'), tr('Gdy okno będzie gotowe, pojawi się nad WineRift.')],
+    ready: [tr('Instalator jest otwarty'), tr('Dokończ instalację, a potem wybierz plik gry.')],
+    unsupported: [tr('Instalator działa w osobnym oknie'), tr('Jeśli okno jest zasłonięte, użyj Alt + Tab.')],
+    closing: [tr('Zamykam środowisko instalatora…'), tr('Za chwilę wybierzesz plik uruchamiający grę.')],
+  };
+  const [heading, hint] = lines[state];
+  return (
+    <div className="wizard-window" data-state={state}>
+      {ready || state === 'unsupported' ? (
+        <AppWindow size={24} aria-hidden />
+      ) : (
+        <LoaderCircle size={23} aria-hidden className="wizard-window-spinner" />
+      )}
+      <div role="status" className="wizard-window-status">
+        <strong>{stopping ? tr('Zatrzymywanie…') : heading}</strong>
+        {!stopping && (
+          <p>{ready && missing ? tr('Okno jest chwilowo niedostępne. Spróbuj ponownie.') : hint}</p>
+        )}
+      </div>
+      {ready && onShow && (
+        <button
+          type="button"
+          className="primary wizard-show-installer"
+          disabled={opening}
+          onClick={async () => {
+            setOpening(true);
+            try {
+              setMissing(!(await onShow()));
+            } catch {
+              setMissing(true);
+            } finally {
+              setOpening(false);
+            }
+          }}
+        >
+          {tr('Pokaż instalator')}
+        </button>
+      )}
     </div>
   );
 }

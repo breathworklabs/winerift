@@ -4,8 +4,14 @@ import { tr, type Language } from './i18n';
 import { playStats, playDuration, type PlayedGame, type Period } from './playStatsData';
 import './play-stats.css';
 
-type Props = { games: PlayedGame[]; language: Language; onGame?: (id: string) => void };
-export function PlayStats({ games, language, onGame }: Props) {
+type Props = {
+  steamSeconds?: number;
+  steamRanking?: { id: string; name: string; seconds: number }[];
+  games: PlayedGame[];
+  language: Language;
+  onGame?: (id: string) => void;
+};
+export function PlayStats({ games, language, onGame, steamSeconds, steamRanking = [] }: Props) {
   const [period, setPeriod] = useState<Period>('all');
   const [limit, setLimit] = useState(10);
   const { rows, ranking, total, measured, longest, average, days } = playStats(games, period);
@@ -15,8 +21,10 @@ export function PlayStats({ games, language, onGame }: Props) {
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
   const dailyTotal = days.reduce((sum, d) => sum + d.seconds, 0);
   const peak = Math.max(1, ...days.map((d) => d.seconds));
+  const rankings = [{ label: steamSeconds === undefined ? '' : 'WineRift', rows: ranking }];
+  if (period === 'all' && steamRanking.length) rankings.push({ label: 'Steam', rows: steamRanking });
   const metrics = [
-    [Clock3, tr('Łączny czas gry'), playDuration(total)],
+    [Clock3, steamSeconds === undefined ? tr('Łączny czas gry') : 'WineRift', playDuration(total)],
     [History, tr('Zapisane sesje'), rows.length],
     [Timer, tr('Średnia sesja'), rows.length ? playDuration(average) : '—'],
     [Trophy, tr('Najdłuższa sesja'), rows.length ? playDuration(longest) : '—'],
@@ -60,6 +68,12 @@ export function PlayStats({ games, language, onGame }: Props) {
           </div>
         ))}
       </div>
+      {period === 'all' && steamSeconds !== undefined && (
+        <p className="stats-note steam-time-note">
+          <strong>Steam · {playDuration(steamSeconds)}</strong>{' '}
+          {tr('Czas ze Steam pokazujemy osobno. Statystyki WineRift obejmują własny licznik.')}
+        </p>
+      )}
       {period === 'all' && measured !== total && (
         <p className="stats-note">
           {tr(
@@ -68,19 +82,28 @@ export function PlayStats({ games, language, onGame }: Props) {
         </p>
       )}
       <div className="stats-panels">
-        {onGame && ranking.length > 0 && (
+        {onGame && rankings.some((group) => group.rows.length > 0) && (
           <section>
-            <h3>{tr('Najdłużej grane')}</h3>
-            {ranking.slice(0, 5).map((game) => (
-              <button className="stats-rank" key={game.id} onClick={() => onGame(game.id)}>
-                <b>{game.name}</b>
-                <span>{playDuration(game.seconds)}</span>
-                <ChevronRight size={14} aria-hidden />
-                <i>
-                  <i style={{ width: (100 * game.seconds) / ranking[0].seconds + '%' }} />
-                </i>
-              </button>
-            ))}
+            {rankings
+              .filter((group) => group.rows.length > 0)
+              .map((group) => (
+                <div className="stats-source" key={group.label}>
+                  <h3>
+                    {tr('Najdłużej grane')}
+                    {group.label && ' · ' + group.label}
+                  </h3>
+                  {group.rows.slice(0, 5).map((game) => (
+                    <button className="stats-rank" key={game.id} onClick={() => onGame(game.id)}>
+                      <b>{game.name}</b>
+                      <span>{playDuration(game.seconds)}</span>
+                      <ChevronRight size={14} aria-hidden />
+                      <i>
+                        <i style={{ width: (100 * game.seconds) / group.rows[0].seconds + '%' }} />
+                      </i>
+                    </button>
+                  ))}
+                </div>
+              ))}
           </section>
         )}
         <section>

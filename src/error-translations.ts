@@ -142,6 +142,7 @@ export const englishErrors: Record<string, string> = {
   'Aktywny preset ma nieprawidłowy format.': 'Invalid active preset format.',
   'Aktywny preset wskazuje poza katalog gry.': 'The active preset points outside the game folder.',
   'Nie znaleziono ReShade.ini dla tej gry.': 'No ReShade.ini found for this game.',
+  'Nieprawidłowy rozmiar pliku ReShade.ini.': 'Invalid ReShade.ini file size.',
   'Nie znaleziono aktywnego pliku presetu.': 'Active preset file not found.',
   'Nie znaleziono prawidłowej kopii konfiguracji ReShade.':
     'No valid backup of the ReShade configuration found.',
@@ -345,8 +346,8 @@ export const englishErrors: Record<string, string> = {
   'Nie znaleziono gry do zapisania czasu.': 'Could not find the game to save playtime.',
   'Nieprawidłowy wybór usuwania.': 'Invalid deletion selection.',
   'Gra nie ma skonfigurowanej wybranej ścieżki.': 'The selected path is not configured for this game.',
-  'Nie można bezpiecznie usunąć plików: inna gra nie ma zapisanych ścieżek instalacji i prefixu. Najpierw uzupełnij jej lokalizacje.':
-    'Cannot safely remove files: another game has no saved installation and prefix paths. Configure its locations first.',
+  'Nie można sprawdzić, czy inne gry korzystają z tych plików. Uzupełnij pole „Katalog instalacji” w ustawieniach wymienionych gier.':
+    'WineRift cannot check whether other games use these files. Set the installation directory in Settings for each game listed below.',
   'Ścieżka do usunięcia musi być bezwzględna.': 'The path to remove must be absolute.',
   'Wybrany katalog zawiera drugi, niezaznaczony katalog tej gry. Popraw konfigurację przed usunięciem.':
     'The selected directory contains another unselected game directory. Fix the configuration before removal.',

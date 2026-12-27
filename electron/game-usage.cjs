@@ -237,4 +237,4 @@ function createGameUsage({ app, readLibrary, folders, saves }) {
   };
   return usage;
 }
-module.exports = { createGameUsage, markUsageDirty };
+module.exports = { createGameUsage, markUsageDirty, measure };

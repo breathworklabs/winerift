@@ -1,4 +1,4 @@
-export type PlaySession = { startedAt: number; seconds: number };
+export type PlaySession = { startedAt: number; seconds: number; retroidId?: string };
 export type PlayedGame = { id: string; name: string; playtimeSeconds?: number; playSessions?: PlaySession[] };
 export type Period = 7 | 30 | 'all';
 

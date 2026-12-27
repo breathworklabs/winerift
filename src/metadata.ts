@@ -161,6 +161,8 @@ async function hltbJson(url: string, init: RequestInit, request: typeof fetch): 
         : ' Open HowLongToBeat directly and try again later.';
     throw new Error(`HowLongToBeat returned HTTP ${response.status}.${suffix}`);
   }
+  if (response.headers.get('content-type')?.includes('text/html'))
+    throw new Error('HowLongToBeat sent an HTML page. Open the website directly.');
   return response.json();
 }
 let hltbToken: { value: string; expires: number } | undefined;
@@ -225,7 +227,8 @@ export async function searchHowLongToBeat(
     request
   );
   const payload = record(data);
-  const rows = Array.isArray(payload.data) ? payload.data : [];
+  if (!Array.isArray(payload.data)) throw new Error('Invalid HowLongToBeat response.');
+  const rows = payload.data;
   return rows
     .map((raw: unknown) => {
       const row = record(raw);
@@ -242,7 +245,7 @@ export async function searchHowLongToBeat(
         allStylesHours: secondsToHours(row.comp_all),
       };
     })
-    .filter((game: HltbGameMatch) => game.id !== 'undefined');
+    .filter((game: HltbGameMatch) => /^[1-9]\d{0,15}$/.test(game.id) && !!game.name.trim());
 }
 
 /** Clear cached HLTB auth token; exported for deterministic tests. */

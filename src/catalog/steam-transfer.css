@@ -1,0 +1,193 @@
+.catalog-view .catalog-tabs button[data-quick='updates']:not([aria-pressed='true']) span {
+  background: #203b52;
+  color: #a8d9ff;
+}
+.catalog-tabs [data-quick='updates'] svg {
+  color: #94d3ff;
+  flex-shrink: 0;
+}
+.steam-update-view .library-actions {
+  display: flex;
+  align-items: center;
+}
+.steam-update-view .library-actions .cat-button {
+  flex-shrink: 0;
+}
+.catalog-view .catalog-tile .steam-update-action {
+  padding-inline: 5px;
+  gap: 5px;
+  line-height: 1.12;
+}
+.catalog-view.steam-update-view .catalog-tile .card-primary {
+  width: 100%;
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  margin-top: 8px;
+  background: #19354a;
+  color: #a9dcff;
+  border: 1px solid #305878;
+}
+.catalog-view.steam-update-view .catalog-tile .card-primary:hover:enabled,
+.catalog-view .catalog-line .steam-update-action:hover:enabled {
+  color: #e8f6ff;
+  border-color: #6ebaf6;
+  background: #20486a;
+}
+.steam-update-view .catalog-tile .card-primary:disabled {
+  opacity: 0.65;
+}
+.catalog-view .catalog-line .steam-update-action {
+  padding-inline: 5px;
+  line-height: 1.1;
+  gap: 4px;
+}
+.catalog-view .library-games:has(.steam-update-action) :is(.catalog-list, .catalog-columns) {
+  --col-action: 164px;
+}
+.steam-update-view :is(.catalog-list, .catalog-columns) {
+  --col-time: 110px;
+}
+.catalog-view .steam-update-action svg {
+  flex-shrink: 0;
+}
+.catalog-view .updates-empty > svg {
+  color: var(--aqua);
+}
+.transfer-summary,
+.transfer-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #b6d3ec;
+}
+.transfer-summary svg {
+  flex: none;
+  color: #8dcaff;
+}
+.transfer-summary > span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.transfer-summary progress,
+.transfer-meter progress {
+  min-width: 20px;
+  width: 76px;
+  height: 6px;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+:is(.transfer-summary, .transfer-meter) progress::-webkit-progress-bar {
+  background: #304d64;
+}
+:is(.transfer-summary, .transfer-meter) progress::-webkit-progress-value {
+  background: var(--aqua);
+}
+.steam-transfer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px var(--steam-gutter);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b8cfe4;
+  background: #15293b;
+  border-bottom: 1px solid #294256;
+}
+.steam-transfer > svg {
+  color: #92cfff;
+  flex: none;
+}
+.steam-transfer .transfer-copy {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+.transfer-copy strong {
+  color: #e1f1ff;
+}
+.steam-transfer .steam-downloads {
+  min-height: 32px;
+  font-size: 12px;
+  background: #1a344b;
+  color: #c4e5ff;
+  border-color: #39617c;
+}
+.steam-transfer .steam-downloads:hover:enabled {
+  background: #20486a;
+}
+.transfer-meter {
+  color: var(--aqua);
+  font-weight: 650;
+  gap: 10px;
+}
+.transfer-meter progress {
+  width: clamp(66px, 14cqw, 210px);
+}
+@container tile (max-width: 158px) {
+  .catalog-tile .steam-update-action svg {
+    display: none;
+  }
+  .catalog-view .catalog-tile .steam-update-action {
+    font-size: 11px;
+  }
+}
+@container workspace (max-width: 850px) {
+  .catalog-view .library-games:has(.steam-update-action) :is(.catalog-list, .catalog-columns) {
+    --col-action: 120px;
+  }
+  .steam-update-view :is(.catalog-list, .catalog-columns) {
+    --col-time: 92px;
+  }
+  .catalog-view .catalog-line .steam-update-action svg,
+  .steam-update-view.home .library-actions .steam-downloads span {
+    display: none;
+  }
+}
+@container workspace (max-width: 700px) {
+  .catalog-view .catalog-tabs:has([data-quick='updates']) {
+    column-gap: 10px;
+    flex-wrap: wrap;
+  }
+  .catalog-tabs [data-quick='updates'] svg {
+    display: none;
+  }
+}
+@container workspace (max-width: 535px) {
+  .catalog-view .library-actions .steam-downloads span {
+    display: none;
+  }
+  .catalog-view .catalog-tabs:has([data-quick='updates']) {
+    gap: 0 10px;
+    justify-content: space-between;
+  }
+}
+@container detail (max-width: 825px) {
+  .steam-transfer {
+    font-size: 12px;
+    gap: 9px;
+  }
+  .steam-transfer .steam-downloads {
+    padding-inline: 9px;
+  }
+}
+@container detail (max-width: 535px) {
+  .steam-transfer .steam-downloads span,
+  .steam-transfer > svg {
+    display: none;
+  }
+  .steam-detail > .steam-stripe .play.action-update {
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: normal;
+    padding-inline: 8px;
+  }
+}

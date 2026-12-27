@@ -144,11 +144,17 @@ function registerInstallations({
     if (openError) throw new Error(`Nie można otworzyć logu: ${openError}`);
     return { opened: true };
   });
-  const installerStops = new Map();
+  const installers = new Map();
+  ipcMain.handle('wizard:show-installer', (event) => {
+    const current = installers.get(event.sender);
+    if (!current || current.controller.signal.aborted) return false;
+    return current.windows?.show() ?? false;
+  });
   ipcMain.handle('wizard:stop-installer', (event) => {
-    const controller = installerStops.get(event.sender);
-    if (!controller) return false;
-    controller.abort();
+    const current = installers.get(event.sender);
+    if (!current) return false;
+    current.windows?.close();
+    current.controller.abort();
     return true;
   });
 
@@ -233,19 +239,25 @@ function registerInstallations({
       let graphics, installation;
       const controller = new AbortController();
       const stopSignal = controller.signal;
+      const current = { controller };
       try {
         if (runtimeKind === 'wine') {
           graphics = await require('./wizard-graphics.cjs').configureGraphics(prepared.winePrefix, runtimes);
         }
-        if (installerStops.has(event.sender)) throw new Error('Instalator jest już uruchomiony.');
-        installerStops.set(event.sender, controller);
-        if (!event.sender.isDestroyed()) event.sender.send('wizard:installer-stage', 'install');
+        if (installers.has(event.sender)) throw new Error('Instalator jest już uruchomiony.');
+        installers.set(event.sender, current);
         const onStatus = (status) => {
-          if (!event.sender.isDestroyed()) event.sender.send('wizard:installer-stage', status);
+          if (installers.get(event.sender) === current && !event.sender.isDestroyed())
+            event.sender.send('wizard:installer-stage', status);
         };
-        const onSpawn = await require('./installer-window.cjs').prepareSetupWindow(() =>
-          BrowserWindow.fromWebContents(event.sender)?.isFocused()
-        );
+        current.windows = await require('./installer-window.cjs').prepareSetupWindow({
+          sourcePath: source,
+          focused: () => BrowserWindow.fromWebContents(event.sender)?.isFocused(),
+          notify: (window) => onStatus({ window }),
+        });
+        const onSpawn = current.windows?.onSpawn;
+        onStatus('install');
+        onStatus({ window: current.windows ? 'waiting' : 'unsupported' });
         installation = await (runtimeKind === 'proton'
           ? require('./wizard-installer.cjs').runProtonInstaller({
               onSpawn,
@@ -283,7 +295,8 @@ function registerInstallations({
           { cause: error }
         );
       } finally {
-        if (installerStops.get(event.sender) === controller) installerStops.delete(event.sender);
+        current.windows?.close();
+        if (installers.get(event.sender) === current) installers.delete(event.sender);
       }
       const executableCandidates = await require('./wizard-installer.cjs').findExecutableCandidates(gameDir);
       Object.assign(session, {

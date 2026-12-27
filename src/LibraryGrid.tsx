@@ -1,142 +1,492 @@
-import type { Game, API } from './desktop';
+import { useEffect, useRef } from 'react';
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowUpCircle,
+  Check,
+  Clock3,
+  Gamepad2,
+  HardDrive,
+  LayoutGrid,
+  List,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { measuredSeconds } from './catalog/steamTime';
+import { playDuration } from './playStatsData';
+import { GameBadges } from './StreamSharing';
+import type { API } from './desktop';
 import { tr, libraryCount, type Language } from './i18n';
 import { LibrarySortMenu } from './LibrarySortMenu';
 import { GameHover } from './components/GameHover';
 import { formatDiskSize } from './StoragePanel';
-import type { LibrarySort } from './librarySort';
+import { duration } from './librarySort';
 import type { useArtwork } from './useArtwork';
+import type { Catalog } from './catalog/useCatalog';
+import type { Entry, Quick } from './catalog/types';
+import { ActiveFilters, FilterPanel } from './catalog/Filters';
+import { SteamIcon, SteamArt, SteamAccount, steamPrimary } from './catalog/Steam';
+import { SteamDownloads, TransferSummary } from './catalog/SteamTransfer';
+import { VirtualEntries } from './catalog/VirtualEntries';
 type Props = Pick<ReturnType<typeof useArtwork>, 'artwork' | 'localCovers'> & {
-  offline: Record<string, string>;
+  catalog: Catalog;
   api?: API;
-  games: Game[];
-  visibleGames: Game[];
-  favoritesOnly: boolean;
   language: Language;
+  images: boolean;
+  cache: boolean;
   addGame: () => void;
-  pick: (game: Game) => void;
-  diskSizes: Record<string, number>;
-  sortMode: LibrarySort;
-  setSortMode: (mode: LibrarySort) => void;
-  launching: Record<string, string>;
-  coverUpdates: Record<string, string>;
+  pick: (entry: Entry) => void;
+  play: (entry: Entry) => void;
 };
+
+function StateBadge({ entry: g, list }: { entry: Entry; list?: boolean }) {
+  const text = g.playing
+    ? tr('Uruchomiono')
+    : g.steam?.transfer?.paused
+      ? tr('Wstrzymano')
+      : g.state === 'unavailable'
+        ? tr('Niedostępna')
+        : g.state === 'installing'
+          ? tr('Instalowanie')
+          : g.state === 'updating'
+            ? tr('Aktualizowanie')
+            : g.state === 'update'
+              ? tr('Aktualizacja')
+              : g.state === 'available'
+                ? tr('Do instalacji')
+                : list
+                  ? tr('Zainstalowana')
+                  : '';
+  if (!text) return null;
+  const Icon = g.playing
+    ? Play
+    : g.state === 'unavailable'
+      ? AlertTriangle
+      : g.state === 'update'
+        ? ArrowUpCircle
+        : g.state === 'installed'
+          ? Check
+          : ArrowDownToLine;
+  return (
+    <span className={'cat-state ' + (g.playing ? 'playing' : g.state)}>
+      <Icon size={12} />
+      {text}
+    </span>
+  );
+}
 export function LibraryGrid({
-  offline,
-  api,
-  games,
-  visibleGames,
-  favoritesOnly,
+  catalog,
   language,
+  api,
   addGame,
   pick,
-  diskSizes,
-  sortMode,
-  setSortMode,
-  launching,
-  coverUpdates,
+  play,
   artwork,
   localCovers,
+  images,
+  cache,
 }: Props) {
+  const { rows, counts, total, view, change, steam, pageName } = catalog;
+  const { mode, page, quick, sort } = view;
+  const updatesView = quick === 'updates';
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const focus = (e: KeyboardEvent) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'f' &&
+        !document.querySelector('dialog[open]')
+      ) {
+        e.preventDefault();
+        search.current?.focus();
+        search.current?.select();
+      }
+    };
+    window.addEventListener('keydown', focus);
+    return () => window.removeEventListener('keydown', focus);
+  }, []);
+  function render(entry: Entry) {
+    const { game: g, steam: app } = entry;
+    const time = entry.playtimeSeconds === undefined ? '—' : duration(entry.playtimeSeconds);
+    const bytes = entry.bytes === undefined ? '—' : formatDiskSize(entry.bytes);
+    const download = app?.transfer?.total ? formatDiskSize(app.transfer.total) : undefined;
+    const meta = g ? artwork(g, 'portraitImage') : undefined;
+    const main = app ? steamPrimary(app) : { Icon: Play, label: tr('Graj'), action: 'play', hint: undefined };
+    const transfer =
+      app && (updatesView || app.state === 'updating') && !entry.playing ? (
+        <TransferSummary game={app} language={language} />
+      ) : null;
+    const blocked = !!(app
+      ? steam.queued !== undefined || !!app.tracking
+      : entry.playing || entry.state === 'unavailable');
+    const label = entry.playing
+      ? tr('Uruchomiono')
+      : entry.state === 'unavailable' && !app
+        ? tr('Niedostępna')
+        : main.label;
+    const action = (
+      <button
+        key={main.action}
+        className={'card-primary' + (main.action === 'update' ? ' steam-update-action' : '')}
+        onClick={() => play(entry)}
+        disabled={blocked}
+        aria-label={label + ' · ' + entry.name}
+        title={main.hint}
+      >
+        <main.Icon size={15} />
+        {label}
+      </button>
+    );
+    const badges = (
+      <GameBadges favorite={entry.favorite} shared={entry.shared} steam={!!entry.steam} language={language} />
+    );
+    const source = app ? (
+      <SteamIcon size={mode === 'grid' ? 24 : 18} />
+    ) : (
+      <Gamepad2 size={mode === 'grid' ? 18 : 16} />
+    );
+    const photo = app ? (
+      <SteamArt game={app} kind={mode === 'list' ? 'header' : 'portrait'} images={images} cache={cache} />
+    ) : meta ? (
+      <img
+        className={
+          g && localCovers['logo:' + g.id] && !localCovers['poster:' + g.id] ? 'local-logo' : undefined
+        }
+        src={meta}
+        alt=""
+      />
+    ) : (
+      <span className="poster-placeholder">
+        <Gamepad2 size={28} />
+        <span>{entry.name}</span>
+      </span>
+    );
+    if (mode === 'list')
+      return (
+        <div
+          key={entry.id}
+          className={'catalog-line state-' + entry.state}
+          data-art={g?.id}
+          data-steam={app?.appId}
+        >
+          <button onClick={() => pick(entry)} className="line-info" title={entry.name}>
+            <span className="line-image">{photo}</span>
+            <span className="line-title">
+              <b>{entry.name}</b>
+              <small>
+                {source}
+                {transfer || (app ? 'Steam' : 'WineRift')}
+              </small>
+            </span>
+            {entry.shared ? (
+              <GameBadges favorite={entry.favorite} shared steam={!!app} language={language} small />
+            ) : (
+              entry.favorite && <span className="line-star">★</span>
+            )}
+            <span className="line-time">{updatesView ? (download ?? '—') : time}</span>
+            <span className="line-size">{bytes}</span>
+            <span className="line-status">
+              <StateBadge entry={entry} list />
+            </span>
+          </button>
+          {action}
+        </div>
+      );
+    const card = (overlay: React.ReactNode) => (
+      <>
+        <button
+          data-art={g?.id}
+          data-steam={app?.appId}
+          className={'card' + (entry.favorite ? ' card-favorite' : '')}
+          onClick={() => pick(entry)}
+          title={entry.name}
+        >
+          <span className="poster">
+            {badges}
+            {photo}
+            <span
+              className="card-platform"
+              title={app ? 'Steam' : 'WineRift'}
+              aria-label={app ? 'Steam' : 'WineRift'}
+            >
+              {source}
+            </span>
+            <StateBadge entry={entry} />
+            {overlay}
+          </span>
+          <strong>{entry.name}</strong>
+          <small className="sort-detail">
+            {transfer ||
+              (sort === 'disk' ? (
+                bytes
+              ) : page === 'recent' || sort === 'recent' ? (
+                entry.lastPlayed ? (
+                  new Date(entry.lastPlayed).toLocaleDateString(language === 'pl' ? 'pl-PL' : 'en-GB')
+                ) : (
+                  '—'
+                )
+              ) : entry.state === 'unavailable' ? (
+                tr('Niedostępna')
+              ) : entry.playtimeSeconds !== undefined ? (
+                <>
+                  <Clock3 size={12} />
+                  {time}
+                </>
+              ) : entry.bytes !== undefined ? (
+                <>
+                  <HardDrive size={12} />
+                  {bytes}
+                </>
+              ) : app ? (
+                'Steam'
+              ) : (
+                'WineRift'
+              ))}
+          </small>
+        </button>
+        {action}
+      </>
+    );
+    return (
+      <div key={entry.id} className={'catalog-tile state-' + entry.state}>
+        {app ? (
+          <div className="game-hover-target">
+            {card(
+              <span className="game-cover-overlay steam-overlay">
+                <span className="game-cover-overlay-row">
+                  <span>Steam</span>
+                  <strong>{time}</strong>
+                </span>
+                {!!app.playSessions?.length && (
+                  <span className="game-cover-overlay-row">
+                    <span>WineRift</span>
+                    <strong>{playDuration(measuredSeconds(app))}</strong>
+                  </span>
+                )}
+                {download && (
+                  <span className="game-cover-overlay-row">
+                    <span>{tr('Do pobrania')}</span>
+                    <strong>{download}</strong>
+                  </span>
+                )}
+                {entry.bytes !== undefined && (
+                  <span className="game-cover-overlay-row">
+                    <span>{download ? tr('Na dysku') : tr('Rozmiar')}</span>
+                    <strong>{bytes}</strong>
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        ) : (
+          <GameHover game={g} getScriptProfile={api?.getScriptProfile} inspect={api?.reshade.inspect}>
+            {card}
+          </GameHover>
+        )}
+      </div>
+    );
+  }
+  const filterCount = Object.values(view.filters).flat().length;
+  const reset = () => change({ filters: {}, query: '', quick: 'all' });
+  const tabs: [Quick, string][] = [
+    ['all', tr('Wszystkie')],
+    ['installed', tr('Zainstalowane')],
+    ['available', tr('Do instalacji')],
+  ];
+  if (page === 'steam' || counts.updates || updatesView)
+    tabs.push(['updates', page === 'steam' ? tr('Aktualizacje') : tr('Aktualizacje Steam')]);
+  const noUpdates =
+    updatesView &&
+    !view.query &&
+    !filterCount &&
+    !steam.result.failed &&
+    !steam.result.offline.length &&
+    steam.result.revision >= 0 &&
+    !!total;
+  const isHome = page === 'all';
   return (
-    <div className="library-view">
+    <div
+      className={
+        'library-view catalog-view' +
+        (isHome ? ' home' : ' compact') +
+        (updatesView ? ' steam-update-view' : '')
+      }
+    >
       <div className="library-title">
         <div className="rift-brand">
           <div className="rift-label" lang="en">
-            Open source
+            {isHome ? 'Open source' : 'WineRift'}
           </div>
-          <h1>
-            Wine<span>Rift</span>
+          <h1 className={page === 'steam' ? 'steam-heading' : undefined}>
+            {page === 'steam' && <SteamIcon size={44} />}
+            {isHome ? (
+              <>
+                Wine<span>Rift</span>
+              </>
+            ) : (
+              pageName
+            )}
           </h1>
-          <p>{tr('Twoja biblioteka gier Windows na Linuksie')}</p>
+          <p>{libraryCount(language, total)}</p>
         </div>
         <div className="library-actions">
-          <p>{libraryCount(language, games.length)}</p>
-          <button className="secondary" onClick={addGame}>
-            {tr('＋ Dodaj grę')}
-          </button>
+          {(page === 'steam' || updatesView) && steam.available && <SteamDownloads catalog={catalog} />}
+          {page !== 'steam' && (
+            <button className="cat-button" onClick={addGame}>
+              <Plus size={16} />
+              {tr('Dodaj grę')}
+            </button>
+          )}
         </div>
       </div>
-      <div className="section-label library-toolbar">
-        <div>
-          {favoritesOnly ? tr('ULUBIONE GRY') : tr('WSZYSTKIE GRY')} <span>{visibleGames.length}</span>
+      {page === 'steam' && <SteamAccount catalog={catalog} />}
+      <div className="library-toolbar">
+        <div className="catalog-controls">
+          <div className="catalog-search">
+            <Search size={16} />
+            <input
+              type="search"
+              ref={search}
+              placeholder={tr('Szukaj w bibliotece')}
+              aria-label={tr('Szukaj w bibliotece')}
+              className="sidebar-search"
+              value={view.query}
+              onChange={(e) => change({ query: e.target.value })}
+            />
+            {view.query ? (
+              <button className="cat-icon" title={tr('Wyczyść')} onClick={() => change({ query: '' })}>
+                <X size={15} />
+              </button>
+            ) : (
+              <kbd>Ctrl F</kbd>
+            )}
+          </div>
+          <button
+            className={'cat-button filter-trigger' + (filterCount ? ' selected' : '')}
+            onClick={() => catalog.setFiltersOpen(true)}
+            aria-label={tr('Filtry')}
+            aria-expanded={catalog.filtersOpen}
+          >
+            <SlidersHorizontal size={16} />
+            <span>{tr('Filtry')}</span>
+            {filterCount > 0 && <b>{filterCount}</b>}
+          </button>
+          {page !== 'recent' && <LibrarySortMenu value={sort} onChange={(sort) => change({ sort })} />}
+          <div className="view-switch">
+            {(
+              [
+                ['grid', LayoutGrid, tr('Siatka')],
+                ['list', List, tr('Lista')],
+              ] as const
+            ).map(([value, Icon, title]) => (
+              <button
+                className="cat-icon"
+                key={value}
+                aria-pressed={mode === value}
+                onClick={() => change({ mode: value })}
+                aria-label={title}
+                title={title}
+              >
+                <Icon size={17} />
+              </button>
+            ))}
+          </div>
         </div>
-        <LibrarySortMenu
-          value={sortMode}
-          onChange={(mode) => {
-            setSortMode(mode);
-            localStorage.setItem('wine-library-sort', mode);
-          }}
-        />
+        <div className="catalog-tabs">
+          {tabs.map(([value, title]) => (
+            <button
+              key={value}
+              data-quick={value}
+              aria-pressed={quick === value}
+              onClick={() => change({ quick: value })}
+            >
+              {value === 'updates' && <ArrowUpCircle size={14} aria-hidden="true" />}
+              {title}
+              <span>{counts[value]}</span>
+            </button>
+          ))}
+          {mode === 'grid' && (
+            <label className="catalog-size">
+              <span>{tr('Rozmiar')}</span>
+              <input
+                type="range"
+                min="0"
+                max="2"
+                step="1"
+                value={view.size}
+                aria-label={tr('Rozmiar okładek')}
+                onChange={(e) => change({ size: Number(e.target.value) })}
+              />
+            </label>
+          )}
+        </div>
+        <ActiveFilters catalog={catalog} />
       </div>
       <div className="library-games">
-        {favoritesOnly && !games.some((g) => g.favorite) && (
-          <p className="favorites-empty">
-            {tr('Nie masz jeszcze ulubionych gier. Otwórz grę i kliknij gwiazdkę, aby ją dodać.')}
-          </p>
+        {mode === 'list' && rows.length > 0 && (
+          <div className="catalog-columns">
+            <span>{tr('Gra')}</span>
+            <span>{updatesView ? tr('Do pobrania') : tr('Czas gry')}</span>
+            <span>{updatesView ? tr('Na dysku') : tr('Rozmiar')}</span>
+            <span>{tr('Stan gry')}</span>
+            <span />
+          </div>
         )}
-        <div className="grid">
-          {visibleGames.map((g) => (
-            <GameHover
-              key={g.id}
-              game={g}
-              getScriptProfile={api?.getScriptProfile}
-              inspect={api?.reshade.inspect}
-            >
-              {(overlay) => (
-                <button
-                  data-art={g.id}
-                  className={`card ${g.favorite ? 'card-favorite' : ''}`}
-                  onClick={() => pick(g)}
-                >
-                  <div className="poster">
-                    {offline[g.id] && (
-                      <span title={offline[g.id]} className="missing-path">
-                        ⚠ {tr('Niedostępna')}
-                      </span>
-                    )}
-                    {coverUpdates[g.id] && !launching[g.id] && (
-                      <span className="cover-update" title={coverUpdates[g.id]}>
-                        ↑ {tr('Nowsza wersja')}
-                      </span>
-                    )}
-                    {g.favorite && (
-                      <span className="favorite-badge" aria-label={tr('Ulubiona')}>
-                        ★
-                      </span>
-                    )}
-                    {artwork(g, 'portraitImage') ? (
-                      <img
-                        className={
-                          localCovers['logo:' + g.id] && !localCovers['poster:' + g.id]
-                            ? 'local-logo'
-                            : undefined
-                        }
-                        src={artwork(g, 'portraitImage')}
-                        alt=""
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <div className="poster-placeholder">
-                        🎮<span>{g.name}</span>
-                      </div>
-                    )}
-                    {launching[g.id] && <small className="launch-status">● {tr('Uruchomiono')}</small>}
-                    {overlay}
-                  </div>
-                  <strong>{g.name}</strong>
-                  {sortMode === 'disk' && (
-                    <small className="sort-detail">
-                      {Number.isFinite(diskSizes[g.id]) ? formatDiskSize(diskSizes[g.id]) : '—'}
-                    </small>
-                  )}
+        {!rows.length && noUpdates ? (
+          <div className="catalog-empty updates-empty" role="status">
+            <Check size={27} />
+            <h2>{tr('Brak oczekujących aktualizacji Steam')}</h2>
+            <button className="cat-button" onClick={() => change({ quick: 'all' })}>
+              {tr('Pokaż wszystkie gry')}
+            </button>
+          </div>
+        ) : (
+          !rows.length && (
+            <div className="catalog-empty">
+              {catalog.inspecting ? <RefreshCw size={27} /> : <Search size={27} />}
+              <h2>
+                {catalog.inspecting
+                  ? tr('Sprawdzanie…')
+                  : !total && page === 'favorites'
+                    ? tr('Nie masz jeszcze ulubionych gier.')
+                    : !total && page === 'steam'
+                      ? tr('Nie wykryto gier Steam')
+                      : !total && page.startsWith('collection-')
+                        ? tr('Ta kolekcja jest pusta')
+                        : tr('Brak pasujących gier')}
+              </h2>
+              {view.query || filterCount > 0 || quick !== 'all' ? (
+                <button className="cat-button" onClick={reset}>
+                  <X size={14} />
+                  {tr('Wyczyść wszystko')}
                 </button>
+              ) : page.startsWith('collection-') ? (
+                <p>{tr('Kliknij grę prawym przyciskiem i wybierz „Dodaj do kolekcji”.')}</p>
+              ) : !total && page === 'steam' ? (
+                <p>{tr('Sprawdź, czy Steam jest zainstalowany i czy wszystkie dyski są podłączone.')}</p>
+              ) : page === 'favorites' ? (
+                <p>{tr('Oznacz grę gwiazdką, aby pojawiła się tutaj.')}</p>
+              ) : (
+                <span>
+                  <Check size={13} /> {tr('Biblioteka')}
+                </span>
               )}
-            </GameHover>
-          ))}
-        </div>
+            </div>
+          )
+        )}
+        <VirtualEntries
+          rows={rows}
+          layout={mode}
+          size={view.size}
+          actionsVisible={updatesView}
+          render={render}
+        />
       </div>
+      {catalog.filtersOpen && <FilterPanel catalog={catalog} />}
     </div>
   );
 }

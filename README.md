@@ -10,6 +10,8 @@
 
 *Demo library with 12 real titles and simulated sessions. Inclusion does not establish game compatibility. The demo uses [separately licensed artwork](ARTWORK_CREDITS.md). The beta does not fetch covers from Steam.*
 
+The desktop source build includes a [Steam library](docs/STEAM.md) with local discovery, shared collections, playtime tracking, ReShade and optional Retroid streaming. Account sync needs a separately configured service.
+
 <details>
 <summary>Watch favorites and sorting · GIF</summary>
 

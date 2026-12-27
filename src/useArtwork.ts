@@ -15,15 +15,13 @@ export function useArtwork(
   useEffect(() => {
     // Both lists follow DOM order. Locate the first visible row by its top
     // edge so a jump to the end doesn't measure every preceding cover.
-    const lists = Array.from(document.querySelectorAll('.game-list, .content'), (root) => ({
-      root,
-      items: root.querySelectorAll<HTMLElement>('[data-art]'),
-    })).filter((list) => list.items.length);
+    const lists = Array.from(document.querySelectorAll('.game-list, .content'));
     let timer: number | undefined;
     function update() {
       timer = undefined;
       const visible = new Set<string>();
-      for (const { root, items } of lists) {
+      for (const root of lists) {
+        const items = root.querySelectorAll<HTMLElement>('[data-art]');
         const bounds = root.getBoundingClientRect();
         let lo = 0,
           hi = items.length;
@@ -50,7 +48,7 @@ export function useArtwork(
       if (timer === undefined) timer = window.setTimeout(update, 60);
     };
     const resize = new ResizeObserver(schedule);
-    for (const { root } of lists) {
+    for (const root of lists) {
       root.addEventListener('scroll', schedule);
       resize.observe(root);
       const grid = root.querySelector('.grid');
@@ -60,7 +58,7 @@ export function useArtwork(
     return () => {
       clearTimeout(timer);
       resize.disconnect();
-      for (const { root } of lists) root.removeEventListener('scroll', schedule);
+      for (const root of lists) root.removeEventListener('scroll', schedule);
     };
   }, [layout, selected]);
   const wanted = new Set(visible);
