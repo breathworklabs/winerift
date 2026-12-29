@@ -10,7 +10,58 @@ nav a,footer a,.btn{text-decoration:none;color:#dceaf6}
 a:hover{color:white;text-decoration:underline}
 a:focus-visible,video:focus-visible{outline:3px solid #ffc968;outline-offset:5px}
 .lang{border-left:1px solid #395066;padding-left:22px}
-.hero{padding:clamp(76px,8vw,145px) 0;background:linear-gradient(0deg,#09131e,transparent 22%),linear-gradient(90deg,#06101dfc 2%,#06101dc9 31%,transparent 62%),url(rift.png) 39% 50%/cover}
+.hero{
+  --anchor:39%;
+  position:relative;isolation:isolate;padding:clamp(76px,8vw,145px) 0;
+  background:url(rift.png) var(--anchor) center/cover no-repeat;
+}
+.hero::after{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(0deg,#09131e,transparent 22%),linear-gradient(90deg,#06101dfc 2%,#06101dc9 31%,transparent 62%);
+}
+.sky,.pause{display:none}
+@media(prefers-reduced-motion:no-preference){
+  @supports (width:1cqh){
+    /* Match the artwork's 3:1 cover crop, including the shorter mobile sky. */
+    .sky{
+      display:block;position:absolute;inset:0;height:var(--sky-height,100%);
+      z-index:-2;pointer-events:none;overflow:hidden;container-type:size;
+    }
+    .sky svg{
+      position:absolute;width:max(100%,300cqh);left:var(--anchor);top:50%;
+      transform:translate(calc(-1 * var(--anchor)),-50%);
+    }
+    .pulse{animation:glow 3.2s ease-in-out infinite alternate}
+    .gleam{animation:glow 2.4s ease-in-out infinite alternate}
+    .gleam.late{animation-delay:-3s}
+    .beam{animation:rise 4.6s linear infinite}
+    .beam.echo{animation-duration:3.3s;animation-delay:-2s}
+    .motes{animation:float 8s linear -1s infinite}
+    .pause{
+      display:grid;place-items:center;appearance:none;position:absolute;right:4%;bottom:40px;
+      width:40px;height:40px;margin:0;border-radius:50%;cursor:pointer;
+      background:#071524a6;border:1px solid #b2faff55;color:#d8fffc;
+    }
+    .pause::before{content:"";width:5px;height:13px;border-inline:3px solid}
+    .pause:checked::before{width:0;height:0;border:7px solid transparent;border-left:11px solid;margin-right:-10px}
+    .pause:hover{border-color:#72efe2;background:#0d2838}
+    .pause:focus-visible{outline:3px solid #ffc968;outline-offset:4px}
+    .pause:checked ~ .sky g{animation-play-state:paused}
+  }
+}
+@keyframes glow{from{opacity:.12}to{opacity:.84}}
+@keyframes rise{
+  0%{transform:translateY(20px);opacity:0}
+  20%,78%{opacity:1}
+  100%{transform:translateY(-600px);opacity:0}
+}
+@keyframes float{
+  0%{transform:translate(0,0);opacity:0}
+  24%{opacity:.93}
+  55%{transform:translate(-42px,-75px);opacity:.65}
+  76%{opacity:.96}
+  100%{transform:translate(-60px,-151px);opacity:0}
+}
 small{font-size:13px;text-transform:uppercase;letter-spacing:.17em;font-weight:bold}
 h1,h2,h3{letter-spacing:-.04em;line-height:1.08}
 h1{font-size:clamp(66px,9.5vw,150px);letter-spacing:-.065em;margin:12px 0 22px;line-height:1}
@@ -41,12 +92,16 @@ footer{padding-block:34px;flex-wrap:wrap}
 .split{grid-template-columns:1fr;gap:34px}
 .stores{grid-template-columns:1fr}
 .stores article+article{padding:24px 0 0;border-left:0;border-top:1px solid #304658}
-.hero{padding-top:300px;padding-bottom:24px;background:linear-gradient(0deg,#09131e 0 calc(100% - 390px),transparent calc(100% - 200px)),url(rift.png) 61% 0/auto 420px no-repeat}
+.hero{--anchor:61%;--sky-height:420px;padding-top:300px;padding-bottom:24px;background-position:var(--anchor) 0;background-size:auto var(--sky-height)}
+.hero::after{background:linear-gradient(0deg,#09131e 0 calc(100% - 390px),transparent calc(100% - 200px))}
+.pause{inset:16px auto auto 4%}
 .hero p{max-width:34em}
 .desktop{display:none}
 }
 @media(max-width:540px){
 body{font-size:16px}.logo{font-size:19px;gap:7px}.logo img{width:28px;height:28px}.lang{padding-left:12px}nav,footer{font-size:14px}
 .btn{font-size:15px;padding:12px 14px}
-.hero p{font-size:17px}.hero{padding-top:245px;background-size:auto 100%,auto 360px;background-position:0 0,60% 0;background-image:linear-gradient(0deg,#09131e 0 calc(100% - 345px),transparent calc(100% - 155px)),url(rift.png)}
+.hero p{font-size:17px}
+.hero{--anchor:60%;--sky-height:360px;padding-top:245px}
+.hero::after{background:linear-gradient(0deg,#09131e 0 calc(100% - 345px),#09131ea6 calc(100% - 245px),transparent calc(100% - 155px))}
 }
