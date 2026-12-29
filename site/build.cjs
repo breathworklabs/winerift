@@ -61,7 +61,7 @@ for(const lang of Object.keys(pages)){
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(application)}</script>
 <meta name="theme-color" content="#08121e">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=rift1">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=sections1">
 </head><body>
 <header><nav class="wrap"><a class="logo" href="#top"><img src="icon.png" alt="" width="34" height="34">${brand}</a>
 <a class="desktop" href="#integrations">${t('Integrations','Integracje')}</a>
@@ -91,7 +91,7 @@ for(const lang of Object.keys(pages)){
 [t('One profile per game','Osobny profil każdej gry'),t('Pick a runtime and review network access in Firejail. Resume a finished installation if you still need to choose the EXE.','Wybierz środowisko i sprawdź dostęp do sieci w Firejail. Gdy po instalacji pozostaje wybór EXE, wróć do niej w kreatorze.')],
 [t('Try a different look','Zmień wygląd gry'),t('Switch ReShade presets and check the shader compilation log. On supported setups, change mod order without replacing the original files.','Zmieniaj presety ReShade i sprawdzaj log kompilacji shaderów. W obsługiwanych konfiguracjach zmieniaj kolejność modów bez nadpisywania oryginałów.')],
 [t('Look after your saves','Zadbaj o zapisy'),t('Select a save folder, take a backup before experimenting and restore it from the app.','Wskaż folder zapisów, zrób kopię przed eksperymentami i przywróć ją z poziomu aplikacji.')]].map(([a,b])=>`<article><h3>${a}</h3><p>${b}</p></article>`).join('')}</div></div></section>
-<section class="wrap split reverse"><div><small>03 &nbsp; / &nbsp; ${t('Statistics','Statystyki')}</small><h2>${t('Pick up where you left off.','Wróć do ostatniej sesji.')}</h2>
+<section class="wrap split reverse" id="statistics"><div><small>03 &nbsp; / &nbsp; ${t('Statistics','Statystyki')}</small><h2>${t('Pick up where you left off.','Wróć do ostatniej sesji.')}</h2>
 <p>${t('Sort by last launch, see your weekly playtime or open the session history for a single game. Your library stays on your computer. No WineRift account required.','Sortuj według ostatniego uruchomienia, zobacz czas gry w tym tygodniu lub przejrzyj sesje wybranego tytułu. Biblioteka zostaje na komputerze. Nie potrzebujesz konta WineRift.')}</p></div>
 <a href="stats-${lang}.png"><img class="shot" loading="lazy" src="stats-${lang}.png" alt="${t('WineRift playtime statistics and session history','Statystyki czasu gry i historia sesji w WineRift')}" width="1390" height="1040"></a></section>
 <section class="wrap" id="demo"><small>04 &nbsp; / &nbsp; ${t('Walkthrough','Prezentacja')}</small><h2>${t('See WineRift in action.','Zobacz WineRift w akcji.')}</h2>
