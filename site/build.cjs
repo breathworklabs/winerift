@@ -1,6 +1,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 process.chdir(path.join(__dirname,'..'));
+const riftLight=fs.readFileSync('site/rift-light.svg','utf8');
 const out='.stage/pages';
 fs.mkdirSync(out,{recursive:true});
 for(const file of ['public/rift.png','public/icon.png','docs/social-preview.jpg','docs/media/demo.vtt','docs/media/demo-pl.vtt','demo-output/output.mp4','docs/screenshots/library-en.png','docs/screenshots/library-pl.png','docs/screenshots/stats-en.png','docs/screenshots/stats-pl.png','site/style.css']){
@@ -60,14 +61,17 @@ for(const lang of Object.keys(pages)){
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(application)}</script>
 <meta name="theme-color" content="#08121e">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=rift1">
 </head><body>
 <header><nav class="wrap"><a class="logo" href="#top"><img src="icon.png" alt="" width="34" height="34">${brand}</a>
 <a class="desktop" href="#integrations">${t('Integrations','Integracje')}</a>
 <a class="desktop" href="#features">${t('Features','Funkcje')}</a><a href="${repo}">GitHub ↗</a>
 <a class="lang" href="${t('pl.html','./')}" lang="${t('pl','en')}">${t('Polski','English')}</a></nav></header>
 <main id="top">
-<section class="hero"><div class="wrap"><small>Linux x86-64 &nbsp; / &nbsp; ${t('Free and open source','Za darmo · Open source')}</small>
+<section class="hero">
+<input class="pause" type="checkbox" aria-label="${t('Pause background animation','Wstrzymaj animację tła')}">
+<div class="sky" aria-hidden="true">${riftLight}</div>
+<div class="wrap"><small>Linux x86-64 &nbsp; / &nbsp; ${t('Free and open source','Za darmo · Open source')}</small>
 <h1>${brand}</h1><h2>${title}</h2>
 <p>${t('Link your','Połącz konta')} <a href="#integrations">${t('Steam, GOG and Epic Games','Steam, GOG i Epic Games')}</a>${t(' accounts. Browse your games in one library and launch them with Wine or Proton.','. Przeglądaj gry w jednej bibliotece i uruchamiaj je przez Wine lub Proton.')}</p>
 <div class="buttons"><a class="btn" href="#download">↓ &nbsp;${t('Download beta','Pobierz betę')}</a><a class="btn ghost" href="#demo">▷ &nbsp;${t('Watch','Zobacz')} · 0:48</a></div>

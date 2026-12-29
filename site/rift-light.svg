@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2172 724" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="aura">
+      <stop stop-color="#cdffff"/>
+      <stop offset=".3" stop-color="#56fff6" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#00e5ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spark">
+      <stop stop-color="white"/>
+      <stop offset=".18" stop-color="#c5fffd"/>
+      <stop offset=".32" stop-color="#56fff6" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#00e5ff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="dust" fill="url(#spark)">
+      <circle r="7"/>
+      <circle cx="28" cy="-64" r="4"/>
+      <circle cx="81" cy="-31" r="10"/>
+      <circle cx="114" cy="14" r="5"/>
+      <circle cx="137" cy="-92" r="6"/>
+      <circle cx="206" cy="-74" r="4"/>
+      <circle cx="180" cy="-15" r="8"/>
+    </g>
+  </defs>
+
+  <!-- The light follows the axis of the portal, from the valley into the sky. -->
+  <g fill="url(#aura)">
+    <g class="pulse">
+      <ellipse cx="1421" cy="429" rx="124" ry="99"/>
+      <ellipse cx="1514" cy="240" rx="65" ry="327" transform="rotate(24 1514 240)"/>
+      <ellipse cx="1326" cy="506" rx="165" ry="39" transform="rotate(-30 1326 506)" opacity=".65"/>
+      <ellipse cx="1209" cy="429" rx="49" ry="9" opacity=".6"/>
+    </g>
+    <g transform="translate(1426 439) rotate(24)">
+      <g class="beam">
+        <ellipse rx="46" ry="152"/>
+        <ellipse rx="5" ry="118" fill="url(#spark)"/>
+      </g>
+      <g class="beam echo">
+        <ellipse cx="-18" rx="13" ry="88"/>
+        <ellipse cx="9" cy="38" rx="4" ry="65" fill="url(#spark)"/>
+      </g>
+    </g>
+    <g class="gleam">
+      <ellipse cx="1053" cy="160" rx="11" ry="34" transform="rotate(-9 1053 160)"/>
+      <ellipse cx="1334" cy="87" rx="8" ry="21" transform="rotate(15 1334 87)"/>
+    </g>
+    <g class="gleam late">
+      <ellipse cx="1619" cy="366" rx="14" ry="44" transform="rotate(26 1619 366)"/>
+      <ellipse cx="1785" cy="82" rx="15" ry="52" transform="rotate(22 1785 82)"/>
+    </g>
+  </g>
+  <g class="motes"><use href="#dust" x="1105" y="408"/><use href="#dust" x="1436" y="246"/></g>
+  <g class="motes" style="animation-duration:9s;animation-delay:-3s"><use href="#dust" x="1286" y="508"/><use href="#dust" x="1587" y="514"/></g>
+  <g class="motes" style="animation-duration:7s;animation-delay:-5s"><use href="#dust" x="996" y="342"/><use href="#dust" x="1372" y="414"/></g>
+  <g class="motes" style="animation-duration:12s;animation-delay:-8s"><use href="#dust" x="1220" y="532"/><use href="#dust" x="1509" y="393"/></g>
+</svg>
