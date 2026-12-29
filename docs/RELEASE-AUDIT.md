@@ -1,5 +1,11 @@
 # WineRift — kontrola przed wydaniem
 
+## Beta.5 · 29 grudnia 2026 · wydanie testowe
+
+Podczas kontroli w GitHub Actions angielska etykieta Epic Games zajmowała więcej miejsca niż etykiety Steam i GOG. Zwiększono minimalną szerokość przycisków łączenia kont z uwzględnieniem szerokości znaków. Test układu nadal porównuje trzy przyciski przy szerokościach okna 640, 960 i 1250 pikseli.
+
+Do weryfikacji pobranych paczek użyj [podpisanego pliku SHA256SUMS](https://github.com/breathworklabs/winerift/releases/download/v0.1.0-beta.5/SHA256SUMS) i [podpisu GPG](https://github.com/breathworklabs/winerift/releases/download/v0.1.0-beta.5/SHA256SUMS.asc). Poniższe sumy z 28 grudnia dotyczą wyłącznie wcześniejszego kandydata lokalnego.
+
 ## Beta.5 · 28 grudnia 2026 · podpisany kandydat lokalny
 
 **Wynik techniczny** — przeszły testy paczek Linux x86-64, aktualizacji, izolacji, synchronizacji i integralności. Publikacja oraz CI w GitHub Actions pozostają osobnym krokiem. Przed dystrybucją trzeba rozstrzygnąć zakres użycia usług GOG i Epic opisany w [przeglądzie integracji](DISTRIBUTION.md).
