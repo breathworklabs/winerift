@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="google-site-verification" content="R3CWR70JQqBLid2LypcAfmQc0CaxYOTRNfndF-ZHu4g" />
 <title>WineRift — Wine and Proton game launcher for Linux</title>
-<meta name="description" content="Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.">
+<meta name="description" content="Manage Steam, GOG, Epic Games and local Windows games on Linux. Filter by installation status, track playtime and back up saves with WineRift.">
 <link rel="canonical" href="https://breathworklabs.github.io/winerift/">
 <link rel="alternate" hreflang="en" href="https://breathworklabs.github.io/winerift/">
 <link rel="alternate" hreflang="pl" href="https://breathworklabs.github.io/winerift/pl.html">
@@ -14,14 +14,14 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="pl_PL">
 <meta property="og:title" content="WineRift — Wine and Proton game launcher for Linux">
-<meta property="og:description" content="Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.">
+<meta property="og:description" content="Manage Steam, GOG, Epic Games and local Windows games on Linux. Filter by installation status, track playtime and back up saves with WineRift.">
 <meta property="og:image" content="https://breathworklabs.github.io/winerift/social-preview.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://breathworklabs.github.io/winerift/#software","name":"WineRift","url":"https://breathworklabs.github.io/winerift/","description":"Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.","inLanguage":"en","operatingSystem":"Linux","applicationCategory":"UtilitiesApplication","softwareVersion":"0.1.0-beta.5","image":"https://breathworklabs.github.io/winerift/social-preview.jpg","screenshot":"https://breathworklabs.github.io/winerift/library-en.png","downloadUrl":"https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5","license":"https://github.com/breathworklabs/winerift/blob/main/LICENSE","offers":{"@type":"Offer","price":0,"priceCurrency":"USD","url":"https://breathworklabs.github.io/winerift/#download"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://breathworklabs.github.io/winerift/#software","name":"WineRift","url":"https://breathworklabs.github.io/winerift/","description":"Manage Steam, GOG, Epic Games and local Windows games on Linux. Filter by installation status, track playtime and back up saves with WineRift.","inLanguage":"en","operatingSystem":"Linux","applicationCategory":"UtilitiesApplication","softwareVersion":"0.1.0-beta.5","image":"https://breathworklabs.github.io/winerift/social-preview.jpg","screenshot":["https://breathworklabs.github.io/winerift/library-en.png","https://breathworklabs.github.io/winerift/stats-en.png","https://breathworklabs.github.io/winerift/steam-en.png","https://breathworklabs.github.io/winerift/gog-en.png","https://breathworklabs.github.io/winerift/epic-en.png"],"downloadUrl":"https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5","license":"https://github.com/breathworklabs/winerift/blob/main/LICENSE","offers":{"@type":"Offer","price":0,"priceCurrency":"USD","url":"https://breathworklabs.github.io/winerift/#download"}}</script>
 <meta name="theme-color" content="#08121e">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=sections1">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css?v=gallery1">
 </head><body>
 <header><nav class="wrap"><a class="logo" href="#top"><img src="icon.png" alt="" width="34" height="34"><b>Wine<span>Rift</span></b></a>
 <a class="desktop" href="#integrations">Integrations</a>
@@ -89,30 +89,40 @@
 </div>
 <div class="wrap"><small>Linux x86-64 &nbsp; / &nbsp; Free and open source</small>
 <h1><b>Wine<span>Rift</span></b></h1><h2>Your Windows game library on Linux</h2>
-<p>Link your <a href="#integrations">Steam, GOG and Epic Games</a> accounts. Browse your games in one library and launch them with Wine or Proton.</p>
+<p>Browse games from <a href="#integrations">Steam, GOG and Epic Games</a> alongside your local games. Choose Wine or Proton for each Windows game you add.</p>
 <div class="buttons"><a class="btn" href="#download">↓ &nbsp;Download beta</a><a class="btn ghost" href="#demo">▷ &nbsp;Watch · 0:48</a></div>
 </div></section>
 <section class="wrap" id="integrations" aria-labelledby="stores-title">
 <small>01 &nbsp; / &nbsp; Integrations</small>
 <h2 id="stores-title">Three stores, one library.</h2>
-<div class="stores">
-<article><h3>Steam</h3><p>WineRift detects installed games. Link your account to sync your library and playtime. The Steam client handles new installs.</p></article>
-<article><h3>GOG</h3><p>Install games directly from WineRift. Choose a language and whether to include your DLC, then check for updates in the app.</p></article>
-<article><h3>Epic Games</h3><p>Browse your collection, queue downloads and update or repair installed games without leaving WineRift.</p></article>
-</div></section>
+<div class="columns stores">
+<article><h3>Steam</h3><p>See installed games without signing in. Link Steam to sync your library and playtime. The Steam client handles new installs.</p>
+<a class="preview steam" href="steam-en.png?v=0.1.0-beta.5"><img class="shot" loading="lazy" src="steam-en.png?v=0.1.0-beta.5" alt="Steam list with playtime, disk usage and installation status" width="1390" height="1040"></a></article>
+<article><h3>GOG</h3><p>Choose a language and decide whether to include your DLC. Compare the download size with the space the game will need on disk.</p>
+<a class="preview gog" href="gog-en.png?v=0.1.0-beta.5"><img class="shot" loading="lazy" src="gog-en.png?v=0.1.0-beta.5" alt="GOG installation options with DLC selected and estimated sizes" width="1390" height="1040"></a></article>
+<article><h3>Epic Games</h3><p>Queue downloads, check progress and pause or resume a transfer. You can also update a game or repair its files.</p>
+<a class="preview epic" href="epic-en.png?v=0.1.0-beta.5"><img class="shot" loading="lazy" src="epic-en.png?v=0.1.0-beta.5" alt="Epic Games download showing progress, transfer speed and pause control" width="1390" height="1040"></a></article>
+</div>
+<p class="note">Select a screenshot to enlarge it. Store libraries and downloads are simulated.</p></section>
 <section id="features" class="wrap"><small>02 &nbsp; / &nbsp; Library</small>
-<h2>Keep the setup that works.</h2>
-<div class="split"><a href="library-en.png"><img class="shot" src="library-en.png" alt="WineRift game library with cover art and favorites" width="1390" height="1040"></a>
-<div><article><h3>One profile per game</h3><p>Pick a runtime and review network access in Firejail. Resume a finished installation if you still need to choose the EXE.</p></article><article><h3>Try a different look</h3><p>Switch ReShade presets and check the shader compilation log. On supported setups, change mod order without replacing the original files.</p></article><article><h3>Look after your saves</h3><p>Select a save folder, take a backup before experimenting and restore it from the app.</p></article></div></div></section>
-<section class="wrap split reverse" id="statistics"><div><small>03 &nbsp; / &nbsp; Statistics</small><h2>Pick up where you left off.</h2>
-<p>Sort by last launch, see your weekly playtime or open the session history for a single game. Your library stays on your computer. No WineRift account required.</p></div>
-<a href="stats-en.png"><img class="shot" loading="lazy" src="stats-en.png" alt="WineRift playtime statistics and session history" width="1390" height="1040"></a></section>
+<h2>What’s ready to play?</h2>
+<div class="split"><a class="preview library" href="library-en.png?v=0.1.0-beta.5"><img class="shot" loading="lazy" src="library-en.png?v=0.1.0-beta.5" alt="WineRift library with 5 installed games out of 12 across four sources" width="1390" height="1040"></a>
+<div><article><h3>Filter by installation status</h3><p>Show installed games or browse titles you can install. The counters next to each source show how many are ready out of the total.</p></article><article><h3>Switch between covers and a list</h3><p>Browse by cover or switch to a list to compare playtime and disk usage. Use Ctrl+F to jump to a title.</p></article><article><h3>Build your own collections</h3><p>Put games from different stores in one collection. A game can belong to several collections at once.</p></article></div></div>
+<div class="columns profiles">
+<article><h3>Per-game profiles</h3><p>Choose Wine or Proton, set network access in Firejail and reuse a working setup as a template.</p></article>
+<article><h3>ReShade and mods</h3><p>Switch ReShade presets. For supported games, review mod conflicts and choose which files take priority.</p></article>
+<article><h3>Save backups</h3><p>Back up a save folder before testing a mod. Restore the backup to the same game or a new installation.</p></article>
+</div></section>
+<section class="wrap split reverse" id="statistics"><div><small>03 &nbsp; / &nbsp; Statistics</small><h2>Where did the week go?</h2>
+<p>Compare the last 7 days, 30 days or your full history. Check your longest session and see which games you played most.</p>
+<p>WineRift keeps session history on your computer. It shows Steam’s playtime separately so the same session never counts twice.</p></div>
+<a class="preview stats" href="stats-en.png?v=0.1.0-beta.5"><img class="shot" loading="lazy" src="stats-en.png?v=0.1.0-beta.5" alt="Separate WineRift and Steam rankings, a seven-day chart and session history" width="1390" height="1040"></a></section>
 <section class="wrap" id="demo"><small>04 &nbsp; / &nbsp; Walkthrough</small><h2>See WineRift in action.</h2>
 <video controls playsinline preload="none" poster="demo.jpg?v=0.1.0-beta.5" width="1920" height="1080" src="output.mp4?v=0.1.0-beta.5">
 <track kind="captions" label="English" srclang="en" src="demo.vtt?v=0.1.0-beta.5">
 <track kind="subtitles" label="Polski" srclang="pl" src="demo-pl.vtt?v=0.1.0-beta.5">
 </video>
-<p class="note">The tour uses simulated accounts, game libraries, downloads and play sessions. Game availability and compatibility vary. <a href="https://github.com/breathworklabs/winerift/blob/main/ARTWORK_CREDITS.md">Artwork credits ↗</a></p></section>
+<p class="note">The screenshots and tour use simulated accounts, libraries, downloads and play sessions. Game availability and compatibility vary. <a href="https://github.com/breathworklabs/winerift/blob/main/ARTWORK_CREDITS.md">Artwork credits ↗</a></p></section>
 <section class="wrap" id="download"><small>v0.1.0-beta.5 &nbsp; / &nbsp; Linux x86-64</small><h2>Download WineRift</h2>
 <p>Choose the Debian package on Ubuntu for the included AppArmor profile. Games and Wine are installed separately.</p>
 <div class="buttons"><a class="btn" href="https://github.com/breathworklabs/winerift/releases/download/v0.1.0-beta.5/wine-game-manager_0.1.0-10_amd64.deb">↓ &nbsp; Ubuntu · .deb</a><a class="btn ghost" href="https://github.com/breathworklabs/winerift/releases/download/v0.1.0-beta.5/WineRift-0.1.0-x86_64.AppImage">↓ &nbsp; AppImage</a></div>

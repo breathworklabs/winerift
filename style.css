@@ -89,15 +89,29 @@ video{background:#040910;aspect-ratio:16/9}
 h3{margin:0;font-size:23px}
 article p{margin:9px 0 0}
 article+article{margin-top:29px}
-.stores{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,3vw,44px)}
-.stores h3{color:#72efe2}
-.stores article+article{margin:0;padding-left:clamp(24px,3vw,44px);border-left:1px solid #304658}
+.columns{--gap:clamp(36px,5vw,76px);display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap)}
+.columns h3{color:#72efe2}
+.columns article{position:relative;display:flex;flex-direction:column;margin:0}
+.profiles{margin-top:clamp(36px,5vw,72px)}
+#integrations .stores p{margin-bottom:24px}
+.stores .preview{margin-top:auto;overflow:hidden;outline:1px solid #487082;box-shadow:0 10px 30px #0003}
+.stores .steam img{transform:scale(1.225);transform-origin:top right}
+.stores .gog img{transform:scale(1.36)}
+.stores .epic img{transform:scale(2)}
+.stores .preview:hover{outline-color:#72efe2}
+.preview{display:block;border-radius:12px;cursor:zoom-in}
+.preview:focus-visible{outline:3px solid #ffc968;outline-offset:5px}
+.preview:hover img,.preview:focus-visible img{outline:2px solid #72efe2}
+#integrations .note{margin:32px 0 0}
+@media(min-width:851px){
+.columns article+article::before{content:"";position:absolute;left:calc(var(--gap) / -2);inset-block:0;border-left:1px solid #365363}
+}
 .note{font-size:15px;margin:24px 0;max-width:86ch}
 footer{padding-block:34px;flex-wrap:wrap;background:#060d16}
 @media(max-width:850px){
 .split{grid-template-columns:1fr;gap:34px}
-.stores{grid-template-columns:1fr}
-.stores article+article{padding:24px 0 0;border-left:0;border-top:1px solid #304658}
+.columns{grid-template-columns:1fr;gap:24px}
+.columns article+article{padding:24px 0 0;border-top:1px solid #304658}
 .hero{--anchor:61%;--sky-height:420px;padding-top:300px;padding-bottom:24px;background-position:var(--anchor) 0;background-size:auto var(--sky-height)}
 .hero::after{background:linear-gradient(0deg,#09131e 0 calc(100% - 390px),transparent calc(100% - 200px))}
 .pause{inset:16px auto auto 4%}
