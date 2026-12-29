@@ -2,8 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 
 // Read static hints only. Never execute imported launchers to discover a version.
-async function detectLibraryVersion(game, home) {
-  if (!game.launchScript) return detectGameVersion(game.executable, game);
+async function detectLibraryVersion(game, home, cache) {
+  if (!game.launchScript) return detectGameVersion(game.executable, game, cache);
   try {
     const scripts = await fs.realpath(path.join(home, '.local/bin'));
     const file = await fs.realpath(game.launchScript);
@@ -42,18 +42,34 @@ async function detectLibraryVersion(game, home) {
       path.basename(resolved) !== path.basename(exe)
     )
       return null;
-    return detectGameVersion(resolved, { winePrefix: prefix });
+    return detectGameVersion(resolved, { winePrefix: prefix }, cache);
   } catch {
     return null;
   }
 }
 
-async function detectGameVersion(executable, game = {}) {
+// Avoid starting the PE reader again when the executable has not changed.
+async function product(file, cache) {
+  const { readProduct } = require('./product-version.cjs');
+  if (!cache) return readProduct(file);
+  const { generation } = cache;
+  const stat = await fs.lstat(file, { bigint: true }).catch(() => null);
+  if (!stat?.isFile() || (await fs.realpath(file).catch(() => null)) !== file) return null;
+  const stamp = [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
+  const key = ['exe-version', file];
+  const saved = await cache.get(key);
+  if (saved?.stamp === stamp && typeof saved.version === 'string' && typeof saved.source === 'string')
+    return { version: saved.version, source: saved.source };
+  const result = await readProduct(file);
+  if (result) await cache.put(key, { ...result, stamp }, generation);
+  return result;
+}
+async function detectGameVersion(executable, game = {}, cache) {
   if (typeof executable !== 'string') return null;
   const name = path.basename(executable).toLowerCase();
   if (['elliot.exe', 'ffrs.exe'].includes(name)) {
     const binary = await require('./unreal-exe.cjs').gameBinary(executable);
-    return binary === executable ? null : require('./product-version.cjs').readProduct(binary);
+    return binary === executable ? null : product(binary, cache);
   }
   if (
     [
@@ -68,7 +84,7 @@ async function detectGameVersion(executable, game = {}) {
       'frostpunk2-win64-shipping.exe',
     ].includes(name)
   )
-    return require('./product-version.cjs').readProduct(executable);
+    return product(executable, cache);
   const files = {
     'manorlords-win64-shipping.exe': '../../Content/Movies/Version.txt',
     'disciples_domination.exe': 'Disciples_Domination_Data/StreamingAssets/version.txt',
@@ -179,4 +195,27 @@ async function setInitialVersion(game) {
       versionDate: result.loggedAt ?? Date.now(),
     });
 }
-module.exports = { detectGameVersion, detectLibraryVersion, setInitialVersion };
+// Library badges need only the version. Resolve all paths in the main process,
+// using one library snapshot and the same two-reader limit as the grid.
+async function detectVersions(ids, readLibrary, home, cache) {
+  if (
+    !Array.isArray(ids) ||
+    ids.length > 16 ||
+    ids.some((id) => typeof id !== 'string' || !id.length || id.length > 200) ||
+    new Set(ids).size !== ids.length
+  )
+    throw Error('Invalid version request');
+  if (!ids.length) return [];
+  const games = new Map((await readLibrary()).games.map((g) => [g.id, g]));
+  const versions = [];
+  async function version(id) {
+    const game = games.get(id);
+    if (!game) return null;
+    const data = await detectLibraryVersion(game, home, cache).catch(() => null);
+    return data?.version || null;
+  }
+  for (let i = 0; i < ids.length; i += 2)
+    versions.push(...(await Promise.all(ids.slice(i, i + 2).map(version))));
+  return versions;
+}
+module.exports = { detectGameVersion, detectLibraryVersion, detectVersions, setInitialVersion };

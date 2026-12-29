@@ -18,6 +18,13 @@ const calls = [];
 global.fetch = async (url) => {
   calls.push(String(url));
   const host = new URL(url).hostname;
+  if (host === 'store.steampowered.com') {
+    if (new URL(url).pathname === '/api/storesearch/')
+      return Response.json({ items: [{ id: 987, name: 'Lookup' }] });
+    if (new URL(url).pathname === '/api/appdetails')
+      return Response.json({ 987: { success: true, data: { type: 'game', name: 'Lookup' } } });
+    throw Error('Unexpected metadata request');
+  }
   if (host === 'api.steampowered.com') {
     assert.equal(new URL(url).pathname, '/IStoreBrowseService/GetItems/v1/');
     const id = JSON.parse(new URL(url).searchParams.get('input_json')).ids[0].appid;
@@ -103,11 +110,40 @@ app.once('browser-window-created', (_, win) => {
           .every((u) => u.includes('steamstatic.com/') || u.includes('IStoreBrowseService/GetItems'))
       );
       assert.ok(!fs.existsSync(dir + '/image-cache'));
+      assert.equal(calls.filter((url) => url.endsWith('/portrait.jpg')).length, 0);
       await click('.nav-all');
       await wait(
         "Array.from(document.querySelectorAll('.poster img')).filter(i=>i.naturalWidth>0).length===2"
       );
-      console.log('PASS offline → HLTB only → offline → reload → covers only');
+      assert.equal(calls.filter((url) => url.endsWith('/portrait.jpg')).length, 2);
+      const options = { news: false, images: true, hltb: true, cache: true, metadata: true };
+      const setPrefs = async (changes) =>
+        run('window.gameManager.privacy.save(' + JSON.stringify({ ...options, ...changes }) + ')');
+      await setPrefs({});
+      const lookup = (title) =>
+        run(
+          'Promise.all([gameManager.searchSteamGames(' +
+            JSON.stringify(title) +
+            '),gameManager.searchHltb(' +
+            JSON.stringify(title) +
+            '),gameManager.getSteamGame(987),gameManager.getSteamArtwork(987)])'
+        );
+      const initial = await lookup('Lookup');
+      assert.equal(initial[0][0].appId, 987);
+      assert.equal(initial[1][0].mainStoryHours, 1);
+      assert.equal(initial[2].portraitImage, initial[3].portraitImage);
+      const previous = calls.length;
+      assert.deepEqual(await lookup('  LOOKUP '), JSON.parse(JSON.stringify(initial)));
+      assert.equal(calls.length, previous);
+      assert.ok(fs.existsSync(dir + '/metadata-cache'));
+      await setPrefs({ images: false });
+      assert.equal((await run('gameManager.getSteamGame(987)')).portraitImage, undefined);
+      assert.equal(calls.length, previous);
+      await setPrefs({ cache: false });
+      assert.ok(!fs.existsSync(dir + '/metadata-cache'));
+      console.log(
+        'PASS offline → HLTB only → offline → reload → covers only → cached search, details, artwork and opt-out'
+      );
       app.exit(0);
     } catch (e) {
       console.error(e);

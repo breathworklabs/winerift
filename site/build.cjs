@@ -10,7 +10,7 @@ fs.writeFileSync(out+'/.nojekyll','');
 const repo='https://github.com/breathworklabs/winerift';
 const base='https://breathworklabs.github.io/winerift/';
 const pages={en:base,pl:base+'pl.html'};
-const version='0.1.0-beta.4';
+const version=require('../package.json').previewVersion.slice(1);
 const release=repo+'/releases/tag/v'+version;
 const download=repo+'/releases/download/v'+version+'/';
 fs.writeFileSync(out+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>
@@ -86,8 +86,8 @@ for(const lang of Object.keys(pages)){
 <p class="note">${t('Demo library with simulated sessions. Game compatibility varies.','Biblioteka demonstracyjna z symulowanymi sesjami. Zgodność zależy od gry.')} <a href="${repo}/blob/main/ARTWORK_CREDITS.md">${t('Artwork credits','Autorzy grafik')} ↗</a></p></section>
 <section class="wrap" id="download"><small>v${version} &nbsp; / &nbsp; Linux x86-64</small><h2>${t('Download WineRift','Pobierz WineRift')}</h2>
 <p>${t('Choose the Debian package on Ubuntu for the included AppArmor profile. Games and Wine are installed separately.','Na Ubuntu wybierz pakiet .deb z profilem AppArmor. Gry i Wine instalujesz osobno.')}</p>
-<div class="buttons"><a class="btn" href="${download}wine-game-manager_0.1.0-9_amd64.deb">↓ &nbsp; Ubuntu · .deb</a><a class="btn ghost" href="${download}WineRift-0.1.0-x86_64.AppImage">↓ &nbsp; AppImage</a></div>
-<p class="note">${t('This beta disables Steam library lookups, cover downloads, news and HowLongToBeat requests.','W paczkach beta wyłączono wyszukiwanie w Steam, pobieranie okładek, wiadomości i zapytania do HowLongToBeat.')}</p>
+<div class="buttons"><a class="btn" href="${download}wine-game-manager_0.1.0-10_amd64.deb">↓ &nbsp; Ubuntu · .deb</a><a class="btn ghost" href="${download}WineRift-0.1.0-x86_64.AppImage">↓ &nbsp; AppImage</a></div>
+<p class="note">${t('Link Steam, GOG and Epic Games in Settings. Steam installs use the Steam client. Steam Store lookups, remote Steam artwork, news and HowLongToBeat searches are disabled.','W ustawieniach połączysz konta Steam, GOG i Epic Games. Gry Steam instaluje klient Steam. Wyszukiwanie w sklepie Steam, pobieranie grafik i wiadomości Steam oraz zapytania do HowLongToBeat są wyłączone.')}</p>
 <a href="${install}">${t('Installation guide','Instrukcja instalacji')}</a> &nbsp; · &nbsp; <a href="${release}">${t('Signatures and checksums','Podpisy i sumy kontrolne')}</a></section>
 </main><footer class="wrap"><a class="logo" href="#top">${brand}</a><a href="${repo}/issues/new/choose">${t('Feedback','Zgłoś uwagę')}</a><a href="${repo}/blob/main/LICENSE">MIT</a><a href="${repo}/blob/main/PRIVACY.md">${t('Privacy (PL)','Prywatność')}</a></footer></body></html>`;
  fs.writeFileSync(out+'/'+(pl?'pl':'index')+'.html',html);

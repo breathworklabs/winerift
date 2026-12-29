@@ -1,9 +1,25 @@
+import { DownloadMeter } from './DownloadMeter';
 import { useState, useEffect, useRef, useLayoutEffect, type ReactNode } from 'react';
-import { ArrowDownToLine, RefreshCw, X, Star, FolderPlus, Settings2 } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  RefreshCw,
+  X,
+  Star,
+  FolderPlus,
+  ShoppingBag,
+  Shield,
+  Wrench,
+  ArrowUpCircle,
+} from 'lucide-react';
 import { tr, localizeError } from '../i18n';
+import { AccountPanel } from './AccountPanel';
+import { CatalogHero } from './CatalogHero';
+import { catalogArt } from './artworkPool';
+import type { Entry } from './types';
 import type { Catalog } from './useCatalog';
 import { titles, type Store, type Product, type Details, type Download } from './stores';
-import { defaultLanguage, InstallSizes } from './StoreSize';
+import { InstallSizes, recentEstimate } from './StoreSize';
+import { defaultLanguage } from '../installSize';
 import './stores.css';
 
 function Panel({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
@@ -28,20 +44,20 @@ function Panel({ title, children, close }: { title: string; children: ReactNode;
 export function StoreArt({ product, kind }: { product: Product; kind: 'portrait' | 'header' }) {
   const [src, set] = useState<string>();
   const holder = useRef<HTMLSpanElement>(null);
+  const { id, store } = product;
+  const url = product[kind] || product.header || product.portrait;
   useEffect(() => {
     set(undefined);
+    const api = window.gameManager?.stores;
+    if (!holder.current || !api) return;
     let active = true;
-    if (!holder.current || !window.gameManager?.stores) return;
+    let cancel: (() => void) | undefined;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
+        if (!active || !entries.some((e) => e.isIntersecting)) return;
         observer.disconnect();
-        void window.gameManager?.stores
-          ?.cover(product.id, kind)
-          .then((url) => {
-            if (active && url) set(url);
-          })
-          .catch(() => {});
+        const key = JSON.stringify([id, kind, url]);
+        cancel = catalogArt.request(store, key, () => api.cover(id, kind), set);
       },
       { rootMargin: '120px' }
     );
@@ -49,24 +65,34 @@ export function StoreArt({ product, kind }: { product: Product; kind: 'portrait'
     return () => {
       active = false;
       observer.disconnect();
+      cancel?.();
     };
-  }, [product.id, kind, product.header, product.portrait]);
+  }, [id, store, kind, url]);
   return (
     <span className={'store-art ' + product.store} ref={holder}>
       {src ? <img src={src} alt="" /> : <b>{product.name}</b>}
     </span>
   );
 }
-export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Store }) {
+type AccountAction = 'open' | 'login' | 'sync' | 'disconnect';
+export function StoreAccount({
+  catalog,
+  store,
+  settings,
+}: {
+  catalog: Catalog;
+  store: Store;
+  settings?: boolean;
+}) {
   const { backend, accounts, enabled } = catalog.stores;
   const account = accounts[store];
   const [auth, setAuth] = useState(false),
-    [busy, setBusy] = useState(false),
+    [busy, setBusy] = useState<AccountAction>(),
     [code, setCode] = useState(''),
     [error, setError] = useState('');
   if (!backend || !enabled) return null;
-  async function accountAction(action: 'open' | 'login' | 'sync' | 'disconnect') {
-    setBusy(true);
+  async function accountAction(action: AccountAction) {
+    setBusy(action);
     setError('');
     try {
       await backend!.account(store, action, action === 'login' ? code : undefined);
@@ -75,50 +101,32 @@ export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Stor
     } catch (e) {
       setError(localizeError(e));
     } finally {
-      setBusy(false);
+      setBusy(undefined);
       setCode('');
     }
   }
+  const Logo = store === 'gog' ? ShoppingBag : Shield;
   return (
-    <section className="store-account" data-account={store}>
-      <div className="store-row">
-        <strong>{titles[store]}</strong>
-        <div className="store-grow">
-          {account.connected ? (
-            <>
-              {account.name}
-              <small>
-                {account.synced
-                  ? tr('Synchronizacja') +
-                    ' · ' +
-                    new Date(account.synced).toLocaleString(catalog.language === 'pl' ? 'pl-PL' : 'en-GB')
-                  : ''}{' '}
-                {!account.remembered && tr('Tylko ta sesja')}
-              </small>
-            </>
-          ) : (
-            <small>
-              {tr('WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.')}
-            </small>
-          )}
-        </div>
-        {account.connected ? (
-          <>
-            <button className="cat-button" disabled={busy} onClick={() => accountAction('sync')}>
-              <RefreshCw size={14} />
-              {tr('Odśwież')}
-            </button>
-            <button className="cat-button" disabled={busy} onClick={() => accountAction('disconnect')}>
-              {tr('Rozłącz')}
-            </button>
-          </>
-        ) : (
-          <button className="cat-button" disabled={busy} onClick={() => accountAction('open')}>
-            {tr('Połącz z')} {titles[store]}
-          </button>
-        )}
-      </div>
-      {busy && <small role="status">{tr('Łączenie…')}</small>}
+    <AccountPanel
+      service={store}
+      settings={settings}
+      label={store === 'gog' ? tr('Konto GOG') : tr('Konto Epic Games')}
+      logo={<Logo size={20} />}
+      language={catalog.language}
+      name={account.connected ? account.name : undefined}
+      busy={!!busy}
+      refreshing={busy === 'sync'}
+      warning={!!error || account.error}
+      synced={account.synced}
+      sessionOnly={account.connected && !account.remembered}
+      description={
+        !account.connected &&
+        tr('WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.')
+      }
+      onRefresh={account.connected ? () => void accountAction('sync') : undefined}
+      onDisconnect={account.connected ? () => void accountAction('disconnect') : undefined}
+      onLink={!account.connected ? () => void accountAction('open') : undefined}
+    >
       {auth && !account.connected && (
         <form
           onSubmit={(e) => {
@@ -134,18 +142,19 @@ export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Stor
           <div className="store-row">
             <input
               className="store-grow"
+              autoFocus
               aria-label={tr('Kod logowania')}
               type="password"
               autoComplete="off"
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
-            <button className="cat-button" disabled={!code.trim() || busy}>
+            <button className="cat-button" disabled={!code.trim() || !!busy}>
               {tr('Zaloguj')}
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={!!busy}
               className="cat-button"
               onClick={() => {
                 setCode('');
@@ -162,7 +171,7 @@ export function StoreAccount({ catalog, store }: { catalog: Catalog; store: Stor
           {error || tr('Nie udało się odświeżyć biblioteki. Sprawdź połączenie lub zaloguj się ponownie.')}
         </p>
       )}
-    </section>
+    </AccountPanel>
   );
 }
 function JobRow({ job, catalog }: { job: Download; catalog: Catalog }) {
@@ -185,7 +194,10 @@ function JobRow({ job, catalog }: { job: Download; catalog: Catalog }) {
           </button>
         )}
       </div>
-      <progress max={100} value={p?.percent ?? (active ? undefined : 0)} />
+      <DownloadMeter
+        label={tr('Pobieranie') + ' · ' + job.name}
+        value={p?.percent ?? (active ? undefined : 0)}
+      />
       <small>
         {tr(status[job.state])} {p?.percent !== undefined && p.percent + '%'}{' '}
         {p?.speed !== undefined && ' · ' + p.speed + ' MiB/s'} {p?.eta && ' · ' + p.eta}
@@ -230,6 +242,7 @@ function Install({
   const [network, setNetwork] = useState(store === 'epic'),
     [dlcs, setDlcs] = useState(false),
     [language, setLanguage] = useState<string>(catalog.language);
+  const preview = info && !info.deferred ? info : recentEstimate(catalog.stores.estimates[id]);
   const close = () => open(undefined);
   useEffect(() => {
     if (product.unsupported) return;
@@ -304,11 +317,17 @@ function Install({
           )}
         </div>
       </div>
+      {!product.unsupported && preview && (
+        <InstallSizes
+          info={preview}
+          language={info && !info.deferred ? language : defaultLanguage(preview, catalog.language)}
+          addons={dlcs ? info?.addons : undefined}
+        />
+      )}
       {product.unsupported ? (
         <p>{tr('Ta gra wymaga innego klienta lub nie ma wersji Windows.')}</p>
       ) : info ? (
         <>
-          <InstallSizes info={info} language={language} dlcs={dlcs} />
           <label>
             {tr('Katalog instalacji')}
             <button
@@ -366,53 +385,135 @@ function Install({
     </Panel>
   );
 }
-export function StoreControls({ catalog, product }: { catalog: Catalog; product: Product }) {
+type StoreDetails = { catalog: Catalog; product: Product };
+
+export function StoreHero({
+  name,
+  product,
+  state,
+  runtime,
+  isolated,
+}: {
+  name: string;
+  product: Product;
+  state: Entry['state'];
+  runtime: string;
+  isolated: boolean;
+}) {
+  const Icon = product.store === 'gog' ? ShoppingBag : Shield;
+  return (
+    <CatalogHero
+      name={name}
+      state={state}
+      source={
+        <>
+          <Icon size={19} aria-hidden="true" />
+          {titles[product.store]}
+        </>
+      }
+      runtime={isolated ? runtime + ' · Firejail' : runtime}
+      background={<StoreArt kind="header" product={product} />}
+      cover={<StoreArt kind="portrait" product={product} />}
+    />
+  );
+}
+
+export function StoreVersion({ catalog, product }: StoreDetails) {
+  const latest = catalog.stores.games.find((g) => g.id === product.id)?.version;
+  const installed = product.version;
+  const update = latest && installed && latest !== installed;
+  const readable = installed && installed.length <= 14 && !/^\d{10,}$/.test(installed);
+  return (
+    <>
+      <small>{tr('WERSJA GRY')}</small>
+      <strong title={installed}>
+        {update
+          ? tr('Dostępna aktualizacja')
+          : readable
+            ? installed
+            : installed && latest
+              ? tr('Aktualna')
+              : tr('Zainstalowana')}
+      </strong>
+    </>
+  );
+}
+
+export function StoreControls({ catalog, product }: StoreDetails) {
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
   const { jobs, show, backend, games } = catalog.stores;
   const owned = games.find((g) => g.id === product.id);
   const queued = jobs.some((j) => j.id === product.id);
+  const update = !!(owned?.version && product.version && owned.version !== product.version);
   async function run(action: 'repair' | 'update' | 'check') {
     setError('');
+    setMessage('');
+    setBusy(true);
     try {
-      if (action === 'check') await backend!.info(product.id);
-      else {
+      if (action === 'check') {
+        const result = await backend!.info(product.id, true);
+        setMessage(
+          result.deferred
+            ? tr('Poczekaj na zakończenie operacji sklepu.')
+            : !result.version || !product.version
+              ? tr('Nie ustalono')
+              : result.version === product.version
+                ? tr('Brak nowszej wersji.')
+                : tr('Dostępna aktualizacja.')
+        );
+      } else {
         await backend!.command(product.id, action);
         show(true);
       }
     } catch (e) {
       setError(localizeError(e));
+    } finally {
+      setBusy(false);
     }
   }
   return (
-    <div className="store-account">
+    <section className="store-updates" aria-label={titles[product.store]}>
+      <div className="store-versions">
+        <div>
+          <small>{tr('Zainstalowana')}</small>
+          <strong>{product.version || '—'}</strong>
+        </div>
+        <div>
+          <small>{titles[product.store]}</small>
+          <strong>{owned?.version || '—'}</strong>
+        </div>
+      </div>
       <div className="store-row">
-        <Settings2 size={17} />
-        <strong>{titles[product.store]}</strong>
-        <span className="store-grow">
-          {product.version || '—'}{' '}
-          {owned?.version && owned.version !== product.version && ' → ' + owned.version}
-        </span>
         {queued ? (
           <button className="cat-button" onClick={() => show(true)}>
+            <ArrowDownToLine size={15} />
             {tr('Pobieranie')}
           </button>
         ) : !owned ? (
           <small>{tr('Połącz konto i odśwież bibliotekę.')}</small>
         ) : (
           <>
-            <button className="cat-button" onClick={() => run('check')}>
-              {tr('Sprawdź aktualizacje')}
+            <button className="cat-button" data-action="check" disabled={busy} onClick={() => run('check')}>
+              <RefreshCw size={15} /> {tr('Sprawdź aktualizacje')}
             </button>
-            <button className="cat-button" onClick={() => run('update')}>
-              {tr('Aktualizuj')}
+            <button
+              className={'cat-button' + (update ? ' primary' : '')}
+              data-action="update"
+              disabled={busy}
+              onClick={() => run('update')}
+            >
+              <ArrowUpCircle size={15} /> {tr('Aktualizuj')}
             </button>
-            <button className="cat-button" onClick={() => run('repair')}>
-              {tr('Napraw')}
+            <button className="cat-button" data-action="repair" disabled={busy} onClick={() => run('repair')}>
+              <Wrench size={15} /> {tr('Napraw')}
             </button>
           </>
         )}
       </div>
+      {owned && (busy || message) && <p role="status">{busy ? tr('Sprawdzanie…') : message}</p>}
       {error && <p role="alert">{error}</p>}
-    </div>
+    </section>
   );
 }

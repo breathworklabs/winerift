@@ -330,4 +330,4 @@ async function localArt(clients, appId, kind, metadataOnly = false) {
   }
   return null;
 }
-module.exports = { validId, isGame, readVdf, scanSteam, localArt, imageData };
+module.exports = { validId, isGame, readVdf, folders, scanSteam, localArt, imageData };

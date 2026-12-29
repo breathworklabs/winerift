@@ -1,4 +1,7 @@
+import { needsRefresh } from '../updates';
+import { useWindowVisible } from '../useWindowVisible';
 import { useStores, titles } from './stores';
+import { factReader } from './factReader';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { API, Game } from '../desktop';
 import { tr, localizeError, type Language } from '../i18n';
@@ -16,6 +19,8 @@ import { catalog, initialShelves, loadShelves, loadView, selectEntries, sourceCo
 
 function useSteam(api: API | undefined, onError: (error: string) => void) {
   const backend = api?.steamLibrary;
+  const visible = useWindowVisible();
+  const wasHidden = useRef(false);
   const [result, setResult] = useState<SteamResult>({
     games: [],
     revision: -1,
@@ -26,6 +31,8 @@ function useSteam(api: API | undefined, onError: (error: string) => void) {
   const [busy, setBusy] = useState<AccountAction | 'scan'>();
   const [message, setMessage] = useState('');
   const [queued, setQueued] = useState<number | 'downloads'>();
+  const [installFor, setInstallFor] = useState<number>();
+  const [configureFor, setConfigureFor] = useState<number>();
   const revision = useRef(-1);
   const apply = useCallback((next: SteamResult | null) => {
     if (next && next.revision >= revision.current) {
@@ -51,7 +58,13 @@ function useSteam(api: API | undefined, onError: (error: string) => void) {
         else {
           const next = await backend.account(action);
           apply(next);
+          if (action === 'forget-download')
+            setMessage(tr('Usunięto logowanie do pobierania. Biblioteka pozostaje połączona.'));
           if (next.issue === 'cancelled') setMessage(tr('Anulowano logowanie.'));
+          if (next.issue === 'blocked')
+            setMessage(tr('Dostęp tej instalacji do usługi Steam został zablokowany.'));
+          if (next.issue === 'keyring')
+            setMessage(tr('Sprawdź systemowy magazyn kluczy i dostęp do profilu WineRift.'));
           if (next.issue === 'limit') setMessage(tr('Osiągnięto limit zapytań. Spróbuj później.'));
           if (next.issue === 'browser') setMessage(tr('Nie udało się otworzyć przeglądarki.'));
           if (next.issue === 'invalid') setMessage(tr('Steam nie potwierdził logowania. Spróbuj ponownie.'));
@@ -79,32 +92,40 @@ function useSteam(api: API | undefined, onError: (error: string) => void) {
       .then((snapshot) => {
         if (stopped) return;
         apply(snapshot);
-        if (snapshot?.account.id) void account('sync');
+        if (snapshot?.account.id && needsRefresh(snapshot.account.syncedAt)) void account('sync');
       })
       .catch((e) => onError(localizeError(e)));
-    const update = () => {
-      if (!document.hidden) void scan();
-    };
-    const off = backend.onChange(() => void scan());
-    document.addEventListener('visibilitychange', update);
-    window.addEventListener('focus', update);
     return () => {
       stopped = true;
-      off();
-      window.removeEventListener('focus', update);
-      document.removeEventListener('visibilitychange', update);
     };
   }, [backend, scan, account, apply, onError]);
   useEffect(() => {
     if (!backend) return;
-    const timer = window.setInterval(
-      () => {
-        if (!document.hidden) void scan();
-      },
-      checking || transferring ? 2500 : 12000
-    );
+    if (!visible) {
+      wasHidden.current = true;
+      return;
+    }
+    // Restoring a window can fire both show and focus. Read the catalog once.
+    let timer: number;
+    const update = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(scan, 120);
+    };
+    if (wasHidden.current) update();
+    wasHidden.current = false;
+    const off = backend.onChange(update);
+    window.addEventListener('focus', update);
+    return () => {
+      window.clearTimeout(timer);
+      off();
+      window.removeEventListener('focus', update);
+    };
+  }, [backend, visible, scan]);
+  useEffect(() => {
+    if (!backend || !visible) return;
+    const timer = window.setInterval(scan, checking || transferring ? 2500 : 12000);
     return () => clearInterval(timer);
-  }, [backend, checking, transferring, scan]);
+  }, [backend, visible, checking, transferring, scan]);
   useEffect(() => {
     if (!checking) return;
     const timer = window.setTimeout(() => setChecking(false), 90000);
@@ -115,32 +136,77 @@ function useSteam(api: API | undefined, onError: (error: string) => void) {
     const timer = window.setTimeout(() => setMessage(''), 6000);
     return () => clearTimeout(timer);
   }, [message]);
-  async function run(...command: SteamCommand) {
+  async function send(...command: SteamCommand) {
     if (!backend || queued !== undefined) return;
     const [id, action] = command;
     setQueued(id ?? 'downloads');
-    setMessage('');
+    setMessage(
+      action === 'play' && result.games.some((g) => g.appId === id && g.withSteam)
+        ? tr('Łączenie ze Steam w tle…')
+        : ''
+    );
     try {
       const launched = await backend.action(...command);
       if (launched) {
-        if (launched === 'direct') setMessage(tr('Uruchamianie przez Proton…'));
+        if (launched === 'native-steam') setMessage(tr('Uruchamianie gry ze Steam w tle…'));
+        else if (launched === 'direct') setMessage(tr('Uruchamianie przez Proton…'));
+        else if (launched === 'linux') setMessage(tr('Uruchamianie gry w systemie Linux…'));
+        else if (launched === 'removed') setMessage(tr('Folder gry przeniesiono do kosza.'));
         else if (action === 'update') setMessage(tr('Na karcie gry w Steam kliknij „Aktualizuj”.'));
         else if (action !== 'folder') setMessage(tr('Przekazano do klienta Steam.'));
         if (['play', 'uninstall', 'install', 'update', 'downloads'].includes(action)) setChecking(true);
       }
+      return !!launched;
     } catch (e) {
+      setMessage('');
       onError(localizeError(e));
     } finally {
       setQueued(undefined);
       await scan();
     }
   }
+  async function run(...command: SteamCommand) {
+    const [id, action] = command;
+    if (id !== null) {
+      const game = result.games.find((g) => g.appId === id);
+      if ((action === 'install' && game?.canNative) || (action === 'downloads' && game?.native)) {
+        setInstallFor(result.nativeJob ?? id);
+        return;
+      }
+      if (action === 'play' && game?.needsSetup) {
+        setConfigureFor(id);
+        return;
+      }
+    }
+    await send(...command);
+  }
   async function saveLaunch(id: number, value: SteamLaunch) {
     if (!backend) throw Error(tr('Aplikacja jest niedostępna.'));
     apply(await backend.saveLaunch(id, value));
     setMessage(tr('Zapisano ustawienia gry.'));
   }
-  return { result, account, run, scan, queued, busy, message, saveLaunch, available: !!backend };
+  return {
+    result,
+    account,
+    run,
+    scan,
+    queued,
+    busy,
+    message,
+    saveLaunch,
+    available: !!backend,
+    installFor,
+    setInstallFor,
+    configureFor,
+    setConfigureFor,
+    notify: setMessage,
+    async checkSize(id: number) {
+      if (!backend || !(await backend.estimate(id))) return false;
+      await scan();
+      return true;
+    },
+    clientInstall: (id: number) => send(id, 'install'),
+  };
 }
 const shelvesKey = 'winerift-collections-1';
 const viewKey = 'winerift-catalog-1';
@@ -182,6 +248,12 @@ export function useCatalog({
   const [launches, setLaunches] = useState<Record<string, number>>({});
   const [sizes, setSizes] = useState<Record<string, number>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
+  const visible = useWindowVisible();
+  const [factRevision, setFactRevision] = useState(0);
+  const reader = useMemo(
+    () => factReader(inLibrary && visible ? api?.inspectCatalog : undefined, offline),
+    [api, games, offline, inLibrary, visible]
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [inspecting, setInspecting] = useState(false);
   const needsFacts =
@@ -218,7 +290,7 @@ export function useCatalog({
     }
   }, [view, onError]);
   useEffect(() => {
-    if (!api) return;
+    if (!api || !games.length) return;
     let active = true;
     api
       .lastLaunches()
@@ -244,8 +316,17 @@ export function useCatalog({
       active = false;
     };
   }, [api, games, wantsSizes, inLibrary, onError]);
+  const refreshFacts = useCallback(() => {
+    reader.clear();
+    if (needsFacts) setFactRevision((n) => n + 1);
+  }, [reader, needsFacts]);
   useEffect(() => {
-    if (!api || !needsFacts || !inLibrary) {
+    if (!visible || !inLibrary) return;
+    window.addEventListener('focus', refreshFacts);
+    return () => window.removeEventListener('focus', refreshFacts);
+  }, [refreshFacts, visible, inLibrary]);
+  useEffect(() => {
+    if (!api || !needsFacts || !inLibrary || !visible) {
       setInspecting(false);
       return;
     }
@@ -253,25 +334,13 @@ export function useCatalog({
     setInspecting(true);
     async function inspect() {
       const next: Record<string, Fact> = {};
-      for (let i = 0; i < games.length && active; i += 4)
-        await Promise.all(
-          games.slice(i, i + 4).map(async (g) => {
-            const script = g.launchScript ? await api!.getScriptProfile(g.id).catch(() => null) : null;
-            const exe = g.executable || script?.executablePathHint;
-            const fact: Fact = { runtime: script?.runtime, directory: exe || script?.gameHome };
-            if (!offline[g.id] && exe)
-              fact.reshade = await api!.reshade
-                .inspect(exe)
-                .then((x) => x.installed)
-                .catch(() => undefined);
-            if (g.wizardManaged && g.firejail?.enabled && !offline[g.id])
-              fact.mods = await api!.mods
-                .list(g.id)
-                .then((state) => state.mods.some((m) => m.enabled))
-                .catch(() => undefined);
-            next[g.id] = fact;
-          })
-        );
+      for (let i = 0; i < games.length && active; i += 32) {
+        const batch = games.slice(i, i + 32);
+        const rows = await reader.batch(batch);
+        batch.forEach((g, index) => {
+          next[g.id] = rows[index];
+        });
+      }
       if (active) {
         setFacts(next);
         setInspecting(false);
@@ -281,7 +350,7 @@ export function useCatalog({
     return () => {
       active = false;
     };
-  }, [api, needsFacts, inLibrary, games, offline]);
+  }, [api, needsFacts, inLibrary, visible, games, reader, factRevision]);
   const entries = useMemo(
     () =>
       catalog(games, steam.result.games, {
@@ -364,6 +433,8 @@ export function useCatalog({
     filtersOpen,
     setFiltersOpen,
     inspecting,
+    inspectGame: reader.one,
+    refreshFacts,
     pageName,
     ...selected,
   };

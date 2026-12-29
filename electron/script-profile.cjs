@@ -130,17 +130,22 @@ function inspectLaunchScript(script) {
   };
 }
 
-async function readScript(file, home) {
+async function scriptFile(file, home) {
   const fs = require('node:fs/promises');
   const scriptsDir = await fs.realpath(path.join(home, '.local/bin'));
   const script = await fs.realpath(file);
   if (!script.startsWith(scriptsDir + path.sep))
     throw new Error('Skrypt znajduje się poza katalogiem ~/.local/bin.');
-  const stat = await fs.stat(script);
+  const stat = await fs.stat(script, { bigint: true });
   if (!stat.isFile() || stat.size > 256000) throw new Error('Skrypt jest zbyt duży do analizy.');
-  return fs.readFile(script, 'utf8');
+  return { script, stat };
+}
+
+async function readScript(file, home) {
+  const { script } = await scriptFile(file, home);
+  return require('node:fs/promises').readFile(script, 'utf8');
 }
 async function readScriptProfile(file, home) {
   return inspectLaunchScript(await readScript(file, home));
 }
-module.exports = { inspectLaunchScript, readScriptProfile, readScript };
+module.exports = { inspectLaunchScript, readScriptProfile, readScript, scriptFile };

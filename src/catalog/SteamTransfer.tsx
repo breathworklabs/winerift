@@ -3,6 +3,7 @@ import { formatDiskSize } from '../StoragePanel';
 import { tr, type Language } from '../i18n';
 import type { SteamGame } from './types';
 import type { Catalog } from './useCatalog';
+import { DownloadMeter } from './DownloadMeter';
 import './steam-transfer.css';
 
 function transfer(game: SteamGame, language: Language) {
@@ -27,6 +28,7 @@ function transfer(game: SteamGame, language: Language) {
 
 export function SteamDownloads({ catalog }: { catalog: Catalog }) {
   const { steam } = catalog;
+  if (steam.result.clientAvailable === false) return null;
   return (
     <button
       className="cat-button steam-downloads"
@@ -62,7 +64,7 @@ export function TransferSummary({ game, language }: Props) {
         <span>{text}</span>
       ) : (
         <>
-          <progress max={100} value={percent} aria-label={tr('Pobrano')} />
+          <DownloadMeter value={percent} label={tr('Pobrano')} />
           {percent}%
         </>
       )}
@@ -96,7 +98,7 @@ export function SteamTransferBar({ game, catalog }: { game: SteamGame; catalog: 
       ) : (
         percent !== undefined && (
           <div className="transfer-meter">
-            <progress max={100} value={percent} aria-label={tr('Pobrano')} />
+            <DownloadMeter value={percent} label={tr('Pobrano')} />
             {percent}%
           </div>
         )

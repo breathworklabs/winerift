@@ -120,7 +120,7 @@ export function ShareButton({
       onClick={() => sharing.change(game.id, !active)}
     >
       <Cast size={16} aria-hidden="true" />
-      {label}
+      <span>{label}</span>
     </button>
   );
 }

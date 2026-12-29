@@ -281,6 +281,20 @@
 .topbar .retroid-indicator:hover {
   border-color: #61aaaf;
 }
+.retroid-indicator .apk-flag {
+  padding: 2px 5px;
+  background: #ffc4671f;
+  border: 1px solid #ffc4674a;
+  color: #ffd38e;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+.retroid-indicator[data-setup='true'][data-online='false'] .retroid-dot {
+  background: #ffc467;
+  box-shadow: 0 0 0 3px #ffc46718;
+}
 .retroid-device-name {
   color: #e2edf6;
   max-width: 145px;
@@ -303,6 +317,62 @@
 }
 .retroid-connection {
   width: min(540px, 94vw);
+}
+.android-apk {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid #3a5669;
+  background: linear-gradient(110deg, #1c3343, #162938);
+  overflow-wrap: anywhere;
+}
+.android-apk .apk-summary,
+.android-apk .apk-version {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.android-apk .apk-summary > svg,
+.android-apk .apk-version > span:last-child {
+  color: #ffd391;
+}
+.android-apk:is([data-state='current'], [data-state='newer'])
+  :is(.apk-summary > svg, .apk-version > span:last-child) {
+  color: #80e6d1;
+}
+.apk-summary > div {
+  flex: 1 1 136px;
+}
+.apk-summary small {
+  font-size: 12px;
+}
+.android-apk .apk-version {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #c0d4df;
+  gap: 6px;
+}
+.apk-version b {
+  color: #eaf5fb;
+}
+.android-apk:is([data-state='install'], [data-state='update'], [data-state='current'], [data-state='newer'])
+  .apk-version
+  > span:last-child {
+  margin-inline-start: auto;
+  font-weight: 600;
+}
+.retroid-connection .android-apk:last-child {
+  margin-bottom: 0;
+}
+.android-apk > small {
+  padding-top: 9px;
+  border-top: 1px solid #344c60;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #bbcfdd;
 }
 .retroid-links {
   display: grid;

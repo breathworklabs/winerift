@@ -30,6 +30,12 @@ Wersję aplikacji i czas ostatniej próby sprawdzenia znajdziesz w sekcji **Syst
 
 Jeżeli gra zakończy się w tle i nie uda się utrwalić czasu sesji, WineRift otworzy okno z ostrzeżeniem. Zwolnij miejsce lub podłącz dysk i wybierz **Ponów zapis**. Do chwili zapisania wyniku usunięcie gry jest zablokowane. Gdy czas jest tylko w pamięci, wymuszenie zamknięcia aplikacji spowoduje utratę tego wyniku.
 
+### Powtarzanie pomiarów biblioteki
+
+W katalogu projektu wykonaj `npm run build`, a potem `npm run test:ui -- benchmark`. Potrzebujesz Xvfb i lokalnego Electrona. Pomiar otwiera osobny profil z fikcyjnymi wpisami WineRift, GOG, Epic i Steam. Nie musisz zamykać własnej biblioteki ani logować się do sklepów.
+
+Wiersze `BENCHMARK` pokazują wyniki dla 170 i 600 gier w oknie 1280 × 720. `restoreMs` to mediana czasu od wyczyszczenia wyszukiwania do drugiej klatki interfejsu. `cards` i `sidebar` to liczby aktualnie utworzonych kafelków i wpisów paska bocznego. Porównuj kilka przebiegów na tym samym komputerze. Test sprawdza liczbę wyników i ograniczenie liczby elementów na ekranie, bez sztywnego limitu czasu zależnego od sprzętu.
+
 ## Pakiety Linux x86-64
 
 [Instrukcja instalacji i usuwania](../packaging/INSTALL-PL.md) · [Budowanie i wyniki testów](PACKAGING.md)
@@ -42,13 +48,15 @@ Po `npm ci` polecenie `npm run package:linux` buduje pakiety .deb oraz AppImage 
 
 W kreatorze unikaj katalogu `/var/tmp` dla instalatora, plików gry i konfiguracji. Firejail może ukryć go podczas uruchamiania.
 
+W paczkach beta.5 połączysz Steam, GOG i Epic Games w ustawieniach kont. W sekcji integracji możesz włączyć tylko pamięć podręczną. Gry Steam instaluje klient Steam. Opis wyszukiwania metadanych, grafik, wiadomości i czasów HowLongToBeat poniżej dotyczy wersji ze źródeł.
+
 Przy pierwszym uruchomieniu wszystkie przełączniki są wyłączone. Wybierz usługi i kliknij **Zapisz wybór**. Wrócisz do nich przez **Ustawienia → Integracje zewnętrzne**. **Wyłącz wszystkie** zapisuje wybór od razu.
 
 - **Metadane Steam** wyszukują grę według tytułu i zapisują powiązanie z AppID.
 - **Okładki Steam** pobierają grafiki automatycznie po zapisaniu wyboru. Wystarczy powiązanie ze Steam lub zapisany adres obrazu. Gry bez powiązania możesz dopasować po włączeniu metadanych.
 - **Aktualizacje gier** pobierają ogłoszenia Steam według AppID.
 - **HowLongToBeat** pozwala na ręczne i automatyczne wyszukiwanie według tytułu. Wyłączenie zachowuje wcześniejsze wyniki i link do serwisu.
-- **Pamięć podręczna na dysku** umożliwia zachowanie grafik i ogłoszeń między uruchomieniami. Czyszczenie usuwa grafiki i wiadomości. Dopasowania Steam i HowLongToBeat, historia, ręcznie wpisane wersje i zapisy gier pozostają w bibliotece.
+- **Pamięć podręczna na dysku** zachowuje grafiki, ogłoszenia, listy gier i wyniki wyszukiwań między uruchomieniami. Przy starcie WineRift używa list kont młodszych niż 6 godzin. Ogłoszenia Steam są ważne przez 6 godzin, szczegóły gier i wyniki wyszukiwania przez 7 dni, a puste wyniki przez dobę. Po zmianie pliku EXE WineRift ponownie odczyta jego wersję. Aby od razu pobrać nowe dane, skorzystaj z przycisku odświeżania lub wybierz **Wyczyść pamięć podręczną**. Dopasowania Steam i HowLongToBeat, historia, ręcznie wpisane wersje i zapisy gier pozostają w bibliotece.
 
 Zapytania trafiają bezpośrednio do usług, które widzą adres IP. Ustawienia dotyczą integracji biblioteki. Pobieranie środowisk, dodatków i instalatorów oraz dostęp gier do sieci są obsługiwane oddzielnie. [Prywatność](../PRIVACY.md).
 
@@ -60,7 +68,15 @@ W zakładce **ReShade i presety** znajdziesz diagnostykę, instalację DXVK dla 
 
 Czas gry jest oszacowaniem na podstawie grupy procesów i może być niepełny, jeśli gra zmieni grupę procesów lub aplikacja zostanie zamknięta podczas sesji. Można go poprawić ręcznie. Bezpieczne usuwanie plików jest konserwatywne i może wymagać uzupełnienia ścieżek również dla innych gier. Wszystkie te funkcje pozostają prototypowe; testy na fikcyjnych danych nie dowodzą poprawności każdej instalacji gry.
 
-Po włączeniu okładek i pamięci podręcznej grafiki powiązanych gier Steam są zapisywane lokalnie w katalogu `image-cache` danych aplikacji; po pierwszym pobraniu mogą być wyświetlane bez dostępu do sieci.
+W menu **Biblioteka** pierwsza liczba oznacza zainstalowane gry, a druga wszystkie wpisy. Wyszukiwanie i filtry zmieniają liczniki nad listą. Nagłówek zachowuje liczby dla całej biblioteki. Ten sam tytuł z dwóch źródeł może mieć dwa wpisy.
+
+**Ctrl+F** przenosi kursor do wyszukiwarki. Wpisz tytuł i naciśnij **↓**, żeby wybrać pierwszy wynik. Strzałkami przechodzisz między grami, **Page Up** i **Page Down** przenoszą o stronę, a **Home** i **End** wybierają pierwszy i ostatni wynik. **Enter** na okładce otwiera szczegóły. Po powrocie przyciskiem **Wstecz** WineRift odnajduje poprzednią grę również po zmianie szerokości okna.
+
+Najedź na okładkę gry GOG lub Epic do zainstalowania albo wybierz ją klawiaturą. Jeśli sklep udostępnił dane, zobaczysz osobno rozmiar pobierania i przybliżoną ilość miejsca potrzebną po instalacji. Wybór innego języka lub dodatków może zmienić te wartości.
+
+Po włączeniu okładek i pamięci podręcznej WineRift zapisuje grafiki Steam w lokalnym katalogu `image-cache`. Tło gry wczytuje po otwarciu szczegółów. Karty i filtry przez 30 sekund korzystają ze wspólnych wyników kontroli skryptów i ReShade. Po powrocie do okna lub ze szczegółów sprawdzają je ponownie przy następnym użyciu. Z opcją **Pamięć podręczna na dysku** aktualne wyniki są dostępne także po ponownym uruchomieniu.
+
+Po zminimalizowaniu WineRift wstrzymuje okresowe odświeżanie widoków Steam i odbiorników Sunshine. Odkłada też kolejne sprawdzenia wersji i rozmiarów instalacji w bibliotece. Nadal obsługuje polecenia sparowanej konsoli, skróty pulpitu i pomiar czasu. Po przywróceniu okna odświeża listy.
 
 ## Dodawanie gry
 
@@ -118,7 +134,9 @@ Otwórz **Karta gry → Aktualizacje**. Dave the Diver korzysta z numeru Steam z
 
 Menedżer sprawdza osiem ostatnich ogłoszeń Steam. Pokazuje najnowszy rozpoznany numer Windows z tej listy i porównuje zgodne formaty liczbowe. Gdy wydawca podaje tylko datę, numer buildu albo wersję eksperymentalną, wynik może pozostać nieustalony. **Odśwież** ponawia sprawdzenie. Bez sieci widoczny jest ostatni zapisany wynik z datą. Aktualizacje nie są instalowane automatycznie.
 
-W widoku biblioteki etykieta **↑ Nowsza wersja** na okładce oznacza, że numer z ogłoszenia wydawcy jest wyższy od lokalnego. Najedź na etykietę, aby zobaczyć oba numery. Szczegóły i datę sprawdzenia znajdziesz w Aktualizacjach. Biblioteka korzysta przez sześć godzin z zapisanego wyniku Steam, a przy braku sieci zachowuje ostatni wynik. Brak etykiety może także oznaczać brak danych.
+Przy lokalnej grze WineRift etykieta **Aktualizacja** oznacza, że numer z ogłoszenia wydawcy jest wyższy od lokalnego. Najedź na okładkę albo wybierz ją klawiaturą, aby pod tytułem zobaczyć oba numery, np. **1.0.0 → 2.0.0**. W GOG i Epic numer po prawej pochodzi z katalogu sklepu. Steam zarządza kolejką aktualizacji własnych instalacji.
+
+Szczegóły i datę sprawdzenia lokalnej gry znajdziesz w **Aktualizacjach**. Po powrocie do biblioteki WineRift wykorzystuje przez 30 sekund wynik odczytu lokalnej wersji. Po włączeniu pamięci podręcznej na dysku korzysta przez sześć godzin z zapisanego wyniku Steam, a przy braku sieci zachowuje ostatni wynik. Brak etykiety może także oznaczać brak danych.
 
 Manor Lords i Disciples: Domination mają osobne pliki wersji. ENDLESS Legend 2 zapisuje wersję w Player.log. Dla Manor Lords menedżer rozpoznaje ogłoszenia o przejściu na główną gałąź, a dla ENDLESS Legend 2 numer oznaczony jako wersja w opisie poprawki. Skrypty startowe są analizowane bez uruchamiania.
 
@@ -132,12 +150,18 @@ Przy zamknięciu gry z Protonem w ciągu 15 sekund aplikacja sprawdza log pod k�
 
 W prawym górnym rogu biblioteki, obok **Streaming**, wskaźnik Androida pokazuje model wykrytego urządzenia i aktywne połączenia. W bibliotece na RP6 przy zegarze pojawia się wskaźnik połączenia z PC. Po rozłączeniu jego zmiana może potrwać kilkanaście sekund.
 
-1. Zainstaluj WineRift Android w wersji debug, a na PC narzędzie z projektu Android (`./scripts/install-cli.sh`). Do pierwszego połączenia włącz debugowanie USB i zaakceptuj komputer na konsoli.
+1. Podłącz jedno urządzenie przez USB, włącz debugowanie USB i zaakceptuj komputer na konsoli. Kliknij **Android** lub nazwę urządzenia na górnym pasku. Panel pokazuje wersję Androida i numer kompilacji WineRift. Jeśli obok nazwy widzisz **APK**, wybierz **Zainstaluj APK** albo **Aktualizuj APK**. Zakończ grę i poczekaj na zakończenie synchronizacji lub transferu. Odłącz kabel dopiero po potwierdzeniu instalacji.
 2. Kliknij wskaźnik Androida na PC i wybierz **Sparuj Wi-Fi**. Gdy zapali się zielony wskaźnik Wi-Fi, możesz odłączyć USB. Połączenie działa w tej samej sieci lokalnej, przy otwartej bibliotece i włączonym ekranie RP6. Debugowanie bezprzewodowe pozostaje wyłączone.
 3. Zamknij grę na obu urządzeniach. W szczegółach gry na PC otwórz **Android** obok przycisku ulubionych. Jeśli oba połączenia są aktywne, możesz wybrać **USB** lub **Wi-Fi**. Po zmianie połączenia ponownie porównaj zapisy.
 4. Żeby cofnąć dostęp, wybierz wskaźnik PC na konsoli i **Usuń parowanie**. Opcja **Zapomnij** na PC usuwa lokalne dane połączenia. Plik `retroid-sync/wifi-pair.json` jest prywatny i nie powinien być udostępniany.
 
 Do przesyłania gier, zmian nośnika i pobierania raportów potrzebujesz USB. Synchronizacja zapisów i czasu gry działa także przez Wi-Fi.
+
+### Instalacja i aktualizacja APK
+
+Panel korzysta z lokalnego pakietu debug dla ARM64 i Androida 8 lub nowszego. W projekcie WineRift Android po zbudowaniu `:app:assembleDebug` uruchom `./scripts/install-cli.sh` na PC. Skrypt przygotowuje narzędzie, APK i informację o wersji. Po zmianie wersji aplikacji PC zakończ ją również z zasobnika i otwórz ponownie. Samo podłączenie kabla nie instaluje aplikacji.
+
+Przed wysłaniem pakietu WineRift ponownie sprawdza wybrane urządzenie, wersję i sumę kontrolną APK. Po instalacji sprawdza numer wersji oraz dostęp przez USB. Jeśli na konsoli jest nowsza wersja, panel nie proponuje obniżenia wersji. Przy niezgodnym podpisie użyj APK podpisanego tym samym kluczem. **Nie odinstalowuj WineRift ani nie czyść jego danych.** Grozi to utratą gier i zapisów również na karcie SD.
 
 ### Kopiowanie z PC
 
@@ -274,7 +298,9 @@ Na karcie gry w **Przeglądzie** pojawia się wskazówka tylko wtedy, gdy aplika
 Aplikacja analizuje ostatnie 64 KiB logu uruchamiania, aktualny log ReShade i, w przypadku obsługiwanych skryptów, końcówkę ich bieżącego game.log. Dla nowych sesji zapisuje czas uruchomienia, długość sesji, kod lub sygnał zakończenia i skrót konfiguracji obok logu. Po zmianie środowiska uruchom grę ponownie. Starsze sesje bez tych danych nie pozwalają ocenić czasu do wystąpienia błędu.
 
 - Błąd DXGI razem z nieudaną próbą utworzenia tekstury i brakiem skompilowanych efektów może wskazywać na problem z ReShade. Instalacja DXVK jest proponowana tylko dla obsługiwanych prefixów Wine bez wykrytego DXVK.
-- Komunikaty Wine o brakujących bibliotekach mogą wskazać Visual C++ 2013, Visual C++ 2015–2022 lub D3DX9. Przed użyciem Winetricks sprawdź, czy potrzebnego instalatora nie ma w katalogu gry.
+- Komunikaty Wine o brakujących bibliotekach mogą wskazać Visual C++ 2013, Visual C++ 2015–2022, D3DX9 lub D3DCompiler 43. Przed użyciem Winetricks sprawdź, czy potrzebnego instalatora nie ma w katalogu gry.
+- **Braid z GOG** w 32-bitowej wersji gry uruchamianej przez Wine w profilu z kreatora może kończyć pracę z błędem kompilacji efektów DirectX 9. Przy starcie WineRift sprawdza, czy w folderze gry jest biblioteka `d3dcompiler_43.dll`. Jeśli jej brakuje, szuka w lokalnych bibliotekach Steam pakietu DirectX z czerwca 2010 r. i używa `cabextract`. Sprawdza sumy SHA-256 pakietu i pliku DLL, zachowuje istniejące pliki i stosuje ustawienie tylko podczas uruchamiania tej gry. Jeśli nie ma pakietu, po rozpoznaniu błędu otwórz **Diagnostykę** i sprawdź opcję instalacji D3DCompiler 43 przez Winetricks. Błąd E5017 z końcowym komunikatem o nieudanej inicjalizacji efektów w pierwszych 30 sekundach wyklucza próbę z pomiaru czasu gry.
+  - Przy pełnym ekranie WineRift przekazuje grze rozdzielczość głównego monitora 16∶9 od 1280 × 720 do 3840 × 2160. Dla transmisji Sunshine dobiera 1920 × 1080. Własne parametry gry `-windowed`, `-width`, `-height` lub `-half` mają pierwszeństwo. Wybrany automatycznie tryb znajdziesz w dzienniku uruchomienia.
 - Pozostałe wskazówki dotyczą m.in. błędów Vulkan, kompilacji shaderów, prefixu Wine i szybkiego zakończenia z błędem. Brak rozpoznanych problemów nie gwarantuje poprawnego działania gry.
 
 ## Licznik FPS

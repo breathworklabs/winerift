@@ -6,6 +6,9 @@ import { DesktopPanel, UpdateToast, GameMenu, useDesktop, type Popup, type MenuA
 import type { Game } from './desktop';
 import { Integrations, offline as offlinePrefs, type Preferences } from './Integrations';
 import { useArtwork } from './useArtwork';
+import { captureEntry, type EntryPosition, type RestoreEntry } from './catalog/entryNavigation';
+import { PlayButton } from './PlayButton';
+import { playDuration } from './playStatsData';
 import { LibraryGrid } from './LibraryGrid';
 import { Appearance } from './Appearance';
 import { StoragePanel, GameDiskUsage } from './StoragePanel';
@@ -13,11 +16,12 @@ import { GameMods } from './GameMods';
 import { statisticsGame, reportedBySteam, rankedBySteam } from './catalog/steamTime';
 import { PlayStats } from './PlayStats';
 import { titles } from './catalog/stores';
-import { StoreAccount, StoreDialogs, StoreControls, StoreArt } from './catalog/StoreViews';
+import { StoreAccount, StoreDialogs, StoreControls, StoreHero, StoreVersion } from './catalog/StoreViews';
 import { useCatalog } from './catalog/useCatalog';
-import { clearSteamArt } from './catalog/steamArtwork';
+import { catalogArt } from './catalog/artworkPool';
 import { CatalogSidebar } from './catalog/Sidebar';
 import { SteamMenu, SteamAccount, steamPrimary } from './catalog/Steam';
+import { SteamInstaller } from './catalog/SteamInstaller';
 import { SteamDetail, steamTabName, type SteamTab } from './catalog/SteamDetail';
 import { CollectionDialog, type CollectionRequest } from './catalog/Collections';
 import type { Entry, Page, ViewState } from './catalog/types';
@@ -28,7 +32,7 @@ import { useCoverUpdates } from './useCoverUpdates';
 import { Settings, Star, Trash2, FolderPlus } from 'lucide-react';
 import { tr, localizeError } from './i18n';
 import { GameEditor } from './GameEditor';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readLanguage, translate, type Language } from './i18n';
 import { AddGameWizard, type InstallerWindowState } from './AddGameWizard';
 import { bindMouseNavigation, type NavigationDirection } from './mouse-back';
@@ -112,6 +116,7 @@ function App() {
     catalog: ViewState;
     steamId?: string;
     scroll: number;
+    entry?: EntryPosition;
     tab: 'overview' | 'mods' | 'stats' | 'updates' | 'completion' | 'reshade' | 'saves' | 'diagnostics';
   };
   const history = useRef<View[]>([]);
@@ -187,8 +192,8 @@ function App() {
   }, [selected?.id, editing, settingsOpen]);
   const coverUpdates = useCoverUpdates(
     games,
-    api,
-    prefs.news && !selected && !steamId && !settingsOpen && !showStats,
+    prefs.news ? api : undefined,
+    !selected && !steamId && !settingsOpen && !showStats,
     prefs.cache
   );
   const { status, offline, setTray, offer, setOffer, setAutomatic } = useDesktop(api, games, (id) => {
@@ -215,7 +220,7 @@ function App() {
     offline,
     shared: sharing.ids,
     launching,
-    updates: coverUpdates,
+    updates: coverUpdates.badges,
     onError: setError,
     language,
     inLibrary: !selected && !steamId && !settingsOpen && !showStats,
@@ -231,15 +236,18 @@ function App() {
     setDetailTab(tab);
   }
   const contextEntry = steamPopup && catalog.byId.get(steamPopup.id);
-  const position = useRef<number | null>(null);
+  const position = useRef<Pick<View, 'scroll' | 'entry'> | null>(null);
+  const restoreEntry = useRef<RestoreEntry>(null);
   const activeView = catalog.view;
   useLayoutEffect(() => {
     if (position.current !== null) {
-      const top = position.current;
+      const { scroll: top, entry } = position.current;
       position.current = null;
       content.current?.scrollTo(0, top);
       // Virtual rows use the measured window width after the first layout.
-      const frame = requestAnimationFrame(() => content.current?.scrollTo(0, top));
+      const frame = requestAnimationFrame(() => {
+        if (!entry || !restoreEntry.current?.(entry)) content.current?.scrollTo(0, top);
+      });
       return () => cancelAnimationFrame(frame);
     } else if (!editing) content.current?.scrollTo(0, 0);
   }, [activeView, steamId, selected?.id, settingsOpen, showStats]);
@@ -318,6 +326,7 @@ function App() {
       catalog: activeView,
       steamId,
       scroll: content.current?.scrollTop || 0,
+      entry: captureEntry(content.current),
       tab: detailTab,
     };
   }
@@ -329,7 +338,7 @@ function App() {
   }
   function restoreView(view: View) {
     setSettingsOpen(view.settings);
-    position.current = view.scroll;
+    position.current = { scroll: view.scroll, entry: view.entry };
     catalog.change({
       ...view.catalog,
       page:
@@ -588,6 +597,17 @@ function App() {
           `${name} · ${result.seconds} s. ${message}`,
           'error'
         );
+      } else if (result.reason === 'd3dcompiler_43') {
+        notify(
+          `ended-${result.id}`,
+          tr('Błąd uruchamiania'),
+          name +
+            ' · ' +
+            tr(
+              'Kompilacja efektów DirectX 9 nie powiodła się. Sprawdź D3DCompiler 43 w zakładce Diagnostyka.'
+            ),
+          'error'
+        );
       } else if (result.reason === 'steam-client-missing' || result.reason === 'disk-full') {
         const message =
           result.reason === 'disk-full'
@@ -614,19 +634,24 @@ function App() {
       offTime?.();
     };
   }, []);
-  const { localCovers, artwork, artStatus, clearArt, wanted } = useArtwork(
+  const artLayout = useMemo(
+    () =>
+      JSON.stringify([
+        catalog.rows.map((g) => g.id),
+        activeView.size,
+        activeView.mode,
+        steamId,
+        settingsOpen,
+        showStats,
+      ]),
+    [catalog.rows, activeView.size, activeView.mode, steamId, settingsOpen, showStats]
+  );
+  const { localCovers, artwork, artStatus, clearArt, missingArt } = useArtwork(
     api,
     games,
     prefs,
-    current?.id,
-    JSON.stringify([
-      catalog.rows.map((g) => g.id),
-      activeView.size,
-      activeView.mode,
-      steamId,
-      settingsOpen,
-      showStats,
-    ])
+    !editing && !settingsOpen && !steamId && !showStats ? current?.id : undefined,
+    artLayout
   );
   async function act(fn: () => Promise<unknown>) {
     try {
@@ -806,13 +831,6 @@ function App() {
     });
     await refresh();
   }
-  const missingArt = JSON.stringify(
-    prefs.images
-      ? games
-          .filter((g) => wanted.has(g.id) && g.steam?.appId && !g.steam.portraitImage)
-          .map((g) => g.steam!.appId)
-      : []
-  );
   useEffect(() => {
     if (missingArt === '[]') return;
     let cancelled = false;
@@ -995,9 +1013,9 @@ function App() {
       }}
     />
   );
-  async function checkLocalVersion(id: string) {
+  async function checkLocalVersion(id: string, force = false) {
     if (!api) return;
-    const result = await api.detectGameVersion(id);
+    const result = await api.detectGameVersion(id, force);
     if (!result) return;
     const latest = await api.getLibrary();
     const game = latest.games.find((g) => g.id === id);
@@ -1174,6 +1192,9 @@ function App() {
       }}
     >
       <StoreDialogs catalog={catalog} collect={(entryId) => setCollection({ entryId })} />
+      {api?.steamLibrary && (
+        <SteamInstaller api={api.steamLibrary} steam={catalog.steam} metadata={prefs.metadata} />
+      )}
       {collection && (
         <CollectionDialog request={collection} close={() => setCollection(undefined)} catalog={catalog} />
       )}
@@ -1369,7 +1390,10 @@ function App() {
           <img className="brand-icon" src="./icon.png" alt="" />
           <div>
             <strong>
-              WINERIFT <small style={{ display: 'inline', color: 'var(--aqua)' }}>DEV</small>
+              WINERIFT{' '}
+              <small title={status.version} style={{ display: 'inline', color: 'var(--aqua)' }}>
+                {status.buildLabel}
+              </small>
             </strong>
             <small>{t('collection')}</small>
           </div>
@@ -1630,11 +1654,14 @@ function App() {
             value={prefs}
             change={(prefs) => {
               setPrefs(prefs);
+              catalog.refreshFacts();
               void catalog.steam.scan();
             }}
             clear={() => {
               clearArt();
-              clearSteamArt();
+              catalogArt.clear();
+              coverUpdates.clear();
+              catalog.refreshFacts();
               void catalog.steam.scan();
             }}
           />
@@ -1653,18 +1680,21 @@ function App() {
                 value={prefs}
                 change={(prefs) => {
                   setPrefs(prefs);
+                  catalog.refreshFacts();
                   void catalog.steam.scan();
                 }}
                 clear={() => {
                   clearArt();
-                  clearSteamArt();
+                  catalogArt.clear();
+                  coverUpdates.clear();
+                  catalog.refreshFacts();
                   void catalog.steam.scan();
                 }}
               />
             )}
             <SteamAccount catalog={catalog} settings />
-            <StoreAccount catalog={catalog} store="gog" />
-            <StoreAccount catalog={catalog} store="epic" />
+            <StoreAccount catalog={catalog} store="gog" settings />
+            <StoreAccount catalog={catalog} store="epic" settings />
             {api?.tools && (
               <DesktopPanel
                 api={api.tools}
@@ -1753,8 +1783,8 @@ function App() {
           />
         ) : !selected ? (
           <LibraryGrid
+            restoreRef={restoreEntry}
             catalog={catalog}
-            api={api}
             language={language}
             artwork={artwork}
             localCovers={localCovers}
@@ -1792,46 +1822,51 @@ function App() {
             profileError={profileStore.error}
           />
         ) : (
-          <div className="game-view">
-            <div
-              className="hero"
-              style={
-                artwork(selected, 'heroImage')
-                  ? {
-                      backgroundImage: `linear-gradient(90deg,rgba(13,20,30,.97),rgba(13,20,30,.35)),linear-gradient(0deg,#101820,transparent 65%),url("${artwork(selected, 'heroImage')}")`,
-                    }
-                  : undefined
-              }
-            >
-              {selected.store && (
-                <StoreArt kind="header" product={catalog.byId.get(selected.id)?.product || selected.store} />
-              )}
-              <div className="hero-content">
-                <div className="eyebrow">
-                  {selected.store ? titles[selected.store.store] : tr('TWOJA BIBLIOTEKA')}
-                </div>
-                <h1 title={selected.name}>{selected.name}</h1>
-                <p>
-                  {selected.launchScript
-                    ? profile?.runtime === 'proton'
-                      ? 'Proton'
-                      : profile?.runtime === 'wine'
-                        ? 'Wine'
-                        : tr('Środowisko nieustalone')
-                    : selected.executable
-                      ? selected.runtimeKind === 'proton'
+          <div className={selected.store ? 'game-view catalog-detail' : 'game-view'}>
+            {selected.store ? (
+              <StoreHero
+                name={selected.name}
+                product={catalog.byId.get(selected.id)?.product || selected.store}
+                state={catalog.byId.get(selected.id)?.state ?? 'installed'}
+                runtime={selected.runtimeKind === 'proton' ? 'Proton' : 'Wine'}
+                isolated={!!selected.firejail?.enabled}
+              />
+            ) : (
+              <div
+                className="hero"
+                style={
+                  artwork(selected, 'heroImage')
+                    ? {
+                        backgroundImage: `linear-gradient(90deg,rgba(13,20,30,.97),rgba(13,20,30,.35)),linear-gradient(0deg,#101820,transparent 65%),url("${artwork(selected, 'heroImage')}")`,
+                      }
+                    : undefined
+                }
+              >
+                <div className="hero-content">
+                  <div className="eyebrow">{tr('TWOJA BIBLIOTEKA')}</div>
+                  <h1 title={selected.name}>{selected.name}</h1>
+                  <p>
+                    {selected.launchScript
+                      ? profile?.runtime === 'proton'
                         ? 'Proton'
-                        : 'Wine'
-                      : tr('Środowisko nieustalone')}{' '}
-                  <span>•</span>{' '}
-                  {selected.launchScript
-                    ? tr('Własny skrypt')
-                    : selected.firejail?.enabled
-                      ? 'Firejail'
-                      : tr('Gra lokalna')}
-                </p>
+                        : profile?.runtime === 'wine'
+                          ? 'Wine'
+                          : tr('Środowisko nieustalone')
+                      : selected.executable
+                        ? selected.runtimeKind === 'proton'
+                          ? 'Proton'
+                          : 'Wine'
+                        : tr('Środowisko nieustalone')}{' '}
+                    <span>•</span>{' '}
+                    {selected.launchScript
+                      ? tr('Własny skrypt')
+                      : selected.firejail?.enabled
+                        ? 'Firejail'
+                        : tr('Gra lokalna')}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
             <div className="game-toolbar">
               {launching[selected.id] === 'running' ||
               launching[selected.id] === 'timerStopped' ||
@@ -1844,23 +1879,21 @@ function App() {
                   {launching[selected.id] === 'stopping' ? tr('Zatrzymywanie…') : tr('Wymuś zatrzymanie')}
                 </button>
               ) : (
-                <button
-                  className="play"
+                <PlayButton
                   disabled={!!offline[selected.id] || !!launching[selected.id]}
+                  starting={launching[selected.id] === 'starting'}
                   onClick={() => launch(selected)}
                 >
-                  {launching[selected.id] === 'starting' ? tr('URUCHAMIANIE…') : tr('▶　 GRAJ')}
                   {supportsMods && modCount > 0 && (
                     <small>
-                      {' '}
-                      · {tr('Mody')} {modCount}
+                      {tr('Mody')} {modCount}
                     </small>
                   )}
-                </button>
+                </PlayButton>
               )}
               <div className="stat">
                 <small>{tr('CZAS GRY')}</small>
-                <strong>{Math.floor((current?.playtimeSeconds ?? 0) / 60)} min</strong>
+                <strong>{playDuration(current?.playtimeSeconds ?? 0)}</strong>
                 <button
                   className="time-edit"
                   onClick={() => {
@@ -1902,6 +1935,7 @@ function App() {
                 )}
                 <button
                   className="collection-button secondary"
+                  aria-label={tr('Kolekcje')}
                   onClick={() => setCollection({ entryId: selected.id })}
                   title={tr('Dodaj do kolekcji')}
                 >
@@ -1919,18 +1953,25 @@ function App() {
                   <Star size={16} fill={selected.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
                   <span>{selected.favorite ? tr('W ulubionych') : tr('Dodaj do ulubionych')}</span>
                 </button>
-                <button className="icon-button" onClick={openEdit}>
+                <button
+                  className="icon-button"
+                  onClick={openEdit}
+                  aria-label={tr('Ustawienia')}
+                  title={tr('Ustawienia')}
+                >
                   <Settings size={16} aria-hidden="true" />
-                  {tr('Ustawienia')}
+                  <span>{tr('Ustawienia')}</span>
                 </button>
                 <button
                   className="remove-game"
+                  title={tr('Usuń grę')}
+                  aria-label={tr('Usuń grę')}
                   aria-haspopup="dialog"
                   disabled={!!launching[selected.id]}
                   onClick={() => setDeleting(current ?? selected)}
                 >
                   <Trash2 size={16} aria-hidden="true" />
-                  {tr('Usuń grę')}
+                  <span>{tr('Usuń grę')}</span>
                 </button>
               </div>
             </div>
@@ -1954,12 +1995,10 @@ function App() {
                 </button>
               </div>
             )}
-            {current?.store && detailTab !== 'updates' && (
-              <StoreControls catalog={catalog} product={current.store} />
-            )}
             <div className="game-navigation">
               {api && current?.wizardManaged && !current.launchScript && (
                 <LaunchCheck
+                  onlyErrors={!!current.store && detailTab !== 'diagnostics'}
                   key={current.id}
                   revision={checkRevision}
                   id={current.id}
@@ -2031,8 +2070,14 @@ function App() {
                         }}
                       >
                         <span className="overview-icon">◷</span>
-                        <small>{tr('WERSJA GRY')}</small>
-                        <strong>{current?.installedVersion || tr('Nie ustalono')}</strong>
+                        {current?.store ? (
+                          <StoreVersion product={current.store} catalog={catalog} />
+                        ) : (
+                          <>
+                            <small>{tr('WERSJA GRY')}</small>
+                            <strong>{current?.installedVersion || tr('Nie ustalono')}</strong>
+                          </>
+                        )}
                         <span>{tr('Aktualizacje i wersja')}　↗</span>
                       </button>
                       <CompletionCard
@@ -2138,7 +2183,7 @@ function App() {
                         gameId={selected.id}
                         source={current?.versionSource}
                         versionDate={current?.versionDate}
-                        checkLocal={() => checkLocalVersion(selected.id)}
+                        checkLocal={() => checkLocalVersion(selected.id, true)}
                         appId={current?.steam?.appId}
                         version={current?.installedVersion}
                         onSave={(value) => saveVersion(selected.id, value)}
@@ -2303,7 +2348,7 @@ function App() {
                   </>
                 ) : (
                   <button className="side-link" onClick={openEdit}>
-                    {tr('Połącz ze Steam')} <span>↗</span>
+                    {tr('Połącz z grą Steam')} <span>›</span>
                   </button>
                 )}
                 <button className="side-link" onClick={openEdit}>

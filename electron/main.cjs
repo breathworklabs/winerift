@@ -41,11 +41,13 @@ const { readLibrary, writeLibraryUnlocked, serializeLibrary, DATA_FILE } =
       await saves.ensureReady(previous.id);
     },
   });
+const build = require('../package.json');
 const policy = require('./integrations.cjs').integrations(
   app.getPath('userData'),
   globalThis.fetch,
   400,
-  require('../package.json').libraryIntegrations === false
+  build.libraryIntegrations === false,
+  build.accountIntegrations
 );
 const steamLibrary = require('./steam-ipc.cjs').registerSteam({
   app,
@@ -69,7 +71,8 @@ ipcMain.handle('privacy:get', () => ({ ...policy.get(), root: require('./wizard-
 ipcMain.handle('privacy:save', async (_event, prefs) => {
   const hadCache = policy.get().cache;
   const result = policy.save(prefs);
-  if (hadCache && !result.cache) await Promise.all([steamLibrary.clear(), stores.clear({ artwork: false })]);
+  if (hadCache && !result.cache)
+    await Promise.all([policy.clearLookups(), steamLibrary.clear(), stores.clear({ artwork: false })]);
   if (!result.hltb && steamMetadata) (await steamMetadata).resetMetadataSession();
   return result;
 });
@@ -372,11 +375,18 @@ ipcMain.handle('game:choose-executable', async () => {
   });
   return result.canceled ? null : (result.filePaths[0] ?? null);
 });
-ipcMain.handle('game:detect-version', async (_event, id) => {
+ipcMain.handle('game:detect-versions', (_event, ids) =>
+  require('./game-version.cjs').detectVersions(ids, readLibrary, app.getPath('home'), policy.gameCache)
+);
+ipcMain.handle('game:detect-version', async (_event, id, refresh) => {
   const library = await readLibrary();
   const game = library.games.find((item) => item.id === id);
   if (!game) throw new Error('Nie znaleziono gry.');
-  return require('./game-version.cjs').detectLibraryVersion(game, app.getPath('home'));
+  return require('./game-version.cjs').detectLibraryVersion(
+    game,
+    app.getPath('home'),
+    refresh === true ? undefined : policy.gameCache
+  );
 });
 if (process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift') {
   const portable = require('./flatpak.cjs');
@@ -394,23 +404,27 @@ if (process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift') {
     )
   );
 }
-ipcMain.handle('images:artwork', (_event, appId) => {
+function steamArtwork(appId) {
   if (!Number.isSafeInteger(appId) || appId <= 0) throw Error('Invalid Steam AppID');
-  return policy.run('images', appId, async (request) =>
+  return policy.lookup('images', ['artwork', appId], async (request) =>
     (await getSteamMetadata()).getSteamArtwork(appId, undefined, request)
   );
-});
+}
+ipcMain.handle('images:artwork', (_event, appId) => steamArtwork(appId));
+const searchKey = (query) => ['search', query.normalize('NFKC').trim().toLowerCase()];
 ipcMain.handle('metadata:steam-search', async (_event, query) => {
   if (typeof query !== 'string' || query.length > 200) throw new Error('Nieprawidłowa fraza wyszukiwania.');
-  return policy.run('metadata', query, async (request) =>
+  return policy.lookup('metadata', searchKey(query), async (request) =>
     (await getSteamMetadata()).searchSteamGames(query, undefined, request)
   );
 });
 ipcMain.handle('metadata:steam-details', async (_event, appId) => {
   if (!Number.isSafeInteger(appId) || appId <= 0) throw new Error('Nieprawidłowy Steam AppID.');
-  return policy.run('metadata', appId, async (request) =>
-    (await getSteamMetadata()).getSteamGame(appId, undefined, request, policy.get().images)
+  const details = await policy.lookup('metadata', ['details', appId], async (request) =>
+    (await getSteamMetadata()).getSteamGame(appId, undefined, request, false)
   );
+  if (!details || !policy.get().images) return details;
+  return { ...details, ...(await steamArtwork(appId)) };
 });
 ipcMain.handle('metadata:steam-news', async (_event, appId) => {
   if (!Number.isSafeInteger(appId) || appId <= 0) throw new Error('Nieprawidłowy Steam AppID.');
@@ -420,7 +434,7 @@ ipcMain.handle('metadata:steam-news', async (_event, appId) => {
 });
 ipcMain.handle('metadata:hltb-search', (_event, query) => {
   if (typeof query !== 'string' || query.length > 200) throw Error('Invalid query');
-  return policy.run('hltb', query, async (request) =>
+  return policy.lookup('hltb', searchKey(query), async (request) =>
     (await getSteamMetadata()).searchHowLongToBeat(query, undefined, request)
   );
 });
@@ -518,6 +532,13 @@ ipcMain.handle('game:repair-exe', async (_event, id) => {
   });
 });
 
+const inspectCatalog = require('./catalog-facts.cjs').catalogFacts({
+  readLibrary,
+  home: app.getPath('home'),
+  policy,
+  modStore,
+});
+ipcMain.handle('library:catalog-facts', (_event, requests) => inspectCatalog(requests));
 ipcMain.handle('game:script-profile', async (_event, id) => {
   const game = (await readLibrary()).games.find((item) => item.id === id);
   if (!game?.launchScript) throw new Error('Gra nie ma skryptu uruchamiającego.');
@@ -549,6 +570,8 @@ function createWindow() {
     icon: path.join(__dirname, '../public/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      // Paired console commands and desktop shortcuts must still work while minimized.
+      // With throttling off, document.hidden alone doesn't reflect the native window.
       backgroundThrottling: false,
       contextIsolation: true,
       nodeIntegration: false,
@@ -556,12 +579,17 @@ function createWindow() {
     },
   });
   desktopWindow = win;
+  const publishVisibility = () => {
+    if (!win.isDestroyed()) win.webContents.send('ui:visibility', win.isVisible() && !win.isMinimized());
+  };
+  win.webContents.on('did-finish-load', publishVisibility);
+  for (const event of ['hide', 'show', 'minimize', 'restore']) win.on(event, publishVisibility);
   win.on('closed', () => {
     if (desktopWindow === win) desktopWindow = undefined;
   });
   state.track(win);
   win.on('close', (event) => {
-    if (gate.busy() || stores.busy()) {
+    if (gate.busy() || stores.busy() || steamLibrary.installing()) {
       event.preventDefault();
       dialog.showMessageBoxSync(win, {
         type: 'warning',

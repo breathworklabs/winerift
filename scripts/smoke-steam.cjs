@@ -42,7 +42,7 @@ fs.writeFileSync(path.join(dir, 'library.json'), JSON.stringify({ version: 1, ga
 fs.writeFileSync(path.join(dir, 'updates-disabled'), '', { flag: 'wx' });
 fs.writeFileSync(
   path.join(dir, 'integrations.json'),
-  JSON.stringify({ metadata: false, images: false, cache: false, news: false, hltb: false }),
+  JSON.stringify({ metadata: false, images: false, cache: true, news: false, hltb: false }),
   { flag: 'wx' }
 );
 const remote = Array.from({ length: 5000 }, (_, i) => ({
@@ -78,15 +78,15 @@ bridge.registerSteam = (options) =>
       dir,
       address: 'https://example.org',
       policy: options.policy,
-      login: async () => {
+      open: async (url) => {
+        assert.equal(new URL(url).hostname, 'example.org');
         started = true;
-        return new URLSearchParams({
-          'openid.claimed_id': 'https://steamcommunity.com/openid/id/76561198000000001',
-        });
       },
       request: async (url) => {
+        if (url.endsWith('/v1/login/start')) return Response.json({ ticket: 'a'.repeat(64) });
         assert.ok(started);
-        if (url.endsWith('/v1/session')) return Response.json({ id: '76561198000000001', token: 'fixture' });
+        if (url.endsWith('/v1/login/poll'))
+          return Response.json({ id: '76561198000000001', token: 'fixture' });
         return Response.json(
           privacy ? { visibility: 'private', games: [] } : { visibility: 'public', games: remote }
         );
@@ -121,21 +121,38 @@ app.once('browser-window-created', (_, win) => {
     await delay(60);
   }
   async function checkSteamLogo(selector, minimum) {
-    const logo = el(selector + ' .steam-logo');
-    await wait(logo + '?.naturalWidth>0');
-    const [width, height] = await run('[' + logo + '.width,' + logo + '.height]');
+    const logo = el(selector + ' svg.steam-logo');
+    await wait(logo + '?.getBBox().width>0');
+    const { width, height } = await run(logo + '.getBoundingClientRect().toJSON()');
     assert.equal(width, height, 'Distorted Steam logo in ' + selector);
     assert.ok(width >= minimum, 'Small Steam logo in ' + selector);
+  }
+  async function checkSourceIcon(active) {
+    const style = async (selector) =>
+      run(`(() => {
+      const icon = ${el(selector + ' > svg')};
+      const css = getComputedStyle(icon);
+      const box = icon.getBoundingClientRect();
+      return {x: box.x, width: box.width, height: box.height, strokeWidth: css.strokeWidth, stroke: css.stroke, fill: css.fill, background: css.backgroundImage, shadow: css.boxShadow};
+    })()`);
+    const steam = await style('[data-page="steam"]');
+    const wine = await style('[data-page="wine"]');
+    if (active) {
+      assert.notEqual(steam.stroke, wine.stroke);
+      wine.stroke = await run('getComputedStyle(' + el('[data-page="steam"] .source-count') + ').color');
+    }
+    assert.deepEqual(steam, wine);
+    assert.equal(steam.width, 16);
   }
   async function count(n) {
     await wait(el('.catalog-grid,.catalog-list') + '?.dataset.total===' + JSON.stringify(String(n)));
   }
   const steamCard = (id) => '.catalog-grid [data-steam="' + id + '"]';
-  const first = '.steam-account-actions button:first-child';
+  const linkAccount = '.steam-account .account-link';
   const available = '[data-quick="available"]';
   const all = '[data-quick="all"]';
   const back = '.topbar button';
-  const refresh = '.steam-account-actions button[aria-label="Odśwież bibliotekę"]';
+  const refresh = '.steam-account .account-actions button[aria-label="Odśwież bibliotekę"]';
   const focus = () => run('window.dispatchEvent(new Event("focus"))');
   async function checkUpdates() {
     const updateTab = '[data-quick="updates"]';
@@ -206,25 +223,29 @@ app.once('browser-window-created', (_, win) => {
             ');return [style.width,style.height,style.borderRadius]})()'
         );
       const steamBadge = steamCard(11) + ' .card-platform';
-      await checkSteamLogo(steamBadge, 20);
+      await checkSteamLogo(steamBadge, 18);
+      await checkSourceIcon(false);
       const tile = await badgeStyle('.card[data-art="one"] .card-platform');
       assert.deepEqual(tile, ['24px', '24px', '6px']);
       assert.deepEqual(await badgeStyle(steamBadge), tile);
-      assert.deepEqual(await badgeStyle(steamBadge + ' .steam-logo'), tile);
-      assert.match(
-        await run('getComputedStyle(' + el(steamBadge + ' .steam-logo') + ').backgroundImage'),
-        /linear-gradient/
+      assert.deepEqual(
+        await badgeStyle(steamBadge + ' svg'),
+        await badgeStyle('.card[data-art="one"] .card-platform svg')
       );
+      assert.equal(await run('getComputedStyle(' + el(steamBadge + ' svg') + ').backgroundImage'), 'none');
       assert.equal(started, false);
       await click('[data-page="steam"]');
       await count(1);
       await checkUpdates();
-      await click(first);
+      await click(linkAccount);
       await count(5000);
+      await wait(el('.steam-account time.account-sync') + '?.dateTime');
+      assert.equal(await run(el('.steam-account') + '.dataset.status'), 'linked');
       await wait(el(steamCard(12) + ' .steam-art > img') + '?.naturalWidth>0');
-      await checkSteamLogo('.steam-heading', 32);
-      await checkSteamLogo('[data-page="steam"]', 18);
-      await checkSteamLogo(steamCard(12) + ' .card-platform', 20);
+      await checkSteamLogo('.source-heading', 32);
+      await checkSteamLogo('[data-page="steam"]', 16);
+      await checkSourceIcon(true);
+      await checkSteamLogo(steamCard(12) + ' .card-platform', 18);
       assert.match(
         await run('getComputedStyle(' + el(steamCard(12) + ' .steam-art') + ').filter'),
         /grayscale/
@@ -235,8 +256,22 @@ app.once('browser-window-created', (_, win) => {
       }
       await click(available);
       await count(4999);
+      assert.equal(await run(el(steamCard(12) + ' .store-size')), null);
+      manifest(12, 4);
+      await focus();
+      await count(4998);
+      fs.unlinkSync(path.join(apps, 'appmanifest_12.acf'));
+      await focus();
+      await count(4999);
+      const previous = el(steamCard(12) + ' .store-size');
+      await wait(previous + '?.textContent.includes("≈ 100,00 MiB")');
+      assert.match(await run(previous + '.title'), /Rozmiar poprzedniej instalacji/);
       await click(steamCard(12));
+      await wait(el('.usage-unavailable') + '?.textContent.includes("≈ 100,00 MiB")');
       await click('.steam-stripe .primary');
+      await wait(el('.native-route input[value="client"]'));
+      await click('.native-route input[value="client"]');
+      await click('.native-start');
       await wait(() => external[0] === 'steam://install/12');
       assert.equal(await run(el('.steam-stripe .primary') + '.innerText'), 'Zainstaluj');
       manifest(12, 514);
@@ -246,7 +281,7 @@ app.once('browser-window-created', (_, win) => {
       await wait(() => external[1] === 'steam://open/downloads');
       manifest(12, 4);
       await focus();
-      await wait(el('.steam-stripe .primary') + '.innerText==="Graj"');
+      await wait(el('.steam-stripe .primary') + '.textContent==="Graj"');
       await click('.steam-stripe .primary');
       await wait(() => external[2] === 'steam://rungameid/12');
       await click('.steam-stripe button[aria-label="Ulubione"]');
@@ -330,10 +365,24 @@ app.once('browser-window-created', (_, win) => {
       privacy = true;
       await click(refresh);
       await count(2);
+      assert.equal(await run(el('.steam-account') + '.dataset.status'), 'warning');
       assert.match(await run(el('.steam-account') + '.innerText'), /Szczegółów gier/);
-      await click('.steam-account-actions [aria-label="Rozłącz konto"]');
+      await click('.settings-nav');
+      await wait(el('.settings-view .account-privacy button'));
+      for (const width of [640, 950, 1250]) {
+        win.setSize(width, 760);
+        await delay(160);
+        assert.equal(
+          await run(`[...document.querySelectorAll('.steam-account :is(.account-heading,.account-id,.account-actions,.account-profile)')]
+            .every(e=>e.scrollWidth <= e.clientWidth + 1)`),
+          true,
+          'private Steam profile overflow at ' + width
+        );
+      }
+      assert.equal(await run(el('.steam-account .account-id') + '.textContent'), '76561198000000001');
+      await click('.steam-account .account-actions [aria-label="Rozłącz konto"]');
       await click('.disconnect-confirm button');
-      await wait(el(first) + '.innerText.includes("Połącz ze Steam")');
+      await wait(el(linkAccount) + '.innerText.includes("Połącz ze Steam")');
       await click('.nav-all');
       await count(3);
       await run(
@@ -345,11 +394,29 @@ app.once('browser-window-created', (_, win) => {
       await count(3);
       assert.equal(await run('document.documentElement.lang'), 'en');
       assert.equal(await run('document.documentElement.dataset.theme'), 'light');
+      await checkSourceIcon(false);
       await click('.collection-row .cat-side-link');
       await count(1);
       assert.ok(await run('!!' + el(steamCard(12) + '.card-favorite')));
       await click('[data-page="steam"]');
-      assert.match(await run(el(first) + '.innerText'), /Steam/);
+      assert.equal(await run(el(linkAccount) + '.innerText'), 'Link to Steam');
+      await checkSourceIcon(true);
+      await click('.settings-nav');
+      await wait('document.querySelectorAll(".settings-view .account-link").length === 3');
+      for (const width of [640, 960, 1250]) {
+        win.setSize(width, 760);
+        await delay(140);
+        const buttons =
+          await run(`[...document.querySelectorAll('.settings-view .account-link')].map(button => {
+          const { left, width, height } = button.getBoundingClientRect();
+          return [button.innerText, left, width, height, button.querySelector('svg').outerHTML];
+        })`);
+        const style = buttons[0].slice(1);
+        assert.deepEqual(
+          buttons,
+          ['Steam', 'GOG', 'Epic Games'].map((name) => ['Link to ' + name, ...style])
+        );
+      }
       assert.deepEqual(calls, []);
       assert.deepEqual(external, ['steam://install/12', 'steam://open/downloads', 'steam://rungameid/12']);
       assert.equal(await run('document.querySelector(".global-error")?.innerText||""'), '');

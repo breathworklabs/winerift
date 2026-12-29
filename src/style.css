@@ -328,7 +328,6 @@ p {
   background: #1a2936;
   padding: 18px 44px;
 }
-.play,
 .primary {
   background: linear-gradient(90deg, #78b920, #4c9f39);
   color: #fff;
@@ -2552,9 +2551,6 @@ select:not([multiple]):not([size]) {
     font-size: 30px;
     -webkit-line-clamp: 2;
   }
-}
-[data-theme='light'] .grid .card .sort-detail {
-  color: #415865;
 }
 .grid .card > strong,
 .poster-placeholder span {

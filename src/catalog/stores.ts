@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { needsRefresh } from '../updates';
+import { useState, useEffect, useCallback } from 'react';
 import type { API } from '../desktop';
 import { localizeError } from '../i18n';
 export type Store = 'gog' | 'epic';
@@ -24,6 +25,7 @@ export type Download = {
 type Account = { connected?: boolean; name?: string; remembered?: boolean; synced?: number; error?: boolean };
 type Sizes = Record<string, { disk: number; download: number }>;
 export type Estimate = {
+  expiresAt?: number;
   languagesSize?: Sizes;
   deferred?: boolean;
   download?: number;
@@ -40,6 +42,7 @@ type Snapshot = {
   revision: number;
   accounts: Record<Store, Account>;
   games: Product[];
+  estimates: Record<string, Estimate>;
   jobs: Download[];
 };
 export type StoresAPI = {
@@ -58,7 +61,7 @@ export type StoresAPI = {
       favorite?: boolean;
     }
   ): Promise<void>;
-  info(id: string): Promise<Details>;
+  info(id: string, refresh?: boolean): Promise<Details>;
   estimate(id: string): Promise<Estimate | null>;
   onChange(cb: (library: boolean, jobs?: Download[]) => void): () => void;
 };
@@ -69,10 +72,26 @@ export function useStores(api: API | undefined, onError: (text: string) => void)
     revision: -1,
     accounts: { epic: {}, gog: {} },
     games: [],
+    estimates: {},
     jobs: [],
   });
   const [product, open] = useState<Product>();
   const [downloads, show] = useState(false);
+  // Keep results even if a virtualized card disappears while its request runs.
+  // A fresh catalog (including disconnect and cache clear) owns new product objects.
+  const estimate = useCallback(
+    async (game: Product) => {
+      if (!backend) return null;
+      const result = await backend.estimate(game.id);
+      if (result?.expiresAt) {
+        set((prev) =>
+          prev.games.includes(game) ? { ...prev, estimates: { ...prev.estimates, [game.id]: result } } : prev
+        );
+      }
+      return result;
+    },
+    [backend]
+  );
   useEffect(() => {
     if (!backend) return;
     let active = true;
@@ -84,7 +103,7 @@ export function useStores(api: API | undefined, onError: (text: string) => void)
           set((prev) => (prev.revision > s.revision ? prev : s));
           if (initial && s.enabled)
             for (const k of ['epic', 'gog'] as const)
-              if (s.accounts[k].connected)
+              if (s.accounts[k].connected && needsRefresh(s.accounts[k].synced))
                 void backend.account(k, 'sync').catch((e) => onError(localizeError(e)));
         })
         .catch((e) => onError(localizeError(e)));
@@ -98,5 +117,5 @@ export function useStores(api: API | undefined, onError: (text: string) => void)
       off();
     };
   }, [backend, onError]);
-  return { ...state, backend, product, open, downloads, show };
+  return { ...state, backend, product, open, downloads, show, estimate };
 }

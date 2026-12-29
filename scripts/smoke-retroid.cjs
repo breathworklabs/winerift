@@ -143,9 +143,44 @@ function emulate() {
   const paired = fs.existsSync(library + '.paired');
   const awake = paired && !fs.existsSync(library + '.asleep');
   const model = 'Retroid Pocket 6';
+  const mode = library + '.apk-mode';
+  const state = usb && fs.existsSync(mode) && fs.readFileSync(mode, 'utf8');
+  const version = '0.1.0-dev';
+  const current = {
+    state: 'current',
+    android: '14',
+    model,
+    build: 36,
+    version,
+    installedBuild: 36,
+    installedVersion: version,
+  };
+  const apkToken = (state === 'install' ? '3' : '4').repeat(64);
   if (command === 'status') {
     assert.equal(id, undefined);
-    return console.log(JSON.stringify({ usb: usb ? model : null, wifi: awake ? model : null, paired }));
+    const apk =
+      state === 'install'
+        ? { state, android: '14', model, build: 36, version, token: apkToken }
+        : state === 'update'
+          ? { ...current, state, installedBuild: 35, token: apkToken }
+          : state
+            ? current
+            : undefined;
+    return console.log(
+      JSON.stringify({
+        usb: usb && state !== 'install' ? model : null,
+        wifi: awake ? model : null,
+        paired,
+        apk,
+      })
+    );
+  }
+  if (command === 'install-apk') {
+    assert.ok(usb && !wifi && (state === 'install' || state === 'update'));
+    assert.equal(id, undefined);
+    assert.deepEqual(JSON.parse(fs.readFileSync(0, 'utf8')), { token: apkToken });
+    fs.writeFileSync(mode, 'current');
+    return console.log(JSON.stringify(current));
   }
   if (command === 'pair') {
     assert.ok(usb && !wifi);
@@ -306,8 +341,10 @@ app.once('browser-window-created', (_, win) => {
       await wait('document.querySelector(".receiver-indicator b")?.textContent === "2"');
       await preview('receivers-bar');
       await click('.receiver-indicator');
+      // The dialog first paints the toolbar snapshot. Let its own refresh finish
+      // before changing the fixture and clicking the refresh button again.
       await wait(
-        'document.querySelector(".receiver-dialog[open] .receiver-host")?.dataset.status === "ready"'
+        'document.querySelector(".receiver-dialog[open] .receiver-host")?.dataset.status === "ready" && !document.querySelector(".receiver-dialog footer button").disabled'
       );
       assert.equal(await exec('document.querySelectorAll(".receiver-list li").length'), 3);
       assert.equal(
@@ -337,6 +374,42 @@ app.once('browser-window-created', (_, win) => {
       await click('.receiver-dialog .retroid-close');
       await click('.retroid-indicator');
       await wait('document.querySelector(".retroid-connection").open');
+      for (const state of ['install', 'update']) {
+        fs.writeFileSync(file + '.apk-mode', state);
+        await click('.retroid-connection footer button');
+        await wait('!!document.querySelector(".android-apk[data-state=' + state + '] .apk-install:enabled")');
+        assert.equal(await exec('document.querySelector(".retroid-indicator .apk-flag").innerText'), 'APK');
+        assert.equal(
+          await exec('document.querySelector(".apk-install").innerText'),
+          state === 'install' ? 'Zainstaluj APK' : 'Aktualizuj APK'
+        );
+        const text = await exec('document.querySelector(".android-apk").innerText');
+        assert.match(text, /Android 14/);
+        assert.match(text, /#36/);
+        if (state === 'install') assert.equal(await exec('!!document.querySelector(".retroid-pair")'), false);
+        else assert.match(text, /#35/);
+        await preview('apk-' + state);
+        if (state === 'update') {
+          const originalSize = win.getSize();
+          win.setSize(800, 600);
+          await preview('apk-update-small');
+          assert.ok(
+            await exec(
+              'document.querySelector(".android-apk").scrollWidth <= document.querySelector(".android-apk").clientWidth'
+            )
+          );
+          win.setSize(...originalSize);
+        }
+        await click('.apk-install');
+        await wait(
+          '!!document.querySelector(".android-apk[data-state=current]") && !document.querySelector(".retroid-connection .retroid-close").disabled'
+        );
+        assert.match(
+          await exec('document.querySelector(".retroid-connection .retroid-status").innerText'),
+          /Potwierdzono.*#36/
+        );
+        assert.equal(await exec('!!document.querySelector(".apk-install, .apk-flag")'), false);
+      }
       await preview('pair');
       await click('.retroid-connection .retroid-pair');
       await wait('document.querySelector(".retroid-indicator")?.textContent.includes("USB + Wi-Fi")');
@@ -542,15 +615,19 @@ app.once('browser-window-created', (_, win) => {
       fs.writeFileSync(file + '.unplugged', '1');
       fs.writeFileSync(file + '.asleep', '1');
       await wait('document.querySelector(".retroid-indicator").dataset.online === "false"');
+      // With a pairing, the same poll carries remote play and stop requests.
+      win.hide();
       fs.unlinkSync(file + '.asleep');
       await wait('document.querySelector(".retroid-indicator").dataset.online === "true"');
+      assert.equal(win.isVisible(), false);
+      win.show();
       await click('.retroid-indicator');
       await click('.retroid-connection .retroid-forget');
       await click('.retroid-connection .retroid-action');
       await wait('document.querySelector(".retroid-indicator").dataset.online === "false"');
       assert.equal(fs.existsSync(file + '.paired'), false);
       console.log(
-        'Retroid copy menu, cable reconnect, script and EXE transfers, USB, Wi-Fi, SD, conflict preview, time-only sync, retry and scripted FF progress previews passed'
+        'Android APK setup and update, Retroid copy menu, cable reconnect, script and EXE transfers, USB, Wi-Fi, SD, conflict preview, time-only sync, retry and scripted FF progress previews passed'
       );
       app.exit(0);
     } catch (e) {

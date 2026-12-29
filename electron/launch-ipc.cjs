@@ -3,6 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { applyGraphicsEnvironment } = require('./graphics.cjs');
+const { prepareWineCompatibility, shaderFailure } = require('./wine-compat.cjs');
 const diagnosis = require('./launch-diagnosis.cjs');
 const { findScriptLog, readTail, earlyLaunchFailure } = require('./diagnostics.cjs');
 const { isTrackingReliable, watchProcessGroup } = require('./process-tracker.cjs');
@@ -104,6 +105,15 @@ function registerLaunch({
     const seconds = elapsedSeconds(session.startedAt, Math.min(session.stoppedAt ?? endedAt, endedAt));
     // A late rename of the live marker must not overwrite the completed one.
     await session.persisting;
+    if (
+      elapsed <= 30 &&
+      session.shaderLog &&
+      (await shaderFailure(session.shaderLog, session.startedAt).catch(() => false))
+    ) {
+      session.compilerFailure = true;
+      trackingReliable = false;
+      reason = 'd3dcompiler_43';
+    }
     await diagnosis.recordExit(session, elapsed).catch((error) => console.warn(error.message));
     if (session.modEntry && /^bwrap: /im.test(await readTail(session.logFile).catch(() => ''))) {
       trackingReliable = false;
@@ -225,6 +235,7 @@ function registerLaunch({
     const fps = await require('./fps-overlay.cjs').fpsOverlay(game);
     let command,
       args = [],
+      compatibility,
       options;
     if (game.launchScript) {
       command = game.launchScript;
@@ -316,6 +327,12 @@ function registerLaunch({
         };
       }
       await applyGraphicsEnvironment(game, options.env);
+      if (game.store)
+        compatibility = await prepareWineCompatibility(game, options.env, app.getPath('home'), stream);
+      if (compatibility?.resolution) {
+        const { width, height } = compatibility.resolution;
+        args.push('-width', String(width), '-height', String(height));
+      }
     }
     if (game.showFps === true && !fps.missing) {
       options.env = { ...(options.env || process.env), ...fps.env };
@@ -375,6 +392,11 @@ function registerLaunch({
         command = '/usr/bin/python3';
       }
       log = await fs.open(logFile, 'w', 0o600);
+      if (compatibility?.native) await log.write('WineRift: DirectX 9 · D3DCompiler_43 (native, x86)\n');
+      if (compatibility?.resolution) {
+        const { width, height } = compatibility.resolution;
+        await log.write(`WineRift: Braid · ${width}x${height} (${stream ? 'Sunshine' : 'desktop'})\n`);
+      }
       if (streamGraphics) await log.write('WineRift: ' + streamGraphics + '\n');
       const startedAt = Date.now();
       let session;
@@ -411,6 +433,7 @@ function registerLaunch({
         pid: child.pid,
         startedAt,
         logFile,
+        shaderLog: compatibility?.log,
         launchSignature: diagnosis.signature(game),
         protonLog: game.runtimeKind === 'proton' && !game.launchScript ? logFile : undefined,
         sender: event.sender,

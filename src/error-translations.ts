@@ -1,5 +1,26 @@
 // Translations of application-generated errors; external error details remain intact.
 export const englishErrors: Record<string, string> = {
+  'Zakończ grę przed aktualizacją APK.': 'Exit the game before updating the APK.',
+  'Zakończ synchronizację Wi-Fi przed aktualizacją APK.': 'Finish Wi-Fi sync before updating the APK.',
+  'Zakończ transfer przed aktualizacją APK.': 'Finish the transfer before updating the APK.',
+  'Niezgodny podpis APK. Użyj pakietu z poprzednim podpisem. Nie usuwaj aplikacji ani jej danych.':
+    'The APK signature differs. Use a package with the original signature. Keep the app and its data.',
+  'Brak miejsca na APK w pamięci wewnętrznej urządzenia.': 'Insufficient internal storage for the APK.',
+  'Android odmówił instalacji. Odblokuj urządzenie i potwierdź instalację przez USB.':
+    'Android denied the installation. Unlock the device and confirm the USB installation.',
+  'Podłącz jedno autoryzowane urządzenie USB.': 'Connect one authorized USB device.',
+  'Brak lokalnego APK. Zbuduj wersję debug i uruchom scripts/install-cli.sh.':
+    'Local APK missing. Build the Android debug app and run scripts/install-cli.sh.',
+  'Zmieniono urządzenie lub wersję APK. Odśwież połączenie.':
+    'The device or APK version has changed. Refresh the connection.',
+  'Niezgodna suma kontrolna lokalnego APK. Ponów instalację narzędzia na PC.':
+    'Local APK checksum mismatch. Reinstall the PC helper.',
+  'Nie potwierdzono wersji po instalacji. Sprawdź połączenie USB i odśwież.':
+    'Could not verify the installed version. Check the USB connection and refresh.',
+  'Nie udało się odczytać wersji Androida.': 'Could not read the Android version.',
+  'Nie udało się ustalić wersji WineRift na urządzeniu.':
+    'Could not read the WineRift version on the device.',
+  'Niekompletny lokalny pakiet WineRift Android.': 'The local WineRift Android package is incomplete.',
   'Niedokończone przywracanie zapisów. Zamknij gry i uruchom ponownie WineRift.':
     'Save restoration incomplete. Close games and restart WineRift.',
   'Nieprawidłowa ścieżka gry.': 'Invalid game path.',

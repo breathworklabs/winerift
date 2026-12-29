@@ -53,6 +53,16 @@ test('active game, cancellation and exact verb history prevent downloads', async
   };
   await assert.rejects(install(game, 'vcrun2013', options), /odnotował/);
   assert.equal(await install(game, 'vcrun2022', options), false);
+  assert.equal(
+    await install(game, 'd3dcompiler_43', {
+      ...options,
+      confirm: async (name) => {
+        assert.equal(name, 'DirectX 9 (D3DCompiler 43)');
+        return false;
+      },
+    }),
+    false
+  );
 });
 test('corrupt Microsoft download stops before launch', async (t) => {
   const game = await fixture(t);

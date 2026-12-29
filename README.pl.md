@@ -2,7 +2,7 @@
 
 **Twoja biblioteka gier Windows na Linuksie.** Instaluj gry przez Wine lub Proton, zachowaj sprawdzoną konfigurację dla każdego tytułu i uruchamiaj wszystko z jednego miejsca. WineRift jest darmowy, ma otwarty kod i nie wymaga zakładania konta.
 
-[English](README.md) · **[Pobierz betę v0.1.0-beta.4](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
+[English](README.md) · **[Pobierz betę v0.1.0-beta.5](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
 
 **[Strona projektu](https://breathworklabs.github.io/winerift/pl.html)** · [Film 48 s](https://breathworklabs.github.io/winerift/pl.html#demo) · [Porównanie launcherów (EN)](docs/COMPARISON.md)
 
@@ -10,9 +10,11 @@
 
 *Biblioteka demonstracyjna z 12 prawdziwymi tytułami i symulowanymi sesjami. Zrzuty nie potwierdzają zgodności gier. Okładki pochodzą z [osobno licencjonowanych grafik](ARTWORK_CREDITS.md). Beta nie pobiera ich ze Steam.*
 
-Wersja desktopowa uruchamiana ze źródeł obsługuje [bibliotekę Steam](docs/STEAM.md), wspólne kolekcje, pomiar czasu, ReShade i transmisję przez Sunshine na sparowane urządzenia z Moonlight. Synchronizacja konta wymaga osobno skonfigurowanej usługi.
+**Beta.5 dla Linuksa x86-64** dodaje [bibliotekę Steam](docs/STEAM.md), wykrywanie lokalnych instalacji, kolekcje i pomiar czasu. Połącz konto w przeglądarce, żeby zobaczyć także gry do instalacji. Paczka łączy się z `steam.breathworklabs.com` i przekazuje instalację klientowi Steam. Nie potrzebujesz własnego klucza API.
 
-Wersja uruchamiana ze źródeł pozwala też [połączyć konta GOG i Epic Games](docs/STORES.md), instalować, aktualizować i uruchamiać gry bez aplikacji Heroic.
+Możesz też [połączyć konta GOG i Epic Games](docs/STORES.md), instalować, aktualizować i uruchamiać gry. WineRift pobiera osobno narzędzia gogdl i Legendary. Nie musisz instalować aplikacji Heroic.
+
+Wersja ze źródeł wymaga [skonfigurowania usługi Steam](steam-service/README.md) do synchronizacji konta. Udostępnia także pobieranie przez WineRift Native z zatwierdzeniem kodem QR w Steam Guard. Niektóre gry wymagają klienta Steam przy uruchamianiu.
 
 <details>
 <summary>Zobacz ulubione i sortowanie · GIF</summary>
@@ -54,7 +56,7 @@ Posortuj bibliotekę według ostatniego uruchomienia, żeby wrócić do przerwan
 
 ### Połączenia sieciowe w becie
 
-**Pakiety testowe 0.1.0-beta.4** blokują wyszukiwanie gier, okładek i wiadomości wydawców w Steam oraz zapytania do HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci. WineRift sprawdza aktualizacje na GitHubie przy starcie, najwyżej raz na 24 godziny. Możesz to wyłączyć w **Ustawieniach → System i aktualizacje**.
+**Pakiety testowe beta.5** blokują wyszukiwanie gier, okładek i wiadomości wydawców w Steam oraz zapytania do HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci. WineRift sprawdza aktualizacje na GitHubie przy starcie, najwyżej raz na 24 godziny. Możesz to wyłączyć w **Ustawieniach → System i aktualizacje**.
 
 Biblioteka i historia sesji zostają na Twoim komputerze, domyślnie w `~/.config/wine-game-manager`. Prefiksy i zapisy mogą znajdować się w innych katalogach. Warto zrobić ich osobną kopię.
 

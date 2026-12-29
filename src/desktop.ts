@@ -43,13 +43,14 @@ export type Game = GameLaunchSettings & {
   firejail?: { enabled: boolean; privateDir?: string; network?: boolean };
 };
 import type { PrivacyAPI } from './Integrations';
+export type LocalArtwork = { logo?: string | null; poster?: string | null; cover?: string | null };
 export type API = {
   stores?: import('./catalog/stores').StoresAPI;
   steamLibrary?: import('./catalog/types').SteamAPI;
   sharing?: import('./StreamSharing').SharingApi;
   retroid?: import('./RetroidPanel').RetroidApi;
   tools: import('./DesktopTools').ToolsAPI;
-  localCover(id: string, kind?: 'logo' | 'poster'): Promise<string | null>;
+  localArtwork(id: string): Promise<LocalArtwork>;
   getSteamArtwork(id: number): Promise<Pick<SteamMatch, 'portraitImage' | 'heroImage'>>;
   privacy: PrivacyAPI;
   runtimes: RuntimeAPI;
@@ -65,6 +66,7 @@ export type API = {
   openInstallLog(id: string): Promise<void>;
   portable?: { list(): Promise<{ root: string; files: string[] }>; add(file: string): Promise<void> };
   setLanguage(language: Language): void;
+  onWindowVisibility(callback: (visible: boolean) => void): () => void;
   onMouseNavigation(callback: (direction: NavigationDirection) => void): () => void;
   chooseExecutable(): Promise<string | null>;
   chooseWizardDirectory(): Promise<string | null>;
@@ -106,7 +108,11 @@ export type API = {
         proxy?: 'dxgi.dll' | 'd3d9.dll'
       ): Promise<{ source: string }>;
     };
-  detectGameVersion(id: string): Promise<{ version: string; source: string; loggedAt?: number } | null>;
+  detectGameVersions(ids: string[]): Promise<(string | null)[]>;
+  detectGameVersion(
+    id: string,
+    refresh?: boolean
+  ): Promise<{ version: string; source: string; loggedAt?: number } | null>;
   getLibrary(): Promise<{ games: Game[]; revision: string }>;
   saveLibrary(value: { games: Game[]; revision: string }): Promise<void>;
   importLegacyMenu(): Promise<{ games: Game[]; total: number }>;
@@ -131,6 +137,7 @@ export type API = {
   diagnose: Diagnose;
   getDiagnostics(id: string): Promise<Array<{ source: string; text: string }>>;
   getScriptProfile(id: string): Promise<ScriptProfile>;
+  inspectCatalog(requests: { id: string; offline: boolean }[]): Promise<import('./catalog/types').Fact[]>;
   onPlaytimeEnded(
     cb: (result: {
       id: string;

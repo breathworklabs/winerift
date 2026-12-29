@@ -3,8 +3,7 @@ const path = require('node:path');
 const { fetchSteamImage } = require('./image-cache.cjs');
 const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif' };
 function registerImageCacheIpc(ipcMain, policy) {
-  ipcMain.handle('artwork:local', async (_event, id, kind) => {
-    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(id)) return null;
+  async function local(id, kind) {
     const file = path.join(
       path.dirname(policy.cacheRoot),
       'covers',
@@ -24,6 +23,11 @@ function registerImageCacheIpc(ipcMain, policy) {
       if (error.code !== 'ENOENT') console.warn('Local cover unavailable', error.code);
       return null;
     }
+  }
+  ipcMain.handle('artwork:local', async (_event, id) => {
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(id)) return {};
+    const [logo, poster, cover] = await Promise.all([local(id, 'logo'), local(id, 'poster'), local(id)]);
+    return { logo, poster, cover };
   });
   ipcMain.handle('image-cache:steam', (_event, url, kind) =>
     policy.run('images', [url, kind], async (fetchImpl, persist, signal) => {

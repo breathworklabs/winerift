@@ -31,7 +31,9 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
     [
       'metadata',
       tr('Metadane Steam'),
-      tr('Łączy tytuł z AppID i zapisuje dopasowanie. Grafiki włącz osobno poniżej.'),
+      tr(
+        'Łączy tytuł z AppID w Steam. Na żądanie sprawdza rozmiar gry w SteamCMD.net po AppID. Grafiki włącz osobno poniżej.'
+      ),
     ],
     [
       'images',
@@ -50,7 +52,7 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
       'cache',
       tr('Pamięć podręczna na dysku'),
       tr(
-        'Zapisuje grafiki, wiadomości i listę gier połączonego konta Steam. Wyłączenie usuwa kopię listy. Grafiki i wiadomości możesz wyczyścić osobno.'
+        'Zapisuje wyniki wyszukiwania, dane gier i sklepów, grafiki i wiadomości Steam oraz odczyty skryptów i stanu ReShade. Wyłączenie usuwa wyniki i kopie list.'
       ),
     ],
   ] as const;
@@ -75,43 +77,44 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
       setBusy(false);
     }
   }
-  if (value.restricted)
-    return (
-      <section className="settings-panel integrations">
-        <h2>{tr('Integracje zewnętrzne')}</h2>
-        <p>{tr('Integracje biblioteki ze Steam i HowLongToBeat są niedostępne w tym wydaniu.')}</p>
-        <button disabled={busy} className="text-button" onClick={() => apply()}>
-          {tr('Wyczyść pamięć podręczną')}
-        </button>
-        {message && <p role="status">{message}</p>}
-      </section>
-    );
   return (
     <section className={'settings-panel integrations' + (!value.configured ? ' first-choice' : '')}>
       <h2>{tr('Integracje zewnętrzne')}</h2>
       <p>
-        {tr(
-          'Komputer łączy się bezpośrednio z poniższymi usługami. Widzą one Twój adres IP. Synchronizacją biblioteki zarządzasz osobno w sekcji „Konto Steam”.'
-        )}
+        {value.restricted
+          ? tr(
+              'Konta Steam, GOG i Epic Games połączysz w ustawieniach kont. W tej wersji wyszukiwanie metadanych, okładek i wiadomości Steam oraz czasów HowLongToBeat jest wyłączone.'
+            )
+          : tr(
+              'Komputer łączy się bezpośrednio z poniższymi usługami. Widzą one Twój adres IP. Synchronizacją biblioteki zarządzasz osobno w sekcji „Konto Steam”.'
+            )}
       </p>
       <div className="integration-options">
-        {options.map(([key, title, hint]) => (
-          <label key={key}>
-            <input
-              type="checkbox"
-              checked={draft[key]}
-              disabled={busy}
-              onChange={(e) => {
-                setDraft({ ...draft, [key]: e.target.checked });
-                setMessage('');
-              }}
-            />
-            <span>
-              {title}
-              <small>{hint}</small>
-            </span>
-          </label>
-        ))}
+        {options
+          .filter(([key]) => !value.restricted || key === 'cache')
+          .map(([key, title, hint]) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={draft[key]}
+                disabled={busy}
+                onChange={(e) => {
+                  setDraft({ ...draft, [key]: e.target.checked });
+                  setMessage('');
+                }}
+              />
+              <span>
+                {title}
+                <small>
+                  {value.restricted
+                    ? tr(
+                        'Zapisuje lokalnie listy gier połączonych kont, szczegóły gier i wyniki odczytów z dysku. Wyłączenie usuwa kopie list.'
+                      )
+                    : hint}
+                </small>
+              </span>
+            </label>
+          ))}
       </div>
       <p>
         {tr(
@@ -122,9 +125,11 @@ export function Integrations({ artStatus, api, value, change, clear }: Props) {
         <button disabled={busy} className="updates-button" onClick={() => apply(draft)}>
           {tr('Zapisz wybór')}
         </button>
-        <button disabled={busy} className="secondary" onClick={() => apply(offline)}>
-          {tr('Wyłącz te usługi')}
-        </button>
+        {!value.restricted && (
+          <button disabled={busy} className="secondary" onClick={() => apply(offline)}>
+            {tr('Wyłącz te usługi')}
+          </button>
+        )}
         {value.configured && (
           <button className="text-button" disabled={busy} onClick={() => apply()}>
             {tr('Wyczyść pamięć podręczną')}

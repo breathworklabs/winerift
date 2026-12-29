@@ -1,0 +1,46 @@
+progress.download-meter {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 11px;
+  overflow: hidden;
+  border: none;
+  border-radius: 999px;
+  background: #0c1926;
+  box-shadow: inset 0 0 0 1px #314659;
+  accent-color: var(--aqua);
+  flex-shrink: 0;
+}
+.download-meter::-webkit-progress-bar {
+  background: transparent;
+}
+.download-meter::-webkit-progress-value {
+  background: linear-gradient(100deg, #20b8ac, #56dcd0 72%, #83efe1);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 #ffffff35;
+  transition: width 430ms linear;
+}
+.download-meter:indeterminate {
+  background: linear-gradient(100deg, #172e3f 22%, #2e8386 43%, #6adfd5 50%, #2e8386 57%, #172e3f 78%) 100%
+    0 / 300% 100%;
+  animation: download-search 1.85s ease-in-out infinite;
+}
+@keyframes download-search {
+  to {
+    background-position-x: 0%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-meter::-webkit-progress-value {
+    transition: none;
+  }
+  .download-meter:indeterminate {
+    background-position-x: 50%;
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  progress.download-meter {
+    appearance: auto;
+  }
+}

@@ -6,7 +6,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { registerStores } = require('./store-ipc.cjs');
 const { identity, epicLibrary, artUrl, gogLibrary } = require('./store-catalog.cjs');
 const { loginCode, progress, provider, save, tools } = require('./store-tools.cjs');
-const { verifyTarget, downloadArgs } = require('./store-install.cjs');
+const { install, verifyTarget, downloadArgs } = require('./store-install.cjs');
 const epic = {
   app_name: 'Orbit',
   app_title: 'Orbit',
@@ -23,7 +23,7 @@ async function fixture(t, options = {}) {
     app: { getPath: () => dir },
     ipcMain: { handle: (key, fn) => (handlers[key] = fn) },
     uiText: (a) => a,
-    policy: { get: () => ({ cache: true, restricted: false }) },
+    policy: { accountsEnabled: true, get: () => ({ cache: true, restricted: false }) },
     gate: { write: (fn) => fn },
     readLibrary: async () => ({ games: [] }),
     notify: () => {},
@@ -124,7 +124,9 @@ test('sign-in formats, CLI progress and pinned tools reject altered downloads', 
   await assert.rejects(provider(dir, 'epic', {}).run(['--version']), /Połącz/);
 });
 test('restricted builds refuse all provider activity', async (t) => {
-  const { call, calls } = await fixture(t, { policy: { get: () => ({ restricted: true }) } });
+  const { call, calls } = await fixture(t, {
+    policy: { accountsEnabled: false, get: () => ({ restricted: true }) },
+  });
   assert.equal((await call('list')).enabled, false);
   await assert.rejects(call('account', 'epic', 'open'));
   assert.deepEqual(calls, []);
@@ -223,7 +225,7 @@ test('interrupted jobs reopen paused and require an explicit retry', async (t) =
 
 test('covers persist across sessions without catalog cache, coalesce and remain available locally', async (t) => {
   const { opts, call, dir } = await fixture(t, {
-    policy: { get: () => ({ cache: false }) },
+    policy: { accountsEnabled: true, get: () => ({ cache: false }) },
     readLibrary: async () => ({ games: [{ id: item.id, store: item }] }),
   });
   const bytes = await fs.readFile(path.join(__dirname, '../public/icon.png'));
@@ -254,18 +256,102 @@ test('covers persist across sessions without catalog cache, coalesce and remain 
   assert.equal(requests, 2);
 });
 
+test('language-only GOG packages and selected add-ons count towards free space before download', async (t) => {
+  const { installSize, defaultLanguage } = await import('../src/installSize.ts');
+  const info = {
+    disk: 0,
+    download: 0,
+    languages: ['en-US'],
+    languagesSize: { 'en-US': { disk: 11588611889, download: 7560817461 } },
+    addons: [{ '*': { disk: 5, download: 3 }, 'en-US': { disk: 4, download: 1 } }],
+    dlcs: 1,
+  };
+  const language = defaultLanguage(info, 'pl');
+  assert.equal(language, 'en-US');
+  assert.deepEqual(installSize(info, language), { disk: 11588611889, download: 7560817461 });
+  assert.deepEqual(installSize(info, language, info.addons), { disk: 11588611898, download: 7560817465 });
+  const { dir } = await fixture(t);
+  const store = { ...identity('gog', '222'), language, dlcs: true };
+  const profile = { id: store.id, store, firejail: { privateDir: dir }, installDir: path.join(dir, 'game') };
+  await fs.mkdir(profile.installDir);
+  const job = { entry: store, action: 'install', profile };
+  for (const table of [info.addons[0], info.languagesSize]) {
+    table[language].disk = Number.MAX_SAFE_INTEGER - 2 ** 35;
+    await assert.rejects(
+      install({
+        job,
+        services: { readLibrary: async () => ({ games: [] }) },
+        signal: new AbortController().signal,
+        inspectGame: async () => info,
+      }),
+      /Za mało miejsca/
+    );
+    assert.equal(job.started, undefined);
+    table[language].disk = 1;
+  }
+});
+
 test('size estimates reuse the on-disk result and explicit clearing removes it', async (t) => {
-  const { call, calls, opts } = await fixture(t, { policy: { get: () => ({ cache: false }) } });
+  const { call, calls, opts } = await fixture(t, {
+    policy: { accountsEnabled: true, get: () => ({ cache: false }) },
+  });
   const login = () => call('account', 'epic', 'login', 'abc123');
   await login();
   assert.equal((await call('estimate', item.id)).disk, 500);
   const again = registerStores(opts);
   await login();
+  assert.equal((await call('list')).estimates[item.id].disk, 500);
   assert.equal((await call('estimate', item.id)).download, 300);
   assert.equal(calls.filter((args) => args[0] === 'info').length, 1);
   await again.clear();
+  assert.deepEqual((await call('list')).estimates, {});
   assert.equal((await call('estimate', item.id)).disk, 500);
   assert.equal(calls.filter((args) => args[0] === 'info').length, 2);
+});
+
+test('the initial store catalog reads only valid, current sizes and never includes account extras', async (t) => {
+  const { call, calls, dir } = await fixture(t);
+  const cache = path.join(dir, 'stores/epic/sizes', item.id + '.json');
+  const now = Date.now();
+  const write = (override) =>
+    save(
+      cache,
+      JSON.stringify({
+        disk: 550,
+        download: 200,
+        version: 'v1',
+        checked: now,
+        addons: [{ hidden: 'private' }],
+        ...override,
+      })
+    );
+  const refresh = async () => {
+    await call('account', 'epic', 'sync');
+    return (await call('list')).estimates;
+  };
+  await call('account', 'epic', 'login', 'abc123');
+  for (const invalid of [
+    { checked: now - 7 * 86400000 },
+    { version: 'v0' },
+    { disk: -1 },
+    { languagesSize: { pl: null } },
+    { languagesSize: { pl: { disk: '123' } } },
+    { languagesSize: { 'en-US': { disk: 700, token: 'private' } } },
+    { checked: now + 60000 },
+  ]) {
+    await write(invalid);
+    assert.deepEqual(await refresh(), {});
+  }
+  await write({});
+  const found = await refresh();
+  assert.deepEqual(Object.keys(found), [item.id]);
+  assert.equal(found[item.id].disk, 550);
+  assert.equal(found[item.id].download, 200);
+  assert.equal(found[item.id].expiresAt, now + 7 * 86400000);
+  assert.equal(found[item.id].addons, undefined);
+  assert.equal(calls.filter(([what]) => what === 'info').length, 0);
+  await call('account', 'epic', 'disconnect');
+  assert.deepEqual((await call('list')).estimates, {});
 });
 
 test('a foreground action can preempt a background size check without concurrent tool sessions', async (t) => {
@@ -300,4 +386,162 @@ test('a foreground action can preempt a background size check without concurrent
   await ready;
   assert.equal((await call('info', item.id)).disk, 200);
   assert.deepEqual(await pending, { deferred: true });
+});
+
+test('a size lookup handles a newer manifest or an omitted version without repeated network calls', async (t) => {
+  let checks = 0;
+  const { call, opts } = await fixture(t, {
+    provider: () => ({
+      user: { account_id: 'test' },
+      restore: async () => {},
+      async run([action, key]) {
+        if (action === 'list') return JSON.stringify([epic, { ...epic, app_name: 'Second' }]);
+        assert.equal(action, 'info');
+        checks++;
+        return JSON.stringify({
+          manifest: { disk_size: 500 },
+          game: key === 'Orbit' ? { version: 'v2' } : {},
+        });
+      },
+    }),
+  });
+  await call('account', 'epic', 'sync');
+  const second = identity('epic', 'Second').id;
+  assert.equal((await call('estimate', item.id)).version, 'v2');
+  assert.equal((await call('estimate', second)).version, 'v1');
+  registerStores(opts);
+  const restored = await call('list');
+  assert.equal(restored.estimates[item.id].version, 'v2');
+  assert.equal(restored.estimates[second].version, 'v1');
+  for (const id of [item.id, second]) {
+    assert.equal((await call('estimate', id)).disk, 500);
+    assert.equal((await call('info', id)).disk, 500);
+  }
+  assert.equal(checks, 2);
+});
+
+test('an account shares details between cards and installer across restarts and supports explicit refresh and invalidation', async (t) => {
+  let infoCalls = 0,
+    version = 'v1',
+    owner = 'player-a',
+    fail = false;
+  const { call, opts, dir } = await fixture(t, {
+    provider: () => ({
+      get user() {
+        return { account_id: owner };
+      },
+      restore: async () => {},
+      clearCache: async () => {},
+      forget: async () => {},
+      async run([action]) {
+        if (action === 'list')
+          return JSON.stringify([{ ...epic, asset_infos: { Windows: { build_version: version } } }]);
+        assert.equal(action, 'info');
+        infoCalls++;
+        if (fail) throw Error('offline');
+        return JSON.stringify({
+          manifest: { disk_size: 500, download_size: 300 },
+          game: { version, owned_dlc: ['a', 'b'], private: 'do-not-store' },
+        });
+      },
+    }),
+  });
+  await call('account', 'epic', 'sync');
+  const cards = await Promise.all([call('estimate', item.id), call('estimate', item.id)]);
+  assert.equal(cards[0].disk, 500);
+  assert.equal(cards[1].download, 300);
+  assert.equal(cards[0].dlcs, undefined);
+  assert.equal((await call('info', item.id)).dlcs, 2);
+  assert.equal(infoCalls, 1);
+  registerStores(opts);
+  const estimates = (await call('list')).estimates;
+  assert.equal(estimates[item.id].disk, 500);
+  assert.equal(estimates[item.id].download, 300);
+  assert.equal(estimates[item.id].dlcs, undefined);
+  assert.ok(estimates[item.id].expiresAt > Date.now());
+  const cached = await call('info', item.id);
+  assert.equal(cached.dlcs, 2);
+  assert.equal(infoCalls, 1);
+  const root = path.join(dir, 'stores/epic/details');
+  const files = await fs.readdir(root);
+  assert.equal(files.length, 1);
+  assert.doesNotMatch(await fs.readFile(path.join(root, files[0]), 'utf8'), /player-a|do-not-store/);
+  version = 'v2';
+  await call('account', 'epic', 'sync');
+  assert.deepEqual((await call('list')).estimates, {});
+  const [updated, mirror] = await Promise.all([call('info', item.id), call('info', item.id)]);
+  assert.equal(updated.version, 'v2');
+  assert.deepEqual(updated, mirror);
+  assert.equal(infoCalls, 2);
+  version = 'v3';
+  assert.equal((await call('info', item.id, true)).version, 'v3');
+  assert.equal(infoCalls, 3);
+  registerStores(opts);
+  assert.equal((await call('list')).games[0].version, 'v3');
+  assert.equal((await call('info', item.id)).version, 'v3');
+  fail = true;
+  await assert.rejects(call('info', item.id, true), /offline/);
+  assert.equal((await call('info', item.id)).version, 'v3');
+  assert.equal(infoCalls, 4);
+  fail = false;
+  owner = 'player-b';
+  registerStores(opts);
+  assert.equal((await call('list')).games.length, 0);
+  await call('account', 'epic', 'sync');
+  assert.deepEqual((await call('list')).estimates, {});
+  await call('info', item.id);
+  assert.equal(infoCalls, 5);
+  await call('account', 'epic', 'disconnect');
+  await assert.rejects(fs.access(root), { code: 'ENOENT' });
+});
+
+test('GOG sync stores language and DLC estimates and reuses them for installation', async (t) => {
+  const game = identity('gog', '222');
+  t.mock.method(global, 'fetch', async (url) => {
+    if (String(url).startsWith('https://galaxy-library.gog.com/'))
+      return Response.json({ items: [{ platform_id: 'gog', external_id: game.key }] });
+    assert.match(String(url), /gamesdb.gog.com/);
+    return Response.json({
+      title: { '*': 'Test' },
+      game: { background: { url_format: 'https://images.gog.com/t.jpg' } },
+    });
+  });
+  let count = 0;
+  const { call, opts } = await fixture(t, {
+    readLibrary: async () => ({ games: [{ id: game.id, store: game }] }),
+    provider: () => ({
+      user: { user_id: 123 },
+      restore: async () => {},
+      clearCache: async () => {},
+      async run([action]) {
+        if (action === 'auth') return JSON.stringify({ user_id: 123, access_token: 'private' });
+        assert.equal(action, 'info');
+        count++;
+        return JSON.stringify({
+          folder_name: 'Test',
+          buildId: '12345',
+          size: { '*': { disk_size: 100 }, pl: { disk_size: 40 } },
+          languages: ['pl', 'en'],
+          dlcs: [{ size: { pl: { disk_size: 25 } } }],
+        });
+      },
+    }),
+  });
+  await call('account', 'gog', 'sync');
+  const again = registerStores(opts);
+  const warm = (await call('list')).estimates[game.id];
+  assert.equal(warm.disk, 100);
+  assert.equal(warm.languagesSize.pl.disk, 40);
+  assert.equal(warm.addons, undefined);
+  assert.equal(count, 1);
+  const estimated = await call('estimate', game.id);
+  assert.equal(estimated.languagesSize.pl.disk, 40);
+  const info = await call('info', game.id);
+  assert.equal(info.addons[0].pl.disk, 25);
+  assert.deepEqual(info.languages, ['pl', 'en']);
+  assert.equal(info.version, '12345');
+  assert.equal(count, 1);
+  await again.clear();
+  assert.equal((await call('info', game.id)).dlcs, 1);
+  assert.equal(count, 2);
 });

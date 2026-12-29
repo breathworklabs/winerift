@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Cast, Link2, Link2Off, Monitor, RefreshCw, X } from 'lucide-react';
 import { tr } from './i18n';
+import { useWindowVisible } from './useWindowVisible';
 
 const hostLabels = {
   ready: 'Sunshine działa',
@@ -22,6 +23,7 @@ export type ReceiverSnapshot = {
 };
 
 export function useReceivers(read?: () => Promise<ReceiverSnapshot>) {
+  const visible = useWindowVisible();
   const [snapshot, setSnapshot] = useState<ReceiverSnapshot>();
   const generation = useRef(0);
   const refresh = useCallback(async () => {
@@ -36,19 +38,14 @@ export function useReceivers(read?: () => Promise<ReceiverSnapshot>) {
       setSnapshot((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
   }, [read]);
   useEffect(() => {
-    if (!read) return;
-    const check = () => {
-      if (!document.hidden) void refresh();
-    };
-    check();
-    const timer = window.setInterval(check, 15000);
-    document.addEventListener('visibilitychange', check);
+    if (!read || !visible) return;
+    void refresh();
+    const timer = window.setInterval(refresh, 15000);
     return () => {
       generation.current++;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', check);
     };
-  }, [read, refresh]);
+  }, [read, refresh, visible]);
   return { snapshot, refresh };
 }
 

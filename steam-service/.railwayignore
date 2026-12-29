@@ -1,3 +1,4 @@
 *.test.cjs
 .env*
 node_modules
+steam-security.sqlite*

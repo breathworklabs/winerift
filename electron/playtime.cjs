@@ -52,6 +52,7 @@ async function lastLaunch(game, logFile, active) {
     const log = await fs.lstat(logFile);
     if (
       log.isFile() &&
+      !report.compilerFailure &&
       log.size === report.size &&
       log.mtimeMs === report.mtime &&
       report.seconds >= 2 &&

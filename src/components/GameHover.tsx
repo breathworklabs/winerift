@@ -1,71 +1,81 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { tr } from '../i18n';
-import type { ScriptProfile } from '../ScriptProfilePreview';
+import type { Game } from '../desktop';
+import type { Fact } from '../catalog/types';
 
-type Game = {
-  id: string;
-  name: string;
-  playtimeSeconds?: number;
-  runtimeKind?: 'wine' | 'proton';
-  executable?: string;
-  launchScript?: string;
-};
-type Props = {
-  game: Game;
-  children: (overlay: ReactNode) => ReactNode;
-  getScriptProfile?: (id: string) => Promise<ScriptProfile>;
-  inspect?: (exe: string) => Promise<{ installed: boolean }>;
-};
-type Details = { runtime: 'wine' | 'proton' | 'unknown'; reshade: 'detected' | 'absent' | 'unknown' };
-export function GameHover({ game, children, getScriptProfile, inspect }: Props) {
-  const [active, setActive] = useState(false),
-    [details, setDetails] = useState<Details | null>(null);
-  const sequence = useRef(0);
-  useEffect(
-    () => () => {
-      sequence.current++;
-    },
-    []
-  );
-  async function show() {
+// The keyboard and the pointer share one preview per grid. Updating only the
+// two affected tiles keeps pointer movement from re-rendering the whole list.
+export type PreviewOwner = RefObject<((active: boolean) => void) | null>;
+export function PreviewTarget({
+  owner,
+  children,
+}: {
+  owner: PreviewOwner;
+  children: (active: boolean) => ReactNode;
+}) {
+  const [active, setActive] = useState(false);
+  function activate() {
+    if (owner.current === setActive) return;
+    owner.current?.(false);
+    owner.current = setActive;
     setActive(true);
-    const request = ++sequence.current;
-    let runtime: Details['runtime'] = game.launchScript
-      ? 'unknown'
-      : game.executable
-        ? game.runtimeKind === 'proton'
-          ? 'proton'
-          : 'wine'
-        : 'unknown';
-    let exe = game.executable;
-    try {
-      if (game.launchScript && getScriptProfile) {
-        const profile = await getScriptProfile(game.id);
-        runtime = profile.runtime === 'wine' || profile.runtime === 'proton' ? profile.runtime : 'unknown';
-        exe = exe || profile.executablePathHint;
-      }
-    } catch {
-      /* Unknown script settings stay unknown. */
-    }
-    let reshade: Details['reshade'] = 'unknown';
-    try {
-      if (exe && inspect) {
-        const result = await inspect(exe);
-        reshade = result.installed ? 'detected' : 'absent';
-      }
-    } catch {
-      /* Missing or inaccessible files are not treated as absent. */
-    }
-    if (sequence.current === request) setDetails({ runtime, reshade });
   }
-  function hide() {
-    sequence.current++;
+  function release() {
+    if (owner.current !== setActive) return;
+    owner.current = null;
     setActive(false);
   }
+  useEffect(
+    () => () => {
+      if (owner.current === setActive) owner.current = null;
+    },
+    [owner]
+  );
+  return (
+    <div
+      className={'game-hover-target' + (active ? ' is-active' : '')}
+      onPointerMove={activate}
+      onPointerLeave={(event) => {
+        if (!event.currentTarget.contains(document.activeElement)) release();
+      }}
+      onFocus={activate}
+      onKeyDown={activate}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) release();
+      }}
+    >
+      {children(active)}
+    </div>
+  );
+}
+
+type Props = {
+  game: Game;
+  active: boolean;
+  inspect: (game: Game) => Promise<Fact>;
+};
+export function GameHover({ game, active, inspect }: Props) {
+  const [details, setDetails] = useState<Fact | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    setDetails(null);
+    void inspect(game).then((fact) => {
+      if (current) setDetails(fact);
+    });
+    return () => {
+      current = false;
+    };
+  }, [game, active, inspect]);
+  const runtime = game.launchScript
+    ? details?.runtime
+    : game.executable
+      ? game.runtimeKind || 'wine'
+      : undefined;
   const minutes = Math.floor((game.playtimeSeconds ?? 0) / 60),
     hours = Math.floor(minutes / 60),
     remaining = minutes % 60;
-  const overlay = (
+  return (
     <span className="game-cover-overlay" aria-hidden={!active}>
       <span className="game-cover-overlay-row">
         <span>{tr('Czas gry')}</span>
@@ -75,9 +85,9 @@ export function GameHover({ game, children, getScriptProfile, inspect }: Props) 
         <span>Runtime</span>
         <strong>
           {details
-            ? details.runtime === 'proton'
+            ? runtime === 'proton'
               ? 'Proton'
-              : details.runtime === 'wine'
+              : runtime === 'wine'
                 ? 'Wine'
                 : tr('Nie ustalono')
             : tr('Sprawdzanie…')}
@@ -87,25 +97,14 @@ export function GameHover({ game, children, getScriptProfile, inspect }: Props) 
         <span>ReShade</span>
         <strong>
           {details
-            ? details.reshade === 'detected'
+            ? details.reshade === true
               ? tr('Pliki wykryte')
-              : details.reshade === 'absent'
+              : details.reshade === false
                 ? tr('Nie wykryto')
                 : tr('Nie ustalono')
             : tr('Sprawdzanie…')}
         </strong>
       </span>
     </span>
-  );
-  return (
-    <div
-      className={`game-hover-target ${active ? 'is-active' : ''}`}
-      onMouseEnter={() => void show()}
-      onMouseLeave={hide}
-      onFocus={() => void show()}
-      onBlur={hide}
-    >
-      {children(overlay)}
-    </div>
   );
 }

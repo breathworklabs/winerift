@@ -20,6 +20,9 @@ async function readTail(file, maxBytes = 65536) {
     await handle.close();
   }
 }
+function failedDx9Effects(text) {
+  return /E5017: [^\r\n]*fx_2_0/i.test(text) && /Failed shader setup\.\s+Exiting the game\.\s*$/i.test(text);
+}
 // A wrapper may exit successfully even when the game fails to initialize.
 // Restrict this heuristic to a short launch and explicit terminal errors.
 function earlyLaunchFailure(text, seconds) {
@@ -30,4 +33,4 @@ function earlyLaunchFailure(text, seconds) {
     return 'steam-client-missing';
   return null;
 }
-module.exports = { findScriptLog, readTail, earlyLaunchFailure };
+module.exports = { findScriptLog, readTail, earlyLaunchFailure, failedDx9Effects };

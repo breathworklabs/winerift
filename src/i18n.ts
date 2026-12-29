@@ -51,6 +51,95 @@ export function readLanguage(value: string | null): Language {
 
 // Static interface strings not yet migrated to semantic keys.
 const englishText: Record<string, string> = {
+  'Kod QR logowania Steam': 'Steam sign-in QR code',
+  'Steam nie przyznał dostępu do plików. Sprawdź konto i licencję gry.':
+    'Steam denied access to the files. Check your account and game license.',
+  'Steam nie udostępnił plików dla tej platformy. Wybierz inną wersję.':
+    'Steam did not provide files for this platform. Choose a different version.',
+  'Logowanie wygasło. Spróbuj ponownie, aby uzyskać nowy kod.':
+    'Sign-in expired. Try again to get a new code.',
+  'Nie udało się pobrać lub uruchomić DepotDownloadera. Sprawdź połączenie i uprawnienia.':
+    'Could not download or start DepotDownloader. Check your connection and permissions.',
+  'Suma kontrolna jest niezgodna. WineRift nie uruchomił pobranego narzędzia.':
+    'Checksum mismatch. WineRift did not run the downloaded tool.',
+  'Folder jest niedostępny lub zawiera inną instalację. Sprawdź dysk albo zmień lokalizację.':
+    'The folder is unavailable or contains another installation. Check the drive or change the location.',
+  'Za mało miejsca na dysku.': 'Not enough disk space.',
+  'Nie udało się odczytać kodu QR. Spróbuj ponownie.': 'Could not read the QR code. Try again.',
+  'Wybierz ponownie folder i wersję gry.': 'Select the folder and game version again.',
+  'Pobieranie nie zostało ukończone. Sprawdź połączenie i spróbuj ponownie.':
+    'The download did not finish. Check your connection and try again.',
+  'Przygotowywanie DepotDownloadera…': 'Preparing DepotDownloader…',
+  'Łączenie ze Steam…': 'Connecting to Steam…',
+  'Zeskanuj kod w Steam Guard': 'Scan with Steam Guard',
+  'Pobieranie plików gry': 'Downloading game files',
+  'Pobieranie pakietu': 'Downloading depot',
+  'Prędkość zapisu': 'Write speed',
+  'Prędkość pobierania': 'Download speed',
+  Pozostało: 'Time left',
+  'Rozmiar plików po rozpakowaniu. Prędkość i czas obliczamy na podstawie zapisu na dysku.':
+    'Uncompressed file size. Speed and remaining time are estimates based on disk writes.',
+  'Szacowany czas do końca': 'Estimated time remaining',
+  'Postęp instalacji': 'Installation progress',
+  'Anuluj pobieranie i zachowaj pobrane pliki': 'Cancel the download and keep existing files',
+  'Kończenie instalacji…': 'Finishing installation…',
+  'Przenoszenie do kosza…': 'Moving to trash…',
+  'Nie udało się otworzyć instalatora Steam.': 'Could not open the Steam installer.',
+  'Instalacja przerwana': 'Installation interrupted',
+  'Anulowano pobieranie.': 'Download cancelled.',
+  'Pobieraj w tle': 'Download in background',
+  'Anulowanie…': 'Cancelling…',
+  'Otwórz Steam na telefonie, wybierz Steam Guard i zeskanuj kod. Potwierdź tylko własne logowanie.':
+    'Open Steam on your phone, select Steam Guard and scan the code. Only approve your own sign-in.',
+  'Logowanie dotyczy tego pobrania. WineRift nie zapisze hasła ani kodu QR.':
+    'Sign in for this download only. WineRift will not save your password or QR code.',
+  Pakiet: 'Depot',
+  'Gra jest zainstalowana': 'Game installed',
+  'Wybierz program uruchamiający w ustawieniach gry.': 'Choose the executable in the game settings.',
+  'Możesz ją uruchomić z biblioteki WineRift.': 'You can now start it from your WineRift library.',
+  'Wybierz sposób instalacji': 'Choose an installation method',
+  'Pobieranie w WineRift. Logowanie kodem QR.': 'Download in WineRift. Sign in with a QR code.',
+  'Zapamiętaj logowanie do pobierania na tym komputerze': 'Remember my download sign-in on this computer',
+  'Logowanie do pobierania zapisane': 'Download sign-in saved',
+  'Zapamiętano logowanie do pobierania gier.': 'Your sign-in is saved for future downloads.',
+  'Zapomnij logowanie': 'Forget sign-in',
+  'Jednorazowy QR. Brak bezpiecznego magazynu sesji.':
+    'One-time QR sign-in. Secure session storage is unavailable.',
+  'Magazyn kluczy jest zablokowany.': 'The system keyring is locked.',
+  'Pobieranie z zapamiętaną sesją Steam.': 'Download with your saved Steam sign-in.',
+  'Logowanie do pobierania gier jest zaszyfrowane na tym komputerze.':
+    'Your game download sign-in is encrypted on this computer.',
+  'Nie udało się zapamiętać logowania. Kolejne pobranie wymaga kodu QR.':
+    'Could not save your sign-in. Your next download will need a QR code.',
+  'Usunięto logowanie do pobierania. Biblioteka pozostaje połączona.':
+    'Download sign-in removed. Your library is still connected.',
+  'Sesja pobierania zostanie zaszyfrowana na tym komputerze. Usuniesz ją w ustawieniach konta Steam.':
+    'Your download session will be encrypted on this computer. You can forget it in Steam account settings.',
+  'Jeśli gra wymaga Steam, włącz „Steam w tle” w ustawieniach gry.':
+    'If the game requires Steam, enable Steam in the background in its game settings.',
+  'Instalacja i aktualizacje w aplikacji Steam.': 'Install and update in the Steam app.',
+  'Nie wykryto klienta Steam.': 'Steam client not detected.',
+  'W Steam wybierzesz dysk i potwierdzisz instalację. Jeśli klient dopiero się uruchamia, poczekaj na zalogowanie.':
+    'Choose a drive and confirm installation in Steam. If the client is starting up, wait until it signs in.',
+  'WineRift sprawdzi pobrane pliki i wznowi instalację.':
+    'WineRift will check the existing files and resume the download.',
+  'Aby wznowić pobieranie, połącz konto z tą grą.': 'To resume, link the account that owns this game.',
+  'Nie wykryto Protona. Przed grą zainstaluj go w ustawieniach WineRift.':
+    'Proton was not detected. Install it in WineRift settings before playing.',
+  'Niektóre gry wymagają klienta Steam przy uruchamianiu.': 'Some games require the Steam client to run.',
+  'Przy pierwszym użyciu WineRift pobierze DepotDownloader z GitHuba.':
+    'On first use WineRift will download DepotDownloader from GitHub.',
+  'Anuluj pobieranie': 'Cancel download',
+  'Usuń pobrane pliki': 'Remove downloaded files',
+  'Spróbuj ponownie': 'Try again',
+  'Przenieś do kosza': 'Move to trash',
+  'Do wyboru': 'Choose at install',
+  'Wybierz program Linux z folderu tej gry.': 'Choose a Linux executable in the game folder.',
+  'WineRift Native uruchomi grę przez Proton.': 'WineRift Native will run this game with Proton.',
+  'Wybierz program…': 'Choose program…',
+  'Gra może wymagać zainstalowanego klienta Steam.': 'This game may require the Steam client.',
+  'Uruchamianie gry w systemie Linux…': 'Starting game on Linux…',
+  'Folder gry przeniesiono do kosza.': 'Game folder moved to trash.',
   'Rozmiar zostanie sprawdzony przed pobieraniem.': 'Size will be checked before downloading.',
   Aktualizuj: 'Update',
   gier: 'games',
@@ -59,7 +148,6 @@ const englishText: Record<string, string> = {
   'WineRift pobierze narzędzie z GitHuba i listę gier ze sklepu. Okładki zapisze na dysku.':
     'WineRift downloads a tool from GitHub and your game list from the store. Covers are saved to disk.',
   Rozłącz: 'Disconnect',
-  'Połącz z': 'Connect to',
   'Łączenie…': 'Connecting\u2026',
   'Zaloguj się w przeglądarce i wklej kod authorizationCode z odpowiedzi Epic.':
     'Sign in in your browser and paste the authorizationCode returned by Epic.',
@@ -144,6 +232,14 @@ const englishText: Record<string, string> = {
   'Sparowanie nie potwierdza, że urządzenie jest teraz włączone.': 'Paired devices may be offline.',
   'Udostępnij przez Sunshine': 'Share via Sunshine',
   'Steam w tle': 'Steam in the background',
+  'Łączenie ze Steam w tle…': 'Connecting to Steam in the background…',
+  'Uruchamianie gry ze Steam w tle…': 'Starting the game with Steam in the background…',
+  'Dla gier wymagających Steam. WineRift użyje działającego klienta lub uruchomi go po cichu. Steam może poprosić o zalogowanie.':
+    'For games that require Steam. WineRift uses the running client or starts it in the background. Steam may ask you to sign in.',
+  'Gra wystartuje z obecnego folderu. Nie trzeba ponownie pobierać jej w Steam.':
+    'The game runs from its current folder. You won’t need to download it again in Steam.',
+  'WineRift uruchomi grę samodzielnie. Jeśli gra prosi o uruchomienie przez Steam, włącz „Steam w tle”.':
+    'WineRift launches the game directly. If the game asks you to launch it from Steam, enable Steam in the background.',
   'Steam obsługuje czas gry, osiągnięcia i chmurę. Może pokazać okno logowania lub aktualizacji.':
     'Steam handles playtime, achievements and cloud saves. Sign-in or update windows may appear.',
   'Sprawdź, czy plik EXE w ustawieniach uruchamiania odpowiada wybranej grze.':
@@ -231,8 +327,8 @@ const englishText: Record<string, string> = {
     'Steam could not verify this sign-in. Please try again.',
   'Gry z dysków • synchronizacja niedostępna': 'Local games • sync unavailable',
   Zainstalowana: 'Installed',
-  ' Połączenie tylko na tę sesję. Brak systemowego magazynu kluczy.':
-    ' Connected for this session only. System keyring unavailable.',
+  'Połączenie tylko na tę sesję. Brak systemowego magazynu kluczy.':
+    'Connected for this session only. System keyring unavailable.',
   'Aby zobaczyć całą bibliotekę, ustaw publiczną widoczność „Szczegółów gier” i odśwież.':
     'To see your full library, set Game details to Public and refresh.',
   Aktualizacja: 'Update',
@@ -248,8 +344,25 @@ const englishText: Record<string, string> = {
   'Wznów pobieranie w kolejce Steam.': 'Resume the download in the Steam queue.',
   'Zaplanowano w Steam': 'Scheduled in Steam',
   'Zainstalowane / wszystkie': 'Installed / total',
+  Sklep: 'Store',
   'Po instalacji': 'Installed size',
+  'Rozmiar poprzedniej instalacji': 'Previous install size',
   'Rozmiar niedostępny': 'Size unavailable',
+  'Szacowany rozmiar gry': 'Estimated game size',
+  'Sprawdź w SteamCMD.net': 'Check on SteamCMD.net',
+  'SteamCMD.net nie podał brakujących danych.': 'SteamCMD.net did not provide the missing sizes.',
+  'Wyślij AppID tej gry do SteamCMD.net, aby sprawdzić rozmiar.':
+    'Send this game’s AppID to SteamCMD.net to check its size.',
+  'Nie udało się ustalić rozmiaru.': 'Could not determine the size.',
+  'Szacunek dla podstawowej gry, bez DLC i plików Protona.':
+    'Base game estimate, excluding DLC and Proton files.',
+  'Aby sprawdzić online, włącz „Metadane Steam” w ustawieniach.':
+    'Enable Steam metadata in Settings to check online.',
+  'Brak rozmiaru pobierania.': 'Download size unavailable.',
+  'Brak danych dla tej wersji.': 'No size data for this version.',
+  'Pełne pobranie': 'Full download',
+  'Może zabraknąć miejsca. Wybierz inny dysk lub zwolnij około':
+    'Space may be tight. Choose another drive or free up about',
   'Do pobrania': 'Download size',
   'Na dysku': 'On disk',
   Pobrano: 'Downloaded',
@@ -271,6 +384,8 @@ const englishText: Record<string, string> = {
   Kolekcje: 'Collections',
   Kolor: 'Color',
   'Konto Steam': 'Steam account',
+  'Konto GOG': 'GOG account',
+  'Konto Epic Games': 'Epic Games account',
   'Konto połączone': 'Account connected',
   Lista: 'List',
   'Logowanie odbywa się w Steam. Serwer WineRift weryfikuje SteamID i przekazuje publiczną listę gier oraz czas gry. Kopię offline włącza opcja pamięci podręcznej.':
@@ -283,6 +398,7 @@ const englishText: Record<string, string> = {
   'Nowa kolekcja': 'New collection',
   'Odinstaluj przez Steam': 'Uninstall via Steam',
   'Ostatnia gra': 'Last played',
+  'Zapisana biblioteka Steam': 'Saved Steam library',
   'Ostatnia synchronizacja': 'Last sync',
   'Ostatnio grane': 'Recently played',
   'Otwórz w Steam': 'Open in Steam',
@@ -296,8 +412,8 @@ const englishText: Record<string, string> = {
   'Rozmiar na dysku': 'Size on disk',
   'Rozmiar okładek': 'Cover size',
   'Rozłącz konto': 'Disconnect',
-  'Rozłączyć konto i usunąć lokalną kopię listy gier Steam?':
-    'Disconnect and delete the local copy of your Steam game list?',
+  'Rozłączyć konto i usunąć lokalną kopię listy gier?':
+    'Disconnect and delete the local copy of your game list?',
   'Sesja wygasła. Połącz konto ponownie.': 'Session expired. Reconnect your account.',
   Siatka: 'Grid',
   'Sprawdź, czy Steam jest zainstalowany i czy wszystkie dyski są podłączone.':
@@ -352,6 +468,10 @@ const englishText: Record<string, string> = {
   'Najkrótszy czas gry': 'Shortest playtime',
   'Najpierw zainstalowane': 'Installed first',
   'Anulowano logowanie.': 'Sign-in cancelled.',
+  'Dostęp tej instalacji do usługi Steam został zablokowany.':
+    'This installation has been blocked from the Steam library service.',
+  'Sprawdź systemowy magazyn kluczy i dostęp do profilu WineRift.':
+    'Check your system keyring and access to the WineRift profile.',
   'Osiągnięto limit zapytań. Spróbuj później.': 'Rate limit reached. Try again later.',
   'Nie udało się otworzyć przeglądarki.': 'Could not open the browser.',
   'Nie udało się połączyć z usługą Steam.': 'Could not connect to the Steam service.',
@@ -438,8 +558,8 @@ const englishText: Record<string, string> = {
   'Grafiki wczytane': 'Artwork loaded',
   'Nie udało się pobrać grafik': 'Failed to load artwork',
   'Metadane Steam': 'Steam metadata',
-  'Łączy tytuł z AppID i zapisuje dopasowanie. Grafiki włącz osobno poniżej.':
-    'Sends the title or AppID to Steam and saves the match. Enable artwork separately.',
+  'Łączy tytuł z AppID w Steam. Na żądanie sprawdza rozmiar gry w SteamCMD.net po AppID. Grafiki włącz osobno poniżej.':
+    'Matches titles with Steam AppIDs. On request, sends a game’s AppID to SteamCMD.net to check its size. Enable artwork separately.',
   'Okładki Steam': 'Steam covers',
   'Automatycznie pobiera okładki po zapisaniu wyboru. Używa AppID lub adresu grafiki Steam.':
     'Automatically downloads covers after saving your choices. Uses the Steam AppID or artwork URL.',
@@ -447,13 +567,15 @@ const englishText: Record<string, string> = {
   'Wysyła AppID do Steam w celu pobrania ogłoszeń wydawcy.':
     'Sends the AppID to Steam to check publisher announcements.',
   'Pamięć podręczna na dysku': 'Disk cache',
-  'Zapisuje grafiki, wiadomości i listę gier połączonego konta Steam. Wyłączenie usuwa kopię listy. Grafiki i wiadomości możesz wyczyścić osobno.':
-    'Stores artwork, news and the linked Steam game list. Turning it off removes the saved list. You can clear artwork and news separately.',
+  'Zapisuje wyniki wyszukiwania, dane gier i sklepów, grafiki i wiadomości Steam oraz odczyty skryptów i stanu ReShade. Wyłączenie usuwa wyniki i kopie list.':
+    'Saves searches, game and store details, Steam artwork and news, launcher hints and ReShade status. Turning it off removes saved results and library copies.',
   'Zapisano ustawienia.': 'Settings saved.',
   'Wyczyszczono pamięć podręczną. Zachowano lokalne okładki i dopasowania gier.':
     'Cache cleared. Local covers and game matches were kept.',
-  'Integracje biblioteki ze Steam i HowLongToBeat są niedostępne w tym wydaniu.':
-    'Steam and HowLongToBeat library integrations are unavailable in this build.',
+  'Konta Steam, GOG i Epic Games połączysz w ustawieniach kont. W tej wersji wyszukiwanie metadanych, okładek i wiadomości Steam oraz czasów HowLongToBeat jest wyłączone.':
+    'Link Steam, GOG and Epic Games in account settings. Steam metadata, cover and news lookups and HowLongToBeat searches are disabled in this build.',
+  'Zapisuje lokalnie listy gier połączonych kont, szczegóły gier i wyniki odczytów z dysku. Wyłączenie usuwa kopie list.':
+    'Stores linked game libraries, game details and disk scan results locally. Turning this off removes saved library copies.',
   'Twoja biblioteka gier Windows na Linuksie': 'Your Windows game library on Linux',
   'Integracje zewnętrzne': 'External services',
   'Komputer łączy się bezpośrednio z poniższymi usługami. Widzą one Twój adres IP. Synchronizacją biblioteki zarządzasz osobno w sekcji „Konto Steam”.':
@@ -495,6 +617,10 @@ const englishText: Record<string, string> = {
   'Sprawdź konfigurację grafiki i wersję środowiska uruchamiania.':
     'Check the graphics settings and runtime version.',
   'Błąd kompilacji shaderów': 'Shader compilation failed',
+  'Gra wymaga kompilatora efektów DirectX 9. Sprawdź bibliotekę d3dcompiler_43.dll w tym środowisku Wine.':
+    'This game requires a DirectX 9 effects compiler. Check d3dcompiler_43.dll in this Wine environment.',
+  'Kompilacja efektów DirectX 9 nie powiodła się. Sprawdź D3DCompiler 43 w zakładce Diagnostyka.':
+    'DirectX 9 effects failed to compile. Check D3DCompiler 43 in Diagnostics.',
   'Sprawdź pliki efektów i ścieżki w zakładce ReShade.': 'Check effect files and paths in the ReShade tab.',
   'Wine nie znalazł biblioteki Visual C++. Sprawdź, czy gra zawiera wymagany pakiet.':
     'Wine could not find a Visual C++ library. Check whether the game includes the required package.',
@@ -569,6 +695,8 @@ const englishText: Record<string, string> = {
   'Sprawdź aktualizacje DXVK': 'Check for DXVK updates',
   'Najnowsze wydanie': 'Latest release',
   'Nie rozpoznano lokalnej wersji.': 'Local version unknown.',
+  Aktualna: 'Up to date',
+  'Poczekaj na zakończenie operacji sklepu.': 'Wait for the store operation to finish.',
   'Brak nowszej wersji.': 'No newer version available.',
   'Dostępna aktualizacja.': 'Update available.',
   'Sprawdź wersje bibliotek i dostępność Winetricks.': 'Check DLL versions and Winetricks availability.',
@@ -1036,9 +1164,7 @@ const englishText: Record<string, string> = {
   'Skrypt uruchamiania': 'Launch script',
   'Katalog instalacji': 'Installation directory',
   Zapisz: 'Save',
-  'URUCHAMIANIE…': 'STARTING…',
   URUCHOMIONO: 'RUNNING',
-  '▶　 GRAJ': '▶　 PLAY',
   'Dodano do ulubionych': 'Added to favorites',
   'W ulubionych': 'In favorites',
   'Dodaj do ulubionych': 'Add to favorites',
@@ -1302,7 +1428,6 @@ const englishText: Record<string, string> = {
   'Ta gra nie używa osobnego skryptu.': 'This game does not use a separate script.',
   'Brak dostępnych danych logu dla tej gry.': 'No log data available for this game.',
   'Usuń grę': 'Remove game',
-  'Połącz ze Steam': 'Link to Steam',
   'Strona Steam': 'Steam page',
   'Domyślne Wine': 'Default Wine',
   'Środowisko uruchamiania': 'Launch environment',
@@ -1350,6 +1475,11 @@ const interfaceText: Partial<Record<Language, Record<string, string>>> = { en: e
 const errorText: Partial<Record<Language, Record<string, string>>> = { en: englishErrors };
 export function tr(text: string): string {
   return interfaceText[readLanguage(localStorage.getItem('wine-library-language'))]?.[text] ?? text;
+}
+
+export function linkAccountLabel(language: Language, store: string) {
+  if (language === 'en') return 'Link to ' + store;
+  return store === 'Steam' ? 'Połącz ze Steam' : 'Połącz z ' + store;
 }
 
 export function libraryCount(language: Language, count: number): string {

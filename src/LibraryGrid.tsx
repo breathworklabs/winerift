@@ -1,4 +1,7 @@
-import { StoreSize } from './catalog/StoreSize';
+import { PlayIcon } from './PlayButton';
+import { StoreSize, StoreOverlay } from './catalog/StoreSize';
+import { compactSteamSize, steamSizeLabel } from './catalog/SteamSize';
+import { useWindowVisible } from './useWindowVisible';
 import { StoreAccount, StoreArt } from './catalog/StoreViews';
 import { useEffect, useRef } from 'react';
 import {
@@ -16,15 +19,16 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Shield,
+  ShoppingBag,
   X,
 } from 'lucide-react';
 import { measuredSeconds } from './catalog/steamTime';
 import { playDuration } from './playStatsData';
 import { GameBadges } from './StreamSharing';
-import type { API } from './desktop';
 import { tr, libraryCount, type Language } from './i18n';
 import { LibrarySortMenu } from './LibrarySortMenu';
-import { GameHover } from './components/GameHover';
+import { GameHover, PreviewTarget } from './components/GameHover';
 import { formatDiskSize } from './StoragePanel';
 import { duration } from './librarySort';
 import type { useArtwork } from './useArtwork';
@@ -34,9 +38,10 @@ import { ActiveFilters, FilterPanel } from './catalog/Filters';
 import { SteamIcon, SteamArt, SteamAccount, steamPrimary } from './catalog/Steam';
 import { SteamDownloads, TransferSummary } from './catalog/SteamTransfer';
 import { VirtualEntries } from './catalog/VirtualEntries';
+import type { RestoreEntry } from './catalog/entryNavigation';
 type Props = Pick<ReturnType<typeof useArtwork>, 'artwork' | 'localCovers'> & {
+  restoreRef: React.RefObject<RestoreEntry | null>;
   catalog: Catalog;
-  api?: API;
   language: Language;
   images: boolean;
   cache: boolean;
@@ -74,16 +79,19 @@ function StateBadge({ entry: g, list }: { entry: Entry; list?: boolean }) {
           ? Check
           : ArrowDownToLine;
   return (
-    <span className={'cat-state ' + (g.playing ? 'playing' : g.state)}>
+    <span
+      className={'cat-state ' + (g.playing ? 'playing' : g.state)}
+      title={!g.playing && g.state === 'update' ? g.versionChange : undefined}
+    >
       <Icon size={12} />
       {text}
     </span>
   );
 }
 export function LibraryGrid({
+  restoreRef,
   catalog,
   language,
-  api,
   addGame,
   pick,
   play,
@@ -95,6 +103,8 @@ export function LibraryGrid({
   const { rows, counts, total, view, change, steam, pageName } = catalog;
   const { mode, page, quick, sort } = view;
   const updatesView = quick === 'updates';
+  const windowVisible = useWindowVisible();
+  const activePreview = useRef<((active: boolean) => void) | null>(null);
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
@@ -113,12 +123,46 @@ export function LibraryGrid({
   }, []);
   function render(entry: Entry) {
     const { game: g, steam: app } = entry;
+    const changeHint = entry.state === 'update' && !entry.playing && entry.versionChange && (
+      <span className="version-change" title={entry.versionChange}>
+        <ArrowUpCircle size={13} aria-hidden="true" />
+        <span>{entry.versionChange}</span>
+      </span>
+    );
     const time = entry.playtimeSeconds === undefined ? '—' : duration(entry.playtimeSeconds);
     const bytes = entry.bytes === undefined ? '—' : formatDiskSize(entry.bytes);
+    const estimate = compactSteamSize(app?.installSizes, 'disk');
+    const estimateLabel = app?.installSizes && steamSizeLabel(app.installSizes);
+    const previous = app?.previousInstall;
+    const previousLabel =
+      previous &&
+      [
+        tr('Rozmiar poprzedniej instalacji'),
+        formatDiskSize(previous.bytes),
+        new Date(previous.checked).toLocaleDateString(language === 'pl' ? 'pl-PL' : 'en-GB'),
+      ].join(' · ');
     const size = entry.product ? (
-      <StoreSize product={entry.product} bytes={entry.bytes} language={language} />
+      <StoreSize
+        active={windowVisible}
+        product={entry.product}
+        bytes={entry.bytes}
+        language={language}
+        saved={catalog.stores.estimates[entry.id]}
+        lookup={catalog.stores.estimate}
+      />
+    ) : estimate && app?.installSizes ? (
+      <span className="store-size steam-size" title={estimateLabel} aria-label={estimateLabel}>
+        <HardDrive size={13} />
+        {estimate}
+      </span>
+    ) : previous ? (
+      <span className="store-size" title={previousLabel} aria-label={previousLabel}>
+        <HardDrive size={13} />≈ {formatDiskSize(previous.bytes)}
+      </span>
     ) : null;
-    const download = app?.transfer?.total ? formatDiskSize(app.transfer.total) : undefined;
+    const download = app?.transfer?.total
+      ? formatDiskSize(app.transfer.total)
+      : compactSteamSize(app?.installSizes, 'download');
     const meta = g ? artwork(g, 'portraitImage') : undefined;
     const main = app
       ? steamPrimary(app)
@@ -145,25 +189,31 @@ export function LibraryGrid({
     const action = (
       <button
         key={main.action}
-        className={'card-primary' + (main.action === 'update' ? ' steam-update-action' : '')}
+        className={
+          'card-primary' +
+          (main.action === 'update'
+            ? ' steam-update-action'
+            : main.action === 'play' && !blocked
+              ? ' action-play'
+              : '')
+        }
         onClick={() => play(entry)}
         disabled={blocked}
         aria-label={label + ' · ' + entry.name}
         title={main.hint}
       >
-        <main.Icon size={15} />
+        {main.action === 'play' ? <PlayIcon size={16} /> : <main.Icon size={15} />}
         {label}
       </button>
     );
     const badges = (
       <GameBadges favorite={entry.favorite} shared={entry.shared} steam={!!entry.steam} language={language} />
     );
+    const SourceIcon = app ? SteamIcon : Gamepad2;
     const source = entry.product ? (
       <b className={'store-mark ' + entry.product.store}>{entry.product.store.toUpperCase()}</b>
-    ) : app ? (
-      <SteamIcon size={mode === 'grid' ? 24 : 18} />
     ) : (
-      <Gamepad2 size={mode === 'grid' ? 18 : 16} />
+      <SourceIcon size={mode === 'grid' ? 18 : 16} />
     );
     const photo = entry.product ? (
       <StoreArt product={entry.product} kind={mode === 'grid' ? 'portrait' : 'header'} />
@@ -171,9 +221,7 @@ export function LibraryGrid({
       <SteamArt game={app} kind={mode === 'list' ? 'header' : 'portrait'} images={images} cache={cache} />
     ) : meta ? (
       <img
-        className={
-          g && localCovers['logo:' + g.id] && !localCovers['poster:' + g.id] ? 'local-logo' : undefined
-        }
+        className={g && localCovers[g.id]?.logo && !localCovers[g.id]?.poster ? 'local-logo' : undefined}
         src={meta}
         alt=""
       />
@@ -191,7 +239,12 @@ export function LibraryGrid({
           data-art={g?.id}
           data-steam={app?.appId}
         >
-          <button onClick={() => pick(entry)} className="line-info" title={entry.name}>
+          <button
+            data-entry-id={entry.id}
+            onClick={() => pick(entry)}
+            className="line-info"
+            title={entry.name}
+          >
             <span className="line-image">{photo}</span>
             <span className="line-title">
               <b>{entry.name}</b>
@@ -199,6 +252,7 @@ export function LibraryGrid({
                 {source}
                 {transfer || (entry.product ? entry.product.store.toUpperCase() : app ? 'Steam' : 'WineRift')}
               </small>
+              {changeHint}
             </span>
             {entry.shared ? (
               <GameBadges favorite={entry.favorite} shared steam={!!app} language={language} small />
@@ -217,6 +271,7 @@ export function LibraryGrid({
     const card = (overlay: React.ReactNode) => (
       <>
         <button
+          data-entry-id={entry.id}
           data-art={g?.id}
           data-steam={app?.appId}
           className={'card' + (entry.favorite ? ' card-favorite' : '')}
@@ -266,46 +321,60 @@ export function LibraryGrid({
                 'WineRift'
               ))}
           </small>
+          {changeHint}
         </button>
         {action}
       </>
     );
     return (
       <div key={entry.id} className={'catalog-tile state-' + entry.state}>
-        {app ? (
-          <div className="game-hover-target">
-            {card(
-              <span className="game-cover-overlay steam-overlay">
-                <span className="game-cover-overlay-row">
-                  <span>Steam</span>
-                  <strong>{time}</strong>
+        <PreviewTarget owner={activePreview}>
+          {(active) =>
+            card(
+              app ? (
+                <span className="game-cover-overlay steam-overlay" aria-hidden={!active}>
+                  <span className="game-cover-overlay-row">
+                    <span>Steam</span>
+                    <strong>{time}</strong>
+                  </span>
+                  {!!app.playSessions?.length && (
+                    <span className="game-cover-overlay-row">
+                      <span>WineRift</span>
+                      <strong>{playDuration(measuredSeconds(app))}</strong>
+                    </span>
+                  )}
+                  {download && (
+                    <span className="game-cover-overlay-row">
+                      <span>{tr('Do pobrania')}</span>
+                      <strong>{download}</strong>
+                    </span>
+                  )}
+                  {estimate && (
+                    <span className="game-cover-overlay-row">
+                      <span>{tr('Po instalacji')}</span>
+                      <strong>{estimate}</strong>
+                    </span>
+                  )}
+                  {entry.bytes !== undefined && (
+                    <span className="game-cover-overlay-row">
+                      <span>{download ? tr('Na dysku') : tr('Rozmiar')}</span>
+                      <strong>{bytes}</strong>
+                    </span>
+                  )}
                 </span>
-                {!!app.playSessions?.length && (
-                  <span className="game-cover-overlay-row">
-                    <span>WineRift</span>
-                    <strong>{playDuration(measuredSeconds(app))}</strong>
-                  </span>
-                )}
-                {download && (
-                  <span className="game-cover-overlay-row">
-                    <span>{tr('Do pobrania')}</span>
-                    <strong>{download}</strong>
-                  </span>
-                )}
-                {entry.bytes !== undefined && (
-                  <span className="game-cover-overlay-row">
-                    <span>{download ? tr('Na dysku') : tr('Rozmiar')}</span>
-                    <strong>{bytes}</strong>
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        ) : (
-          <GameHover game={g} getScriptProfile={api?.getScriptProfile} inspect={api?.reshade.inspect}>
-            {card}
-          </GameHover>
-        )}
+              ) : entry.remote && entry.product ? (
+                <StoreOverlay
+                  active={active}
+                  product={entry.product}
+                  language={language}
+                  saved={catalog.stores.estimates[entry.id]}
+                />
+              ) : (
+                <GameHover game={g} active={active} inspect={catalog.inspectGame} />
+              )
+            )
+          }
+        </PreviewTarget>
       </div>
     );
   }
@@ -325,6 +394,8 @@ export function LibraryGrid({
     !steam.result.offline.length &&
     steam.result.revision >= 0 &&
     !!total;
+  const SourceIcon =
+    page === 'steam' ? SteamIcon : page === 'epic' ? Shield : page === 'gog' ? ShoppingBag : null;
   const isHome = page === 'all';
   const source =
     page === 'gog' || page === 'epic' || page === 'steam' || page === 'wine'
@@ -343,8 +414,8 @@ export function LibraryGrid({
           <div className="rift-label" lang="en">
             {isHome ? 'Open source' : 'WineRift'}
           </div>
-          <h1 className={page === 'steam' ? 'steam-heading' : undefined}>
-            {page === 'steam' && <SteamIcon size={44} />}
+          <h1 className={SourceIcon ? 'source-heading' : undefined}>
+            {SourceIcon && <SourceIcon size={44} aria-hidden="true" />}
             {isHome ? (
               <>
                 Wine<span>Rift</span>
@@ -353,11 +424,23 @@ export function LibraryGrid({
               pageName
             )}
           </h1>
-          <p>
-            {source
-              ? tr('Zainstalowane') + ' ' + source.installed + ' / ' + source.total
-              : libraryCount(language, isHome ? catalog.sources.installed : total)}
-          </p>
+          {isHome ? (
+            <p className="library-counts">
+              <span>
+                {tr('Wszystkie')} <b>{catalog.entries.length}</b>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {tr('Zainstalowane')} <b>{catalog.sources.installed}</b>
+              </span>
+            </p>
+          ) : (
+            <p>
+              {source
+                ? tr('Zainstalowane') + ' ' + source.installed + ' / ' + source.total
+                : libraryCount(language, total)}
+            </p>
+          )}
         </div>
         <div className="library-actions">
           {(page === 'steam' || (updatesView && page === 'all')) && steam.available && (
@@ -383,8 +466,22 @@ export function LibraryGrid({
               placeholder={tr('Szukaj w bibliotece')}
               aria-label={tr('Szukaj w bibliotece')}
               className="sidebar-search"
+              aria-keyshortcuts="Control+f"
               value={view.query}
               onChange={(e) => change({ query: e.target.value })}
+              onKeyDown={(e) => {
+                if (
+                  e.key !== 'ArrowDown' ||
+                  e.nativeEvent.isComposing ||
+                  e.ctrlKey ||
+                  e.metaKey ||
+                  e.altKey ||
+                  e.shiftKey ||
+                  !rows.length
+                )
+                  return;
+                if (restoreRef.current?.({ id: rows[0].id, focus: true })) e.preventDefault();
+              }}
             />
             {view.query ? (
               <button className="cat-icon" title={tr('Wyczyść')} onClick={() => change({ query: '' })}>
@@ -512,6 +609,7 @@ export function LibraryGrid({
           )
         )}
         <VirtualEntries
+          restoreRef={restoreRef}
           rows={rows}
           layout={mode}
           size={view.size}

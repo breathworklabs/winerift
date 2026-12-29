@@ -7,18 +7,19 @@ const vs = 'https://download.visualstudio.microsoft.com/download/pr/3d45ef10-4d7
 function visual(arch, hash) {
   return ['vc_redist.' + arch + '.exe', vs + hash + '/VC_redist.' + arch + '.exe', hash.toLowerCase()];
 }
-const packages = {
-  d3dx9: {
-    name: 'DirectX 9 (D3DX9)',
-    cache: 'directx9',
-    files: [
-      [
-        'directx_Jun2010_redist.exe',
-        'https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe',
-        '053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b',
-      ],
+const directx = {
+  cache: 'directx9',
+  files: [
+    [
+      'directx_Jun2010_redist.exe',
+      'https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe',
+      '053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b',
     ],
-  },
+  ],
+};
+const packages = {
+  d3dx9: { ...directx, name: 'DirectX 9 (D3DX9)' },
+  d3dcompiler_43: { ...directx, name: 'DirectX 9 (D3DCompiler 43)' },
   vcrun2013: {
     name: 'Visual C++ 2013',
     files: [

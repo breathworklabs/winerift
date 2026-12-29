@@ -4,39 +4,34 @@ import {
   AlertTriangle,
   Cast,
   ArrowDownToLine,
-  Check,
-  CloudOff,
   Download,
   ExternalLink,
   FolderOpen,
   FolderPlus,
   Gamepad2,
-  HardDrive,
+  Icon,
+  type IconNode,
   LoaderCircle,
   Play,
   RefreshCw,
   Star,
   Trash2,
-  Unplug,
-  X,
 } from 'lucide-react';
 import { tr } from '../i18n';
+import { AccountPanel } from './AccountPanel';
 import type { Catalog } from './useCatalog';
 import type { Entry, SteamAction, SteamGame } from './types';
 
-// Steam icon by Valve. Source and attribution are in docs/STEAM.md.
-export function SteamIcon({ size = 18 }: { size?: number }) {
-  return (
-    <img
-      className="steam-logo"
-      src="./steam.svg"
-      width={size}
-      height={size}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-    />
-  );
+// A simplified Steam linkage on the same 24-unit grid as the other source icons.
+const steamMark: IconNode = [
+  ['circle', { cx: '12', cy: '12', r: '10', key: 'rim' }],
+  ['circle', { cx: '9', cy: '15', r: '2.4', key: 'joint' }],
+  ['circle', { cx: '15.25', cy: '8.85', r: '2.95', key: 'wheel' }],
+  ['path', { d: 'M2 11.8 7 14m3-1.1 2.6-3.1m-1.5 4.3 3.1-2.5', key: 'arm' }],
+];
+
+export function SteamIcon({ size = 16 }: { size?: number }) {
+  return <Icon iconNode={steamMark} className="steam-logo" size={size} aria-hidden="true" />;
 }
 export function SteamArt({
   game,
@@ -54,10 +49,11 @@ export function SteamArt({
   useEffect(() => {
     const el = host.current!;
     let cancel: (() => void) | undefined;
+    let active = true;
     setImage(null);
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
+        if (!active || !entries.some((e) => e.isIntersecting)) return;
         observer.disconnect();
         cancel = requestSteamArt(game.appId, kind, images, cache, setImage);
       },
@@ -65,6 +61,7 @@ export function SteamArt({
     );
     observer.observe(el);
     return () => {
+      active = false;
       observer.disconnect();
       cancel?.();
     };
@@ -95,6 +92,8 @@ export function steamPrimary(game: SteamGame): {
   if (game.tracking === 'saving') return { action: 'details', label: tr('Zapisywanie…'), Icon: LoaderCircle };
   if (game.playing) return { action: 'details', label: tr('Uruchomiono'), Icon: Gamepad2 };
   if (game.state === 'unavailable') return { action: 'scan', label: tr('Sprawdź ponownie'), Icon: RefreshCw };
+  if (game.native && game.state === 'installing' && game.transfer?.paused)
+    return { action: 'downloads', label: tr('Wznów'), Icon: Download };
   if (game.state === 'installing' || game.state === 'updating')
     return { action: 'downloads', label: tr('Pobieranie'), Icon: Download };
   if (game.state === 'update')
@@ -112,7 +111,6 @@ export function SteamAccount({ catalog, settings = false }: { catalog: Catalog; 
   const { steam } = catalog;
   const { result, busy, account } = steam;
   const { account: state } = result;
-  const [disconnect, setDisconnect] = useState(false);
   if (!steam.available) return null;
   const waiting = busy === 'connect';
   const sync = () => void account(state.id ? 'sync' : 'scan');
@@ -130,110 +128,80 @@ export function SteamAccount({ catalog, settings = false }: { catalog: Catalog; 
           ? tr('Połącz konto, aby zobaczyć również gry do instalacji.')
           : privateGames
             ? tr('Steam nie udostępnia listy gier. Widać tylko instalacje z dysków.')
-            : state.status === 'offline'
-              ? tr('Brak połączenia z usługą Steam.')
-              : tr('Konto połączone');
+            : state.status === 'cached'
+              ? tr('Zapisana biblioteka Steam')
+              : state.status === 'offline'
+                ? tr('Brak połączenia z usługą Steam.')
+                : undefined;
+  const disconnect = () => {
+    clearSteamArt();
+    void account('disconnect');
+  };
   return (
-    <section className={'steam-account' + (settings ? ' settings-panel' : '')} aria-label={tr('Konto Steam')}>
-      <div className="steam-account-row">
-        <span className="account-state">
-          {privateGames || state.status === 'offline' ? (
-            <CloudOff size={21} />
-          ) : state.id ? (
-            <Check size={20} />
-          ) : !settings && !state.configured ? (
-            <HardDrive size={18} />
-          ) : (
-            <SteamIcon size={26} />
-          )}
-        </span>
-        <div className="steam-account-description">
-          {settings && <h2>{tr('Konto Steam')}</h2>}
-          <div role="status">{text}</div>
-          {state.id && (
-            <small>
-              {settings && <>{state.id} · </>}
-              {state.syncedAt
-                ? tr('Ostatnia synchronizacja') +
-                  ' ' +
-                  new Date(state.syncedAt).toLocaleString(catalog.language === 'pl' ? 'pl-PL' : 'en-GB')
-                : ''}
-              {!state.remembered && tr(' Połączenie tylko na tę sesję. Brak systemowego magazynu kluczy.')}
-            </small>
-          )}
-          {privateGames && (
-            <small>
-              {tr('Aby zobaczyć całą bibliotekę, ustaw publiczną widoczność „Szczegółów gier” i odśwież.')}
-            </small>
-          )}
-          {settings && (
-            <small>
-              {tr(
-                'Logowanie odbywa się w Steam. Serwer WineRift weryfikuje SteamID i przekazuje publiczną listę gier oraz czas gry. Kopię offline włącza opcja pamięci podręcznej.'
-              )}
-            </small>
-          )}
+    <AccountPanel
+      key={state.id}
+      service="steam"
+      settings={settings}
+      language={catalog.language}
+      logo={<SteamIcon size={21} />}
+      label={tr('Konto Steam')}
+      name={settings ? state.id : undefined}
+      warning={privateGames || state.status === 'offline' || state.status === 'expired'}
+      busy={!!busy}
+      refreshing={busy === 'scan' || busy === 'sync'}
+      synced={state.syncedAt}
+      sessionOnly={!!state.id && !state.remembered}
+      description={text}
+      onRefresh={!waiting ? sync : undefined}
+      onDisconnect={state.id ? disconnect : undefined}
+      onLink={!state.id || settings || state.status === 'expired' ? signIn : undefined}
+      onCancelLink={waiting ? () => void account('cancel') : undefined}
+      linkDisabledReason={
+        state.configured ? undefined : tr('Synchronizacja konta wymaga skonfigurowanego serwera WineRift.')
+      }
+    >
+      {privateGames && (
+        <div className="account-note account-privacy">
+          <span>
+            {tr('Aby zobaczyć całą bibliotekę, ustaw publiczną widoczność „Szczegółów gier” i odśwież.')}
+          </span>
+          <button
+            className="cat-button"
+            onClick={() =>
+              void window.gameManager
+                ?.openExternalLink('https://steamcommunity.com/my/edit/settings')
+                .catch(() => {})
+            }
+          >
+            {tr('Prywatność Steam')}
+            <ExternalLink size={14} />
+          </button>
         </div>
-        <div className="steam-account-actions">
-          {privateGames && (
-            <button
-              className="cat-button"
-              onClick={() =>
-                void window.gameManager
-                  ?.openExternalLink('https://steamcommunity.com/my/edit/settings')
-                  .catch(() => {})
-              }
-            >
-              {tr('Prywatność Steam')}
-              <ExternalLink size={14} />
-            </button>
-          )}
-          {waiting ? (
-            <button className="cat-button" onClick={() => void account('cancel')}>
-              <X size={15} />
-              {tr('Anuluj')}
-            </button>
-          ) : (
-            <>
-              {(!state.id || settings || state.status === 'expired') && (
-                <button
-                  className="cat-button"
-                  disabled={!!busy || !state.configured}
-                  title={
-                    state.configured
-                      ? undefined
-                      : tr('Synchronizacja konta wymaga skonfigurowanego serwera WineRift.')
-                  }
-                  onClick={signIn}
-                >
-                  <SteamIcon />
-                  {state.id ? tr('Zmień konto') : tr('Połącz ze Steam')}
-                </button>
-              )}
-              <button
-                className="cat-button"
-                disabled={!!busy}
-                onClick={sync}
-                title={tr('Odśwież bibliotekę')}
-                aria-label={tr('Odśwież bibliotekę')}
-              >
-                {busy ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={15} />}
-              </button>
-              {state.id && (
-                <button
-                  className="cat-button"
-                  disabled={!!busy}
-                  onClick={() => setDisconnect(true)}
-                  title={tr('Rozłącz konto')}
-                  aria-label={tr('Rozłącz konto')}
-                >
-                  <Unplug size={15} />
-                </button>
-              )}
-            </>
-          )}
+      )}
+      {settings && (result.downloadLogin === 'saved' || result.downloadLogin === 'locked') && (
+        <div className="account-note account-privacy download-login-settings">
+          <span>
+            {result.downloadLogin === 'saved'
+              ? tr('Logowanie do pobierania gier jest zaszyfrowane na tym komputerze.')
+              : tr('Magazyn kluczy jest zablokowany.')}
+          </span>
+          <button
+            type="button"
+            className="cat-button"
+            disabled={!!busy || !!result.nativeJob}
+            onClick={() => void account('forget-download')}
+          >
+            {tr('Zapomnij logowanie')}
+          </button>
         </div>
-      </div>
+      )}
+      {settings && (
+        <p className="account-note">
+          {tr(
+            'Logowanie odbywa się w Steam. Serwer WineRift weryfikuje SteamID i przekazuje publiczną listę gier oraz czas gry. Kopię offline włącza opcja pamięci podręcznej.'
+          )}
+        </p>
+      )}
       {!!result.offline.length && (
         <p className="catalog-warning">
           <AlertTriangle size={14} />
@@ -245,25 +213,7 @@ export function SteamAccount({ catalog, settings = false }: { catalog: Catalog; 
           {tr('Nie udało się odczytać części manifestów Steam.')} ({result.failed})
         </p>
       )}
-      {disconnect && (
-        <div className="disconnect-confirm">
-          {tr('Rozłączyć konto i usunąć lokalną kopię listy gier Steam?')}
-          <button
-            className="cat-button"
-            onClick={() => {
-              setDisconnect(false);
-              clearSteamArt();
-              void account('disconnect');
-            }}
-          >
-            {tr('Rozłącz konto')}
-          </button>
-          <button className="cat-button" onClick={() => setDisconnect(false)}>
-            {tr('Anuluj')}
-          </button>
-        </div>
-      )}
-    </section>
+    </AccountPanel>
   );
 }
 type SteamProps = { catalog: Catalog; entry: Entry; collect: () => void };
@@ -343,12 +293,15 @@ export function SteamMenu({
         <FolderPlus size={16} />
         {tr('Dodaj do kolekcji')}
       </button>
-      {action !== 'details' && action !== 'update' && (
-        <button role="menuitem" onClick={() => run('details')}>
-          <SteamIcon />
-          {tr('Otwórz w Steam')}
-        </button>
-      )}
+      {!game.native &&
+        catalog.steam.result.clientAvailable !== false &&
+        action !== 'details' &&
+        action !== 'update' && (
+          <button role="menuitem" onClick={() => run('details')}>
+            <SteamIcon />
+            {tr('Otwórz w Steam')}
+          </button>
+        )}
       <button
         role="menuitem"
         onClick={() =>
@@ -369,7 +322,7 @@ export function SteamMenu({
           {!game.playing && !game.tracking && (
             <button role="menuitem" className="remove-game" onClick={() => run('uninstall')}>
               <Trash2 size={16} />
-              {tr('Odinstaluj przez Steam')}
+              {game.native ? tr('Przenieś do kosza') : tr('Odinstaluj przez Steam')}
             </button>
           )}
         </>

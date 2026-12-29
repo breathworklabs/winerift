@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { CatalogHero, catalogStatus } from './CatalogHero';
+import { PlayButton } from '../PlayButton';
 import { PlayStats } from '../PlayStats';
 import { playDuration } from '../playStatsData';
 import type { useSharing } from '../StreamSharing';
@@ -30,6 +32,7 @@ import type { Entry, SteamAction, SteamGame } from './types';
 import { installed } from './model';
 import { SteamIcon, SteamArt, steamPrimary } from './Steam';
 import { SteamTransferBar } from './SteamTransfer';
+import { compactSteamSize, SteamSizeTable } from './SteamSize';
 import { useSteamCompletion } from './useSteamCompletion';
 import { ManualTimes } from './ManualTimes';
 
@@ -77,22 +80,14 @@ type Props = {
 export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, onError, sharing }: Props) {
   const { steam, star, language } = catalog;
   const game = entry.steam!;
+  const estimate = compactSteamSize(game.installSizes, 'disk');
   const local = installed(entry);
   const [config, setConfig] = useState(false);
   const locked = !!steam.queued || !!game.tracking || !!game.playing || game.state === 'updating';
   const availableTabs =
     (local && game.runtime !== 'linux') || tab === 'reshade' ? tabs : tabs.filter((id) => id !== 'reshade');
   const { label, action, Icon, hint } = steamPrimary(game);
-  const status = game.transfer?.paused
-    ? tr('Pobieranie wstrzymane')
-    : {
-        available: tr('Do instalacji'),
-        installed: tr('Zainstalowana'),
-        installing: tr('Instalowanie'),
-        update: tr('Dostępna aktualizacja'),
-        updating: tr('Aktualizowanie'),
-        unavailable: tr('Niedostępna'),
-      }[game.state];
+  const status = game.transfer?.paused ? tr('Pobieranie wstrzymane') : catalogStatus(game.state);
   const runtime =
     game.runtime === 'proton' ? 'Proton' : game.runtime === 'linux' ? tr('Natywne Linux') : 'Steam';
   const run = (value: SteamAction | 'scan') =>
@@ -109,40 +104,35 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
   const date = (ms: number) =>
     new Date(ms).toLocaleDateString(language === 'pl' ? 'pl-PL' : 'en-GB', { dateStyle: 'medium' });
   return (
-    <div className="steam-detail game-view">
-      <div className="steam-detail-hero">
-        <SteamArt game={game} kind="hero" images={prefs.images} cache={prefs.cache} />
-        <div className={'steam-detail-cover state-' + game.state}>
-          <SteamArt game={game} kind="portrait" images={prefs.images} cache={prefs.cache} />
-        </div>
-        <div className="steam-detail-title">
-          <div className="steam-kicker">
-            <SteamIcon size={21} /> Steam
-          </div>
-          <h1>{game.name}</h1>
-          <div className={'steam-detail-state state-' + game.state}>
-            <i aria-hidden="true" />
-            {status}
-            {game.runtime && (
-              <>
-                <span aria-hidden="true">·</span>
-                {runtime}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+    <div className="steam-detail catalog-detail game-view">
+      <CatalogHero
+        name={game.name}
+        state={game.state}
+        status={status}
+        source={
+          <>
+            <SteamIcon size={21} /> {game.native ? 'Steam · WineRift Native' : 'Steam'}
+          </>
+        }
+        runtime={game.runtime && runtime}
+        background={<SteamArt game={game} kind="hero" images={prefs.images} cache={prefs.cache} />}
+        cover={<SteamArt game={game} kind="portrait" images={prefs.images} cache={prefs.cache} />}
+      />
       <div className="game-toolbar steam-stripe">
-        <button
-          key={action}
-          className={'play primary action-' + action}
-          title={hint}
-          disabled={!!steam.queued || !!game.tracking}
-          onClick={() => run(action)}
-        >
-          <Icon size={18} fill={action === 'play' ? 'currentColor' : 'none'} aria-hidden="true" />
-          {label}
-        </button>
+        {action === 'play' ? (
+          <PlayButton title={hint} disabled={!!steam.queued || !!game.tracking} onClick={() => run(action)} />
+        ) : (
+          <button
+            key={action}
+            className={'play primary action-' + action}
+            title={hint}
+            disabled={!!steam.queued || !!game.tracking}
+            onClick={() => run(action)}
+          >
+            <Icon size={18} aria-hidden="true" />
+            {label}
+          </button>
+        )}
         <div className="stat">
           <small>Steam</small>
           <strong title={entry.playtimeSeconds === undefined ? tr('Steam nie podał czasu gry.') : undefined}>
@@ -177,7 +167,7 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
             <Star size={17} fill={entry.favorite ? 'currentColor' : 'none'} />
             <span>{entry.favorite ? tr('Usuń z ulubionych') : tr('Dodaj do ulubionych')}</span>
           </button>
-          {local && api.steamLibrary && game.runtime !== 'linux' && (
+          {local && api.steamLibrary && (game.native || game.runtime !== 'linux') && (
             <button
               className="icon-button steam-settings"
               disabled={locked}
@@ -194,8 +184,8 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
             <button
               className="remove-game"
               aria-haspopup="dialog"
-              title={tr('Odinstaluj przez Steam')}
-              aria-label={tr('Odinstaluj przez Steam')}
+              title={game.native ? tr('Przenieś do kosza') : tr('Odinstaluj przez Steam')}
+              aria-label={game.native ? tr('Przenieś do kosza') : tr('Odinstaluj przez Steam')}
               onClick={() => run('uninstall')}
               disabled={locked}
             >
@@ -291,11 +281,20 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
                     onClick={() => run('folder')}
                   >
                     <FolderOpen className="overview-icon" size={23} aria-hidden="true" />
-                    <small>{tr('Rozmiar według Steam')}</small>
+                    <small>{game.native ? tr('Na dysku') : tr('Rozmiar według Steam')}</small>
                     <strong>
                       {entry.bytes !== undefined ? formatDiskSize(entry.bytes) : tr('Brak danych')}
                     </strong>
                     <span>{tr('Otwórz folder gry')}　↗</span>
+                  </button>
+                ) : game.canNative || game.native ? (
+                  <button className="overview-card" disabled={!!steam.queued} onClick={() => run(action)}>
+                    <Download className="overview-icon" size={23} aria-hidden="true" />
+                    <small>{estimate ? tr('Po instalacji') : tr('Instalacja gry')}</small>
+                    <strong>
+                      {estimate || (game.native ? 'WineRift Native' : tr('Wybierz sposób instalacji'))}
+                    </strong>
+                    <span>{label}　↗</span>
                   </button>
                 ) : (
                   <button className="overview-card" disabled={!!steam.queued} onClick={() => run('details')}>
@@ -309,7 +308,7 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
               {local && game.library && (
                 <div className="overview-about">
                   <div>
-                    <small>{tr('Biblioteka Steam')}</small>
+                    <small>{game.native ? 'WineRift Native' : tr('Biblioteka Steam')}</small>
                     <p>{game.library}</p>
                   </div>
                   {game.lastUpdated && (
@@ -343,13 +342,23 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
                     <HardDrive size={19} />
                     <h2>{tr('Miejsce na dysku')}</h2>
                   </header>
-                  <p>
-                    {game.state === 'unavailable'
-                      ? tr('Brak dostępu do biblioteki')
-                      : game.state === 'installing'
-                        ? tr('Pomiar będzie dostępny po zakończeniu instalacji.')
-                        : tr('Gra nie jest zainstalowana. Steam pokaże wymagane miejsce przed instalacją.')}
-                  </p>
+                  {game.previousInstall && !game.installSizes && (
+                    <p>
+                      {tr('Rozmiar poprzedniej instalacji')} · {date(game.previousInstall.checked)} ·{' '}
+                      <strong>≈ {formatDiskSize(game.previousInstall.bytes)}</strong>
+                    </p>
+                  )}
+                  {game.canNative && (game.state === 'available' || game.transfer?.paused) ? (
+                    <SteamSizeTable game={game} metadata={prefs.metadata} check={steam.checkSize} />
+                  ) : (
+                    <p>
+                      {game.state === 'unavailable'
+                        ? tr('Brak dostępu do biblioteki')
+                        : game.state === 'installing'
+                          ? tr('Pomiar będzie dostępny po zakończeniu instalacji.')
+                          : tr('Gra nie jest zainstalowana. Steam pokaże wymagane miejsce przed instalacją.')}
+                    </p>
+                  )}
                 </section>
               )}
             </>
@@ -403,11 +412,25 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
             <h2>{tr('O GRZE')}</h2>
             <div className="side-fact">
               <span>{tr('Biblioteka')}</span>
-              <strong>Steam</strong>
+              <strong>{game.native ? 'WineRift Native' : 'Steam'}</strong>
             </div>
             <div className="side-fact">
               <span>{tr('Uruchamianie')}</span>
-              <strong>{game.direct ? tr('Bezpośrednio przez Proton') : tr('Steam w tle')}</strong>
+              <strong>
+                {game.native && game.withSteam
+                  ? game.native === 'linux'
+                    ? 'Linux + Steam'
+                    : 'Proton + Steam'
+                  : game.native === 'linux'
+                    ? 'Linux'
+                    : game.native
+                      ? 'Proton'
+                      : game.canNative
+                        ? tr('Do wyboru')
+                        : game.direct
+                          ? tr('Bezpośrednio przez Proton')
+                          : tr('Steam w tle')}
+              </strong>
             </div>
             <div className="side-fact">
               <span>Steam AppID</span>
@@ -415,11 +438,13 @@ export function SteamDetail({ api, prefs, catalog, entry, tab, change, collect, 
             </div>
           </div>
           <h2>{tr('ODNOŚNIKI I ZARZĄDZANIE')}</h2>
-          <button className="side-link" onClick={() => run('details')} disabled={!!steam.queued}>
-            <SteamIcon size={17} />
-            {tr('Otwórz w Steam')}
-            <ChevronRight size={15} />
-          </button>
+          {!game.native && steam.result.clientAvailable !== false && (
+            <button className="side-link" onClick={() => run('details')} disabled={!!steam.queued}>
+              <SteamIcon size={17} />
+              {tr('Otwórz w Steam')}
+              <ChevronRight size={15} />
+            </button>
+          )}
           <button
             className="side-link"
             onClick={() => link('https://store.steampowered.com/app/' + game.appId + '/')}

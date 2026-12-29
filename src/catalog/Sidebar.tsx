@@ -93,7 +93,7 @@ export function CatalogSidebar({
         aria-current={active ? 'page' : undefined}
         onClick={() => go(page)}
       >
-        <Icon size={page === 'steam' ? 20 : 16} />
+        <Icon size={16} />
         {title}
         {typeof count === 'object' ? (
           <span
@@ -114,7 +114,7 @@ export function CatalogSidebar({
   return (
     <>
       <div className="catalog-nav">
-        {item('all', tr('Biblioteka'), Grid3X3, sources.installed)}
+        {item('all', tr('Biblioteka'), Grid3X3, { installed: sources.installed, total: entries.length })}
         {item('favorites', tr('Ulubione'), Star, entries.filter((g) => g.favorite).length)}
         {item('recent', tr('Ostatnio grane'), Clock3)}
         <button
@@ -183,6 +183,7 @@ export function CatalogSidebar({
             return (
               <button
                 key={entry.id}
+                data-entry-id={entry.id}
                 data-art={g?.id}
                 data-steam={entry.steam?.appId}
                 title={entry.name}
@@ -201,7 +202,7 @@ export function CatalogSidebar({
                   <SteamArt game={entry.steam} kind="header" images={images} cache={cache} />
                 ) : g && artwork(g, 'headerImage') ? (
                   <img
-                    className={localCovers['logo:' + g.id] ? 'local-logo' : undefined}
+                    className={localCovers[g.id]?.logo ? 'local-logo' : undefined}
                     src={artwork(g, 'headerImage')}
                     alt=""
                   />

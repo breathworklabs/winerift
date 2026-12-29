@@ -1,4 +1,32 @@
-# WineRift — kontrola przed wydaniem, 20 grudnia 2026
+# WineRift — kontrola przed wydaniem
+
+## Beta.5 · 28 grudnia 2026 · podpisany kandydat lokalny
+
+**Wynik techniczny** — przeszły testy paczek Linux x86-64, aktualizacji, izolacji, synchronizacji i integralności. Publikacja oraz CI w GitHub Actions pozostają osobnym krokiem. Przed dystrybucją trzeba rozstrzygnąć zakres użycia usług GOG i Epic opisany w [przeglądzie integracji](DISTRIBUTION.md).
+
+### Pakiety i aktualizacja
+
+- Podstawą testu była beta.4, DEB 0.1.0-9. Porównano klucz publiczny, podpis i listę sum z wydaniem na GitHubie. Zweryfikowano podpis i SHA-256 lokalnych plików beta.4.
+- `WINERIFT_PREVIEW=1 bash scripts/test-package-files.sh <deb-beta.4> <AppImage-beta.4>` sprawdził aktualizację do DEB 0.1.0-10, usunięcie i purge w oddzielnym katalogu dpkg. APT potwierdził zależności w symulacji na Ubuntu 26.04.1. Sprawdzono też podmianę AppImage i zgodność jego plików aplikacji z DEB.
+- W prywatnej przestrzeni montowań uruchomiono oba formaty kolejno w wersjach beta.4 i beta.5. Dla każdego formatu użyto tego samego testowego profilu po aktualizacji. Aplikacje działały jako zwykły użytkownik w Xvfb z docelowymi profilami AppArmor i bez wyłączania sandboxa. Procesy renderujące miały `Seccomp=2` i `NoNewPrivs=1`. Zachowano sumy przykładowej biblioteki, preferencji i zapisu gry. Usunięto tymczasowe profile AppArmor.
+
+### Kod, sekrety i konta
+
+- W czystej kopii źródeł po `npm ci --ignore-scripts` przeszły ESLint, Prettier, 501 testów z `TEST_FIREJAIL=1`, kompilacja, porównanie informacji licencyjnych i pełny zestaw `npm run test:ui`. Osobny test `bash scripts/test-ui.sh preview` sprawdził interfejs paczki i ograniczenia integracji. Audyt npm aplikacji i serwera nie zwrócił zgłoszeń.
+- Porównano bajt po bajcie 189 plików programu z czystą kompilacją, źródłami i dystrybucją Electron. Osobno sprawdzono pola manifestu, skrypty instalacyjne, licencje i runtime AppImage.
+- W źródłach przeznaczonych do wydania, rozpakowanych paczkach i materiałach wydania nie wykryto dopasowań do lokalnego klucza Steam, lokalnego sekretu usługi oraz sprawdzanych wzorców kluczy prywatnych i tokenów. Porównanie lokalne nie obejmowało odczytu zapieczętowanych sekretów Railway ani całej historii Git.
+- Test logowania potwierdził przekierowanie i powrót Steam przez HTTPS na `steam.breathworklabs.com`. Sprawdzono pobranie, sumy oraz wersje gogdl i Legendary. Moduły z DEB odtworzyły istniejące sesje Steam, GOG i Epic i odświeżyły wszystkie trzy biblioteki online. Identyfikatory gier pozostały zgodne. Nie przeprowadzono nowego logowania od zera ani pobrania i uruchomienia rzeczywistej gry w paczce. Scenariusze instalacji, naprawy i usuwania korzystały z danych testowych.
+
+### Podpis
+
+`WINERIFT_PREVIEW=1 npm run sign:release` podpisał plik `SHA256SUMS` obejmujący sześć artefaktów. W oddzielnym katalogu GPG zweryfikowano podpis kluczem z beta.4 o odcisku `DC7E C085 7509 9572 B87F AC0B DCD9 9C8E AB2D 14B2`. Zmieniona kopia listy sum została odrzucona. Każda zmiana plików objętych podpisem wymaga ponownej weryfikacji i podpisania.
+
+| Plik | SHA-256 |
+|---|---|
+| `wine-game-manager_0.1.0-10_amd64.deb` | `1867d68d1c6d1bc641bfb2d7babff065750e8f8c3690c541d646a22ee0bb702d` |
+| `WineRift-0.1.0-x86_64.AppImage` | `373991333d0852d31199b2f883ff758169d3f10912ed8c5147d23b80a86526fc` |
+
+## Archiwum · 20 grudnia 2026
 
 **Rekomendacja dla dystrybucji publicznej** — pozostać przy wariancie `npm run package:preview`. Blokuje automatyczne zapytania biblioteki do Steam i HowLongToBeat również przy wcześniejszej zgodzie użytkownika. Ustawienia prywatnego profilu pozostają zapisane. Ręcznie otwierane odnośniki, gry i pobieranie środowisk nadal mogą używać sieci. Zakres opisano w [informacji o prywatności](../PRIVACY.md).
 

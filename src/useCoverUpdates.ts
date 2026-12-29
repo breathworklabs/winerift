@@ -1,55 +1,49 @@
-import { useEffect, useState } from 'react';
-import { compareRelease, latestRelease, readNewsCache, saveNewsCache, type SteamNewsItem } from './updates';
+import { useEffect, useMemo, useState } from 'react';
+import { updateChecks } from './catalog/updateChecks';
+import type { API, Game } from './desktop';
+import { useWindowVisible } from './useWindowVisible';
 
-type Entry = { id: string; steam?: { appId: number }; installedVersion?: string; versionSource?: string };
-type Api = {
-  detectGameVersion(id: string): Promise<{ version: string } | null>;
-  getSteamNews(id: number): Promise<SteamNewsItem[]>;
-};
-export function useCoverUpdates(games: Entry[], api: Api | undefined, visible: boolean, persist: boolean) {
-  const [badges, setBadges] = useState<Record<string, string>>({});
+// Keep the memoized catalog stable when news is disabled or the grid is closed.
+const emptyBadges: Record<string, string> = {};
+export function useCoverUpdates(games: Game[], api: API | undefined, inLibrary: boolean, persist: boolean) {
+  const visible = useWindowVisible();
+  const [revision, setRevision] = useState(0);
+  const scan = useMemo(() => api && updateChecks(games, api, persist), [games, api, persist, revision]);
+  const [state, setState] = useState<{ scan: typeof scan; badges: Record<string, string> }>();
+  useEffect(() => setState(undefined), [scan]);
   useEffect(() => {
-    if (!visible || !api) return;
-    let stopped = false;
-    const manager = api;
-    const queue = games.filter((game) => game.steam?.appId);
-    async function worker() {
-      while (!stopped && queue.length) {
-        const game = queue.shift()!;
-        const id = game.steam!.appId;
-        const manual = game.installedVersion && (!game.versionSource || game.versionSource === 'manual');
-        const local = manual
-          ? game.installedVersion
-          : (await manager.detectGameVersion(game.id).catch(() => null))?.version;
-        if (stopped || !local) continue;
-        const cache = persist && readNewsCache(id);
-        function show(items: SteamNewsItem[]) {
-          const release = latestRelease(items);
-          const remote = release?.windowsVersion || release?.publisherVersion;
-          if (!stopped)
-            setBadges((old) => ({
-              ...old,
-              [game.id]: compareRelease(local, remote) === 'newer' ? local + ' → ' + remote : '',
-            }));
-        }
-        if (cache) show(cache.items);
-        if (cache && Date.now() - cache.checked < 6 * 3600000) continue;
-        try {
-          const items = await manager.getSteamNews(id);
-          if (stopped) return;
-          if (persist) saveNewsCache(id, items, Date.now());
-          show(items);
-        } catch {
-          /* Keep the most recent successful response when offline. */
-        }
-      }
-    }
-    setBadges({});
-    void worker();
-    void worker();
+    if (!inLibrary || !visible || !scan) return;
+    const controller = new AbortController();
+    // A page of cached news can finish at once. Rebuild the filtered catalog
+    // at most once per frame, and only when at least one badge changed.
+    let frame = 0;
+    const changes = new Map<string, string>();
+    void scan(controller.signal, (id, badge) => {
+      changes.set(id, badge);
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const batch = [...changes];
+        changes.clear();
+        setState((old) => {
+          const current = old?.scan === scan ? old.badges : emptyBadges;
+          if (batch.every(([key, value]) => (current[key] || '') === value)) return old;
+          const badges = { ...current };
+          for (const [key, value] of batch) {
+            if (value) badges[key] = value;
+            else delete badges[key];
+          }
+          return { scan, badges };
+        });
+      });
+    });
     return () => {
-      stopped = true;
+      controller.abort();
+      cancelAnimationFrame(frame);
     };
-  }, [games, api, visible, persist]);
-  return visible ? badges : {};
+  }, [scan, visible, inLibrary]);
+  return {
+    badges: inLibrary && state && state.scan === scan ? state.badges : emptyBadges,
+    clear: () => setRevision((value) => value + 1),
+  };
 }

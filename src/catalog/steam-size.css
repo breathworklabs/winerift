@@ -1,0 +1,193 @@
+.native-storage {
+  overflow: hidden;
+  background: #0e1d2a;
+  border: 1px solid #344d60;
+  border-radius: 10px;
+}
+.steam-size-numbers {
+  display: grid;
+  grid-template-columns: 1.08fr 1.05fr 1fr;
+  margin: 0;
+  padding: 15px 0;
+  font-variant-numeric: tabular-nums;
+}
+.steam-size-numbers > div {
+  padding-inline: 16px 6px;
+}
+.steam-size-numbers > div + div {
+  border-left: 1px solid #2d4456;
+}
+.steam-size-numbers dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #b4ccdc;
+  font-size: 12px;
+  font-weight: 520;
+  line-height: 17px;
+}
+.steam-size-numbers svg {
+  flex: none;
+  color: #8eb6cb;
+}
+.steam-size-numbers dd {
+  margin: 6px 0 0;
+  color: #f2f7fb;
+  font-weight: 650;
+  font-size: 17px;
+  line-height: 22px;
+}
+.steam-size-numbers > div:first-child :is(dd, svg) {
+  color: var(--aqua);
+}
+.steam-size-numbers .space-warning :is(dd, svg),
+.native-install .steam-size-warning {
+  color: #ffbe86;
+}
+.native-install .steam-size-warning {
+  display: flex;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 0 16px 12px;
+}
+.native-install .steam-size-warning svg {
+  flex: none;
+}
+.native-size-missing,
+.steam-size-lookup {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: #aec7da;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.native-size-missing {
+  padding: 0 16px 11px;
+}
+.steam-size-comparison .steam-size-lookup {
+  margin-top: 10px;
+}
+.steam-size-lookup button {
+  padding: 6px 9px;
+  color: #b4f0ea;
+  background: #183c45;
+  border-radius: 6px;
+  border: 1px solid #416b75;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.steam-size-lookup button:hover:enabled {
+  color: #defff9;
+  background: #224e58;
+}
+.steam-size-lookup button:disabled {
+  cursor: progress;
+}
+.steam-size-comparison table {
+  margin: 12px 0 9px;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #e2eff6;
+  font-variant-numeric: tabular-nums;
+}
+.native-install .steam-size-comparison table {
+  margin-top: 0;
+}
+.steam-size-comparison :is(th, td) {
+  padding: 9px 0;
+  text-align: right;
+  font-weight: 600;
+}
+.steam-size-comparison th:first-child {
+  text-align: left;
+}
+.steam-size-comparison thead th {
+  color: #adc3d5;
+  font-weight: 500;
+  font-size: 12px;
+  padding-top: 0;
+}
+.steam-size-comparison tbody tr {
+  border-top: 1px solid #32495b;
+}
+.steam-size-comparison td:nth-child(2) {
+  color: var(--aqua);
+}
+.steam-size-comparison small {
+  display: block;
+  color: #abc0d0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.catalog-line .steam-size svg {
+  display: none;
+}
+.steam-size {
+  letter-spacing: -0.12px;
+}
+@container tile (max-width: 169px) {
+  .catalog-grid.grid .card .sort-detail:has(.steam-size) {
+    justify-content: flex-start;
+    font-size: 0;
+    gap: 0;
+  }
+  .catalog-grid.grid .card .sort-detail:has(.steam-size) > svg {
+    display: none;
+  }
+}
+@media (max-height: 570px) {
+  .native-install:has(.native-storage) .native-body {
+    padding-block: 10px;
+    gap: 8px;
+  }
+  .native-install:has(.native-storage) :is(header, footer) {
+    padding-block: 8px;
+  }
+  .native-install .native-routes legend {
+    position: absolute;
+    width: max-content;
+    max-width: 100%;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .native-storage .native-target {
+    padding-block: 6px;
+  }
+  .native-storage .steam-size-numbers {
+    padding-block: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .steam-size-numbers {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    padding: 12px 15px;
+  }
+  .steam-size-numbers > div,
+  .steam-size-numbers > div + div {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+  }
+  .steam-size-numbers dd {
+    font-size: 14px;
+    margin: 0;
+  }
+  .steam-size-comparison table {
+    font-size: 12px;
+  }
+}

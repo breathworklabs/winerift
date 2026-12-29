@@ -74,26 +74,18 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.transfer-summary progress,
-.transfer-meter progress {
+.transfer-summary .download-meter,
+.transfer-meter .download-meter {
+  flex-shrink: 1;
   min-width: 20px;
   width: 76px;
-  height: 6px;
-  border: none;
-  border-radius: 6px;
-  overflow: hidden;
-}
-:is(.transfer-summary, .transfer-meter) progress::-webkit-progress-bar {
-  background: #304d64;
-}
-:is(.transfer-summary, .transfer-meter) progress::-webkit-progress-value {
-  background: var(--aqua);
+  height: 7px;
 }
 .steam-transfer {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px var(--steam-gutter);
+  padding: 11px var(--detail-gutter);
   font-size: 13px;
   line-height: 1.45;
   color: #b8cfe4;
@@ -129,8 +121,9 @@
   font-weight: 650;
   gap: 10px;
 }
-.transfer-meter progress {
+.transfer-meter .download-meter {
   width: clamp(66px, 14cqw, 210px);
+  height: 9px;
 }
 @container tile (max-width: 158px) {
   .catalog-tile .steam-update-action svg {

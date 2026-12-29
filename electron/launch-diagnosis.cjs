@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
-const { readTail, earlyLaunchFailure } = require('./diagnostics.cjs');
+const { readTail, earlyLaunchFailure, failedDx9Effects } = require('./diagnostics.cjs');
 
 function signature(g) {
   const values = [
@@ -34,6 +34,7 @@ async function recordExit(session, seconds) {
     exitCode,
     exitSignal,
     launchSignature,
+    compilerFailure: session.compilerFailure || undefined,
     mtime: stat.mtimeMs,
     size: stat.size,
   };
@@ -50,12 +51,19 @@ const libraries = [
   ['vcrun2022', /^(?:vcruntime140(?:_1)?|msvcp140(?:_[12])?|concrt140|vcomp140)\.dll$/i],
   ['vcrun2013', /^(?:msvc[pr]120|vcomp120)\.dll$/i],
   ['d3dx9', /^d3dx9_(?:2[4-9]|3\d|4[0-3])\.dll$/i],
+  ['d3dcompiler_43', /^d3dcompiler_43\.dll$/i],
 ];
 function analyze({ text = '', session, reshade, dxvk, installed = [] }) {
   const items = new Map();
   const add = (key, evidence, source = 'launch') => {
     if (!items.has(key)) items.set(key, { key, evidence: evidence.trim().slice(0, 320), source });
   };
+  if ((session?.compilerFailure || failedDx9Effects(text)) && !installed.includes('d3dcompiler_43'))
+    add(
+      'd3dcompiler_43',
+      'E5017 · fx_2_0 · Failed shader setup.',
+      session?.compilerFailure ? 'Braid · log.txt' : 'launch'
+    );
   for (const line of text.split(/\r?\n/)) {
     if (/^bwrap: /i.test(line)) add('overlay', line);
     const dll = line.match(/err:module:import_dll\s+Library\s+["']?([\w.]+\.dll)["']?\s+.*not found/i)?.[1];
@@ -137,10 +145,10 @@ async function diagnose(game, file, scriptLog) {
         .inspectDxvk(game)
         .catch(() => null);
   }
-  if (wine && game.winePrefix && /import_dll/i.test(text)) {
+  if (wine && game.winePrefix && (session?.compilerFailure || /import_dll|E5017/i.test(text))) {
     const log = path.join(game.winePrefix, 'winetricks.log');
     const history = await fs.lstat(log).catch(() => null);
-    if (history?.isFile() && history.mtimeMs > stat.mtimeMs && (await fs.realpath(log)) === log)
+    if (history?.isFile() && history.mtimeMs > (stat?.mtimeMs ?? 0) && (await fs.realpath(log)) === log)
       installed = (await readTail(log)).split(/\r?\n/).map((s) => s.trim());
   }
   const items = analyze({ text, session, reshade, dxvk, installed });

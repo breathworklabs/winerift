@@ -29,6 +29,12 @@ function suggestions() {
       'DirectX 9 (D3DX9)',
       tr('Wine nie znalazł biblioteki D3DX9. Może być potrzebny pakiet DirectX 9.'),
     ],
+    d3dcompiler_43: [
+      'DirectX 9 (D3DCompiler 43)',
+      tr(
+        'Gra wymaga kompilatora efektów DirectX 9. Sprawdź bibliotekę d3dcompiler_43.dll w tym środowisku Wine.'
+      ),
+    ],
     prefix: [
       tr('Problem z prefixem Wine'),
       tr('Sprawdź ścieżkę prefixu, uprawnienia i wybraną wersję Wine.'),
@@ -171,7 +177,7 @@ export function LaunchDiagnosis({
         </div>
       )}
       {items.slice(0, compact ? 1 : items.length).map(({ key, source, evidence }) => {
-        const dependency = ['vcrun2013', 'vcrun2022', 'd3dx9'].includes(key);
+        const dependency = ['vcrun2013', 'vcrun2022', 'd3dx9', 'd3dcompiler_43'].includes(key);
         return (
           <article key={key}>
             <h3>

@@ -1,0 +1,469 @@
+.cat-dialog.native-install {
+  width: min(550px, 94vw);
+  max-height: 94dvh;
+  border-color: #395367;
+  background: #152332;
+  color: #edf6fa;
+  overflow: auto;
+}
+.native-install > header {
+  padding: 19px 22px;
+  gap: 13px;
+  border-bottom: 1px solid #314557;
+  background: linear-gradient(110deg, #193542, #192938 78%);
+}
+.native-install .native-emblem {
+  color: var(--aqua);
+  background: #1d484d;
+  border: 1px solid #356266;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  flex: none;
+}
+.native-install header div {
+  min-width: 0;
+  flex: 1;
+}
+.native-install header small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.25px;
+  text-transform: uppercase;
+  color: var(--aqua);
+  margin-bottom: 4px;
+}
+.native-install header h2,
+.native-target strong,
+.native-mini strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.native-install .native-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px 23px;
+}
+.native-routes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.native-routes legend,
+.native-platform > span {
+  color: #c1d3e0;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.native-routes legend {
+  padding: 0;
+  margin-bottom: 11px;
+}
+.native-route {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: 14px 15px;
+  border: 1px solid #385064;
+  background: #1c2d3e;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.native-route.chosen {
+  background: #14373f;
+  border-color: #5bd6ce;
+}
+.native-route:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.native-route:hover:has(input:enabled) {
+  border-color: #73b9c1;
+}
+.native-route:has(:focus-visible) {
+  outline: 2px solid var(--aqua);
+  outline-offset: 3px;
+}
+.native-install .native-route input {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--aqua);
+}
+.native-route strong,
+.native-platform > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.native-route strong {
+  font-size: 14px;
+  color: #e0eef6;
+  padding-right: 18px;
+  margin-bottom: 7px;
+}
+.native-route.chosen strong {
+  color: var(--aqua);
+}
+.native-route small,
+.native-mini small {
+  display: block;
+  color: #abc1d2;
+  line-height: 1.42;
+  font-size: 12.5px;
+}
+.native-platform {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.native-platform div {
+  display: inline-flex;
+  padding: 3px;
+  background: #0d1925;
+  border-radius: 9px;
+  border: 1px solid #2e4558;
+}
+.native-platform button {
+  background: transparent;
+  color: #aabed0;
+  font-weight: 600;
+  font-size: 12px;
+  border: none;
+  border-radius: 6px;
+  min-height: 28px;
+  padding: 4px 14px;
+}
+.native-platform button[aria-pressed='true'] {
+  background: #254456;
+  color: #e5fbff;
+}
+.native-platform button:hover:enabled {
+  color: var(--aqua);
+}
+.native-target,
+.native-hint,
+.native-done,
+.native-transfer.with-qr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.native-target {
+  padding: 10px 14px;
+  border-top: 1px solid #304557;
+  background: #142635;
+  color: #93b9cf;
+}
+.native-target div {
+  min-width: 0;
+  flex: 1;
+}
+.native-target strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e1ecf4;
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+.native-install .download-login,
+.native-install .download-login :is(label, span) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #cde2ee;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.native-install .download-login {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.native-install .download-login input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--aqua);
+}
+.native-install .download-login label {
+  cursor: pointer;
+}
+.native-install .download-login svg {
+  color: var(--aqua);
+  flex: none;
+}
+.native-install .download-login .cat-button {
+  min-height: 28px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.native-hint {
+  align-items: flex-start;
+  gap: 9px;
+}
+.native-hint > svg {
+  flex: none;
+  color: #eab96c;
+  margin-top: 2px;
+}
+.native-install .native-hint p {
+  line-height: 1.55;
+  font-size: 12px;
+}
+.native-install .native-hint p:first-child {
+  color: #d4e2ec;
+}
+.native-install .native-error {
+  color: #ffbcac;
+  background: #432a2e;
+  border: 1px solid #78504f;
+  padding: 11px 12px;
+  border-radius: 8px;
+}
+.native-install footer {
+  border-top: 1px solid #2d4254;
+  background: #14212f;
+  padding: 15px 23px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.native-install footer .cat-button {
+  min-height: 37px;
+  padding-inline: 17px;
+}
+.native-install h3 {
+  font-size: 16px;
+  margin: 0;
+  line-height: 1.35;
+}
+.native-install h3 + p,
+.native-transfer p + p {
+  margin-top: 10px;
+  line-height: 1.5;
+}
+.native-done > svg {
+  color: var(--aqua);
+  flex: none;
+}
+.native-transfer {
+  padding: 9px 0;
+}
+.native-transfer.with-qr {
+  gap: 20px;
+}
+.native-qr {
+  background: white;
+  flex: none;
+  width: min(204px, 41vw);
+  height: auto;
+  border-radius: 8px;
+}
+[data-theme='light'] .native-qr {
+  filter: invert(1);
+}
+.native-install footer .native-cancel {
+  margin-right: auto;
+  color: #ffc3bc;
+  background: transparent;
+  border: 1px solid transparent;
+  padding-inline: 8px;
+}
+.native-install footer .native-cancel:hover:enabled {
+  background: #442b35;
+  color: #ffd6ce;
+  border-color: #794651;
+}
+.native-install footer .native-background {
+  border-color: #3c757b;
+  background: #1a414b;
+  color: #b5f9ef;
+}
+.native-install footer .native-background:hover:enabled {
+  background: #235761;
+  border-color: #6ed6cb;
+}
+.native-transfer:not(.with-qr) {
+  padding: 2px 0 4px;
+}
+.native-progress,
+.native-mini-info {
+  font-variant-numeric: tabular-nums;
+}
+.native-progress-heading,
+.native-mini-info > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.native-progress-heading {
+  margin-bottom: 14px;
+  min-height: 35px;
+}
+.native-progress-heading > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.native-progress-heading small {
+  color: #bdd2e3;
+  background: #22374a;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  font-weight: 550;
+}
+.native-progress-heading strong {
+  font-size: 30px;
+  letter-spacing: -1px;
+  font-weight: 660;
+  line-height: 1;
+  color: var(--aqua);
+}
+.native-stats {
+  display: grid;
+  grid-template-columns: 1.45fr 1.16fr 1fr;
+  margin: 20px 0 0;
+}
+.native-stats > div + div {
+  padding-left: 17px;
+  border-left: 1px solid #31475a;
+}
+.native-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #abc1d2;
+  font-size: 12px;
+  line-height: 16px;
+}
+.native-stats dt svg {
+  color: #89b8c8;
+  flex: none;
+}
+.native-stats dd {
+  margin: 6px 0 0;
+  font-weight: 620;
+  font-size: 14px;
+  color: #e8f3f9;
+  line-height: 20px;
+}
+.native-stats dd span {
+  color: #aec5d5;
+  font-weight: 450;
+}
+.native-mini {
+  width: min(355px, calc(100vw - 46px));
+  padding: 14px 15px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #468387;
+  border-radius: 11px;
+  box-shadow: 0 10px 28px #0006;
+  background: linear-gradient(115deg, #173746, #162a39);
+  position: fixed;
+  right: 23px;
+  bottom: 23px;
+  z-index: 99;
+  color: var(--aqua);
+  font-weight: 500;
+  text-align: left;
+}
+.native-mini > svg {
+  flex-shrink: 0;
+}
+.native-mini ~ .steam-notice {
+  bottom: 135px;
+  max-width: calc(100vw - 46px);
+  overflow-wrap: anywhere;
+}
+.native-mini-info {
+  min-width: 0;
+  flex: 1;
+}
+.native-mini-info small {
+  margin-top: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.native-mini-info .download-meter {
+  margin-top: 9px;
+  height: 6px;
+}
+.native-mini strong {
+  font-size: 14px;
+  color: #e6f9fa;
+}
+.native-mini b {
+  font-size: 16px;
+}
+.native-mini:hover {
+  background: #224454;
+}
+@media (max-height: 640px) {
+  .native-install > header,
+  .native-install footer {
+    padding-block: 12px;
+  }
+  .native-install .native-body {
+    padding-block: 14px;
+    gap: 12px;
+  }
+  .native-route {
+    padding-block: 11px;
+  }
+}
+@media (max-width: 500px) {
+  .native-stats {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .native-stats > div,
+  .native-stats > div + div {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    border: none;
+    padding-left: 0;
+  }
+  .native-stats dd {
+    margin-top: 0;
+    text-align: right;
+  }
+  .native-routes {
+    grid-template-columns: 1fr;
+  }
+  .native-transfer.with-qr {
+    flex-direction: column;
+  }
+  .cat-dialog.native-install footer {
+    flex-wrap: wrap;
+  }
+  .native-install .native-body {
+    padding-inline: 16px;
+  }
+}

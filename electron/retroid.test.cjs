@@ -62,8 +62,70 @@ async function fixture(t, bridge) {
   });
   const event = { sender: { send: () => {}, isDestroyed: () => false } };
   const run = (name, arg) => handlers.get('retroid:' + name)(event, 'dave', arg);
-  return { home, run, running, gate, ...library };
+  const installApk = (preview) => handlers.get('retroid:install-apk')(event, preview);
+  return { home, run, installApk, running, gate, ...library };
 }
+
+const android = { model: 'RP6', android: '14', version: '0.1.0-dev', build: 36 };
+const current = { ...android, state: 'current', installedBuild: 36, installedVersion: android.version };
+
+test('a detected Android device without the app can only install the previewed APK', async (t) => {
+  const apk = { ...android, state: 'install', token };
+  let finish;
+  const calls = [];
+  const { run, installApk } = await fixture(t, async (command, id, options) => {
+    calls.push(command);
+    if (command === 'status') return { apk: { ...apk, serial: 'private', path: '/private.apk' } };
+    assert.equal(command, 'install-apk');
+    assert.equal(id, undefined);
+    assert.deepEqual(options, { input: { token } });
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  await assert.rejects(installApk(token), /Odśwież/);
+  const status = await run('status');
+  assert.deepEqual(status, { usb: null, wifi: null, paired: false, issue: null, apk });
+  await assert.rejects(installApk({ token, path: '/bad.apk' }), /Odśwież/);
+  await assert.rejects(installApk('a'.repeat(64)), /Odśwież/);
+  const pending = installApk(token);
+  assert.deepEqual(await run('status'), status);
+  await assert.rejects(installApk(token), /Trwa/);
+  await assert.rejects(run('pair'), /Trwa/);
+  finish({ ...current, token, serial: 'private' });
+  assert.deepEqual(await pending, current);
+  await assert.rejects(installApk(token), /Odśwież/);
+  assert.deepEqual(calls, ['status', 'install-apk']);
+});
+
+test('APK updates require a fresh USB preview and matching installed version, build and model', async (t) => {
+  let apk, result;
+  const { run, installApk } = await fixture(t, async (command) =>
+    command === 'status' ? { wifi: 'RP6', apk } : result
+  );
+  for (apk of [
+    undefined,
+    { ...current, token },
+    { ...current, state: 'update', token },
+    { ...android, state: 'install', token: 'short' },
+    { ...android, state: 'unsupported', token },
+  ]) {
+    assert.equal((await run('status')).apk?.token, undefined);
+    await assert.rejects(installApk(token), /Odśwież/);
+  }
+  apk = { ...current, installedBuild: 35, state: 'update', token };
+  for (const mismatch of [
+    { model: 'other' },
+    { installedBuild: 35 },
+    { installedVersion: 'different' },
+    { state: 'offline' },
+  ]) {
+    result = { ...current, ...mismatch };
+    assert.deepEqual((await run('status')).apk, apk);
+    await assert.rejects(installApk(token), /Nie potwierdzono/);
+    await assert.rejects(installApk(token), /Odśwież/);
+  }
+});
 
 test('Retroid acknowledges only a durable counter, retries after loss, retains history', async (t) => {
   let first = true;

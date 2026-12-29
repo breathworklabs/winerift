@@ -1,10 +1,22 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+let visible = true;
+const visibilityListeners = new Set();
+ipcRenderer.on('ui:visibility', (_event, next) => {
+  visible = next;
+  for (const listener of visibilityListeners) listener(next);
+});
+
 contextBridge.exposeInMainWorld('gameManager', {
+  onWindowVisibility(callback) {
+    visibilityListeners.add(callback);
+    callback(visible);
+    return () => visibilityListeners.delete(callback);
+  },
   stores: {
     list: () => ipcRenderer.invoke('stores:list'),
     account: (store, action, code) => ipcRenderer.invoke('stores:account', store, action, code),
-    info: (id) => ipcRenderer.invoke('stores:info', id),
+    info: (id, refresh) => ipcRenderer.invoke('stores:info', id, refresh === true),
     estimate: (id) => ipcRenderer.invoke('stores:estimate', id),
     command: (id, action, options) => ipcRenderer.invoke('stores:command', id, action, options),
     cover: (id, kind) => ipcRenderer.invoke('stores:cover', id, kind),
@@ -22,7 +34,14 @@ contextBridge.exposeInMainWorld('gameManager', {
           account: (action) => ipcRenderer.invoke('steam-library:account', action),
           cover: (id, kind) => ipcRenderer.invoke('steam-library:cover', id, kind),
           usage: (id, mode) => ipcRenderer.invoke('steam-library:usage', id, mode),
+          estimate: (id) => ipcRenderer.invoke('steam-library:estimate', id),
           action: (id, action) => ipcRenderer.invoke('steam-library:action', id, action),
+          installOptions: (id, pick) => ipcRenderer.invoke('steam-library:native', id, 'options', pick),
+          installNative: (id, platform, remember = false) =>
+            ipcRenderer.invoke('steam-library:native', id, 'start', platform, remember),
+          installStatus: (id) => ipcRenderer.invoke('steam-library:native', id, 'status'),
+          cancelInstall: (id) => ipcRenderer.invoke('steam-library:native', id, 'cancel'),
+          discardInstall: (id) => ipcRenderer.invoke('steam-library:native', id, 'discard'),
           effects: (id, action) => ipcRenderer.invoke('steam-library:effects', id, action),
           launchOptions: (id) => ipcRenderer.invoke('steam-library:launch', id, 'options'),
           chooseProgram: (id) => ipcRenderer.invoke('steam-library:launch', id, 'choose'),
@@ -46,6 +65,7 @@ contextBridge.exposeInMainWorld('gameManager', {
   },
   retroid: {
     status: () => ipcRenderer.invoke('retroid:status'),
+    installApk: (token) => ipcRenderer.invoke('retroid:install-apk', token),
     pair: () => ipcRenderer.invoke('retroid:pair'),
     forget: () => ipcRenderer.invoke('retroid:forget'),
     inspect: (id, transport) => ipcRenderer.invoke('retroid:inspect', id, transport),
@@ -136,7 +156,7 @@ contextBridge.exposeInMainWorld('gameManager', {
     return () => ipcRenderer.removeListener('navigation:mouse', listener);
   },
   getSteamArtwork: (id) => ipcRenderer.invoke('images:artwork', id),
-  localCover: (id, kind) => ipcRenderer.invoke('artwork:local', id, kind),
+  localArtwork: (id) => ipcRenderer.invoke('artwork:local', id),
   cacheSteamImage: (url, kind) => ipcRenderer.invoke('image-cache:steam', url, kind),
   chooseExecutable: () => ipcRenderer.invoke('game:choose-executable'),
   chooseWizardDirectory: () => ipcRenderer.invoke('wizard:choose-directory'),
@@ -159,7 +179,8 @@ contextBridge.exposeInMainWorld('gameManager', {
     change: (action, key) => ipcRenderer.invoke('runtime:change', action, key),
   },
   detectRuntimes: () => ipcRenderer.invoke('wizard:detect-runtimes'),
-  detectGameVersion: (id) => ipcRenderer.invoke('game:detect-version', id),
+  detectGameVersion: (id, refresh) => ipcRenderer.invoke('game:detect-version', id, refresh === true),
+  detectGameVersions: (ids) => ipcRenderer.invoke('game:detect-versions', ids),
   getLibrary: () => ipcRenderer.invoke('library:get'),
   saveLibrary: (library) => ipcRenderer.invoke('library:save', library),
   importLegacyMenu: () => ipcRenderer.invoke('library:import-legacy'),
@@ -172,6 +193,7 @@ contextBridge.exposeInMainWorld('gameManager', {
   launchGame: (game) => ipcRenderer.invoke('game:launch', game),
   setPlaytime: (id, seconds) => ipcRenderer.invoke('game:playtime:set', id, seconds),
   getScriptProfile: (id) => ipcRenderer.invoke('game:script-profile', id),
+  inspectCatalog: (requests) => ipcRenderer.invoke('library:catalog-facts', requests),
   diagnose: (id) => ipcRenderer.invoke('game:diagnose', id),
   getDiagnostics: (id) => ipcRenderer.invoke('game:diagnostics', id),
   forceStop: (id) => ipcRenderer.invoke('game:force-stop', id),

@@ -1,5 +1,8 @@
 // Independent Node service. No Steam Web API key, signing secret or server code ships with Electron.
+const { openid } = require('./openid.cjs');
+const { registry, checkProof, databasePath } = require('./security.cjs');
 const http = require('node:http');
+const { isIP } = require('node:net');
 const { createHmac, timingSafeEqual } = require('node:crypto');
 const endpoint = 'https://steamcommunity.com/openid/login';
 const ns = 'http://specs.openid.net/auth/2.0';
@@ -7,7 +10,7 @@ const ageLimit = 5 * 60 * 1000;
 function fail(status = 400) {
   throw Object.assign(new Error('Request rejected'), { status });
 }
-function principal(params, now) {
+function principal(params, now, callback) {
   const field = (k) => params.get('openid.' + k);
   const signed = field('signed')?.split(',') || [];
   const id = field('claimed_id')?.match(/^https?:\/\/steamcommunity\.com\/openid\/id\/(7656\d{13})$/)?.[1];
@@ -20,7 +23,8 @@ function principal(params, now) {
     field('op_endpoint') !== endpoint ||
     !field('sig') ||
     field('identity') !== field('claimed_id') ||
-    !/^http:\/\/127\.0\.0\.1:\d{4,5}\/openid\/[a-f0-9]{64}$/.test(field('return_to')) ||
+    !callback ||
+    field('return_to') !== callback ||
     !Number.isFinite(time) ||
     Math.abs(now - time) > ageLimit ||
     ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce', 'assoc_handle'].some(
@@ -75,18 +79,63 @@ async function owned(key, id, request) {
   });
   return { visibility: 'public', games };
 }
-function createService({ key, secret, request = fetch, now = Date.now, limit = 100 }) {
+function createService({
+  key,
+  secret,
+  request = fetch,
+  now = Date.now,
+  limit = 60,
+  railway = false,
+  file = ':memory:',
+  origin,
+  domains,
+  blockedKeys,
+  warn,
+}) {
   if (typeof key !== 'string' || !key.trim() || typeof secret !== 'string' || secret.trim().length < 32)
     throw Error('Set STEAM_WEB_API_KEY and a private SESSION_SECRET (32+ characters) on the server');
   const signature = (value) =>
     createHmac('sha256', secret)
       .update('winerift-steam/v1/' + value)
       .digest('base64url');
-  const replay = new Map();
-  let minute = -1,
-    count = 0,
-    day = -1,
-    daily = 0;
+  const guard = registry(file, warn, blockedKeys);
+  const hosts = new Set(
+    domains
+      ?.split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  function proofOrigin(req) {
+    if (!railway || !hosts.size) return origin || 'http://127.0.0.1:' + req.socket.localPort;
+    const host = (req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+    if (!hosts.has(host)) fail(401);
+    return 'https://' + host;
+  }
+  async function verifyAssertion(params, callback, device) {
+    const time = now();
+    const id = principal(params, time, callback);
+    guard.allowed(device, time);
+    const assertion = signature('openid/' + params.get('openid.response_nonce'));
+    if (guard.used(assertion)) {
+      guard.report('openid-replay', time, device);
+      fail(401);
+    }
+    guard.take('verification', 'all', time, 30, device);
+    guard.take('global', 'all', time, limit);
+    await confirm(params, request);
+    const issued = now();
+    principal(params, issued, callback);
+    guard.consume(assertion, issued, 2 * ageLimit + 1000, device);
+    return id;
+  }
+  function issueSession(id, device) {
+    const issued = now(),
+      expires = issued + 90 * 86400000;
+    const binding = guard.register(device, signature('account/' + id), issued, expires);
+    const value = id + '.' + expires;
+    return { id, token: value + '.' + signature('session/' + device + '/' + binding + '/' + value) };
+  }
+  const flow = openid({ now, fail, endpoint, ns, verifyAssertion, issueSession });
   const server = http.createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     const reply = (status, data) => {
       res.writeHead(status, {
@@ -98,60 +147,71 @@ function createService({ key, secret, request = fetch, now = Date.now, limit = 1
     };
     try {
       if (req.method === 'GET' && req.url === '/health') return reply(200, { ok: true });
-      if (req.method !== 'POST' || req.headers.origin) fail(400);
-      if (Math.floor(now() / 60000) !== minute) {
-        minute = Math.floor(now() / 60000);
-        count = 0;
+      const browser = req.method === 'GET' && req.url.startsWith('/openid/');
+      if (browser && flow.result(req, res)) return;
+      if (!browser && (req.method !== 'POST' || req.headers.origin)) fail(400);
+      const login = req.url === '/v1/login/start';
+      const finish = req.url === '/v1/login/poll' || req.url === '/v1/login/cancel';
+      if (!browser && !login && !finish && req.url !== '/v1/games') fail(404);
+      const ip = railway ? req.headers['x-real-ip'] : req.socket.remoteAddress;
+      if (!ip || !isIP(ip)) fail(400);
+      const source = signature('ip/' + ip);
+      const audience = proofOrigin(req);
+      if (browser) return await flow.browser(req, res, audience, source);
+      const chunks = [];
+      let bytes = 0;
+      for await (const chunk of req) {
+        bytes += chunk.length;
+        if (bytes > (finish ? 64 : 0)) fail(413);
+        chunks.push(chunk);
       }
-      if (++count > limit) fail(429);
-      if (req.url === '/v1/session') {
-        if (req.headers['content-type'] !== 'application/x-www-form-urlencoded') fail(400);
-        let bytes = 0;
-        const chunks = [];
-        for await (const chunk of req) {
-          bytes += chunk.length;
-          if (bytes > 12288) fail(413);
-          chunks.push(chunk);
-        }
-        const params = new URLSearchParams(Buffer.concat(chunks).toString());
-        const id = principal(params, now());
-        const nonce = params.get('openid.response_nonce');
-        for (const [n, expires] of replay) if (expires < now()) replay.delete(n);
-        if (replay.has(nonce)) fail(401);
-        await confirm(params, request);
-        if (replay.has(nonce)) fail(401);
-        replay.set(nonce, now() + 2 * ageLimit);
-        const value = id + '.' + (now() + 90 * 86400000);
-        return reply(200, { id, token: value + '.' + signature(value) });
+      const body = Buffer.concat(chunks).toString();
+      const time = now();
+      guard.cleanup(time);
+      guard.take('ip', source, time, 60);
+      if (login) guard.take('login', source, time, 20);
+      const proof = checkProof(req, body, audience, time);
+      const device = proof.key;
+      guard.allowed(device, time);
+      guard.consume(signature('proof/' + device + '/' + proof.nonce), time, 121000, device);
+      if (login) return reply(200, flow.start(audience, device, source));
+      if (finish) {
+        const result = flow.finish(body, audience, device, req.url === '/v1/login/cancel');
+        return reply(result.pending ? 202 : 200, result);
       }
-      if (req.url !== '/v1/games') fail(404);
       const parts = req.headers.authorization?.match(/^Bearer (7656\d{13})\.(\d{13})\.([A-Za-z0-9_-]{43})$/);
-      if (
-        !parts ||
-        Number(parts[2]) <= now() ||
-        !timingSafeEqual(Buffer.from(parts[3]), Buffer.from(signature(parts[1] + '.' + parts[2])))
-      )
-        fail(401);
-      if (Math.floor(now() / 86400000) !== day) {
-        day = Math.floor(now() / 86400000);
-        daily = 0;
-      }
-      if (++daily > 90000) fail(429);
+      if (!parts || Number(parts[2]) <= time) fail(401);
+      const account = signature('account/' + parts[1]);
+      const binding = guard.binding(device, account, time);
+      const expected = signature('session/' + device + '/' + binding + '/' + parts[1] + '.' + parts[2]);
+      if (!timingSafeEqual(Buffer.from(parts[3]), Buffer.from(expected))) fail(401);
+      guard.take('global', 'all', time, limit);
+      guard.refresh(device, account, time);
       return reply(200, await owned(key, parts[1], request));
     } catch (error) {
       // Never log assertions, identities, tokens, request URLs or exception bodies.
-      reply([400, 401, 404, 413, 429, 502, 503].includes(error?.status) ? error.status : 503, {
+      if (!error.status || error.status >= 500) guard.report('service-failure', now());
+      reply([400, 401, 403, 404, 413, 429, 502, 503].includes(error?.status) ? error.status : 503, {
         error: 'unavailable',
       });
     }
   });
+  server.once('close', flow.close);
+  server.once('close', guard.close);
   return server;
 }
 if (require.main === module) {
-  const server = createService({ key: process.env.STEAM_WEB_API_KEY, secret: process.env.SESSION_SECRET });
-  server.listen(
-    Number(process.env.PORT || 8787),
-    process.env.RAILWAY_ENVIRONMENT_ID ? '0.0.0.0' : '127.0.0.1'
-  );
+  const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID);
+  if (railway && !process.env.RAILWAY_PUBLIC_DOMAIN) throw Error('Missing public domain');
+  const server = createService({
+    key: process.env.STEAM_WEB_API_KEY,
+    secret: process.env.SESSION_SECRET,
+    railway,
+    file: databasePath(),
+    blockedKeys: process.env.BLOCKED_INSTALLATIONS,
+    domains: railway ? process.env.STEAM_SERVICE_DOMAINS || process.env.RAILWAY_PUBLIC_DOMAIN : undefined,
+    warn: (event) => console.warn(JSON.stringify(event)),
+  });
+  server.listen(Number(process.env.PORT || 8787), railway ? '0.0.0.0' : '127.0.0.1');
 }
 module.exports = { createService, principal, owned };

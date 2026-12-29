@@ -42,3 +42,6 @@ __pycache__/
 
 # Author review only
 /launch-drafts/
+
+# Local Steam service security data
+/steam-service/steam-security.sqlite*

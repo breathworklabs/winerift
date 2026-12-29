@@ -10,6 +10,7 @@ export type LaunchCheckItem = {
 
 type Props = {
   id: string;
+  onlyErrors?: boolean;
   inspect: (id: string) => Promise<LaunchCheckItem[]>;
   repair: () => Promise<void>;
   running: boolean;
@@ -17,7 +18,15 @@ type Props = {
   onRecheck: () => void;
 };
 
-export function LaunchCheck({ id, inspect, repair, running, revision: checkRevision, onRecheck }: Props) {
+export function LaunchCheck({
+  id,
+  onlyErrors,
+  inspect,
+  repair,
+  running,
+  revision: checkRevision,
+  onRecheck,
+}: Props) {
   const [checks, setChecks] = useState<LaunchCheckItem[]>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,6 +71,7 @@ export function LaunchCheck({ id, inspect, repair, running, revision: checkRevis
       setBusy(false);
     }
   }
+  if (onlyErrors && status !== 'error') return null;
   const StatusIcon = status === 'ok' ? CircleCheck : status === 'error' ? CircleAlert : RefreshCw;
   return (
     <section className="launch-check" data-status={status}>

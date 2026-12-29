@@ -289,8 +289,9 @@ app.once('browser-window-created', (_, win) => {
       await click('.settings-nav');
       await click('.integration-options label:nth-child(3) input');
       await click('.integration-options label:nth-child(4) input');
+      await click('.integration-options label:nth-child(5) input');
       await click('.privacy-actions .updates-button');
-      await wait('window.gameManager.privacy.get().then(p=>p.news && !p.hltb)');
+      await wait('window.gameManager.privacy.get().then(p=>p.news && !p.hltb && p.cache)');
       await entry(104);
       await click(completion);
       assert.equal(await run('!!' + el('#hltb-search-input')), false);
@@ -302,6 +303,13 @@ app.once('browser-window-created', (_, win) => {
       await wait(el('.update-entry'));
       assert.match(await content('.update-entry'), /Latest note/);
       assert.deepEqual(news, ['101']);
+      await click(overview);
+      await click(updates);
+      await wait(el('.update-entry'));
+      assert.deepEqual(news, ['101']);
+      await click('.updates-feed-head .updates-button');
+      await wait(() => news.length === 2);
+      assert.deepEqual(news, ['101', '101']);
       assert.deepEqual(queries, expected);
       assert.deepEqual(unexpected, []);
       assert.equal(fs.readFileSync(path.join(dir, 'library.json'), 'utf8'), data);

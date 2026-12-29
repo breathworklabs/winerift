@@ -174,12 +174,13 @@ async function verifyTarget(game) {
   await canonical(dir);
   return dir;
 }
-async function install({ job, client, report, signal, persist, services, archive }) {
+async function install({ job, client, report, signal, persist, services, archive, inspectGame = inspect }) {
   const { readLibrary, serializeLibrary, writeLibraryUnlocked, app, dialog } = services;
   const { entry, action } = job;
   const existing = (await readLibrary()).games.find((g) => g.id === entry.id);
   if ((action === 'install') === !!existing) fail();
-  const info = await inspect(client, entry);
+  // Confirm the current manifest before touching files, even with cached UI data.
+  const info = await inspectGame(client, entry, signal);
   signal.throwIfAborted();
   if (!existing && !job.profile) {
     job.profile = await prepare(job, app.getPath('home'), await read(archive, null));
@@ -197,9 +198,12 @@ async function install({ job, client, report, signal, persist, services, archive
     dir = await verifyTarget(game);
   const options = game.store;
   if (!validLanguage(options.language)) fail();
-  const space = await fs.statfs(dir);
-  if (action === 'install' && info.disk > space.bavail * space.bsize && !job.started)
-    throw Error('Za mało miejsca na dysku.');
+  if (action === 'install' && !job.started) {
+    const { installSize } = await import('../src/installSize.ts');
+    const required = installSize(info, options.language, options.dlcs ? info.addons : undefined).disk;
+    const space = await fs.statfs(dir);
+    if (required > space.bavail * space.bsize) throw Error('Za mało miejsca na dysku.');
+  }
   if (entry.store === 'epic') {
     const record = (await read(path.join(client.config, 'installed.json'), {}))[entry.key];
     if (record && path.resolve(record.install_path) !== dir) fail();

@@ -94,3 +94,110 @@ test('restricted package ignores saved opt-ins without overwriting them', async 
   }
   assert.deepEqual(integrations(dir).get(), { ...prefs, configured: true });
 });
+
+test('game lookups share in-flight work, persist across restart and keep separate providers and privacy settings', async (t) => {
+  const dir = fixture(t);
+  const policy = integrations(dir);
+  policy.save({ ...policy.get(), cache: true, metadata: true, hltb: true });
+  let calls = 0;
+  const id = ['search', 'example'];
+  const search = async () => {
+    calls++;
+    return [{ appId: 7, name: 'Demo' }];
+  };
+  const [a, b] = await Promise.all([
+    policy.lookup('metadata', id, search),
+    policy.lookup('metadata', id, search),
+  ]);
+  assert.deepEqual(a, b);
+  const again = integrations(dir);
+  assert.deepEqual(await again.lookup('metadata', id, search), a);
+  assert.equal(calls, 1);
+  const root = path.join(dir, 'metadata-cache');
+  const [entry] = fs.readdirSync(root);
+  assert.match(entry, /^[a-f0-9]{64}\.json$/);
+  assert.equal(fs.statSync(path.join(root, entry)).mode & 0o777, 0o600);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, entry), 'utf8'), /example/);
+  assert.deepEqual(await again.lookup('hltb', id, async () => []), []);
+  assert.deepEqual(await integrations(dir).lookup('hltb', id, search), []);
+  again.save({ ...again.get(), metadata: false });
+  await assert.rejects(again.lookup('metadata', id, search), /disabled/);
+  await again.clear();
+  assert.ok(!fs.existsSync(root));
+  await again.lookup('hltb', id, search);
+  assert.equal(calls, 2);
+  again.save({ ...again.get(), cache: false });
+  await again.clearLookups();
+  await again.lookup('hltb', id, search);
+  assert.equal(calls, 3);
+  assert.ok(!fs.existsSync(root));
+});
+test('failed, cancelled, damaged and expired data never suppress a subsequent lookup', async (t) => {
+  const dir = fixture(t),
+    policy = integrations(dir);
+  policy.save({ ...policy.get(), cache: true, metadata: true });
+  const root = path.join(dir, 'metadata-cache');
+  const lookup = (fn) => policy.lookup('metadata', ['details', 12], fn);
+  await assert.rejects(
+    lookup(async () => {
+      throw Error('offline');
+    }),
+    /offline/
+  );
+  assert.equal(await lookup(async () => null), null);
+  assert.ok(!fs.existsSync(root));
+  let calls = 0;
+  const read = async () => ({ appId: 12, name: 'match ' + ++calls });
+  await lookup(read);
+  const file = path.join(root, fs.readdirSync(root)[0]);
+  const older = (days) => JSON.stringify({ checked: Date.now() - days * 86400000, value: [] });
+  for (const bad of [
+    '{',
+    older(2),
+    older(-1),
+    JSON.stringify({ checked: Date.now(), value: { appId: 888, name: 'wrong entry' } }),
+  ]) {
+    fs.writeFileSync(file, bad);
+    assert.match((await lookup(read)).name, /match/);
+  }
+  assert.equal(calls, 5);
+  const { promise, resolve } = Promise.withResolvers();
+  await policy.clear();
+  const started = Promise.withResolvers();
+  const op = lookup(async () => {
+    started.resolve();
+    return promise;
+  });
+  await started.promise;
+  const clearing = policy.clear();
+  resolve({ appId: 12, name: 'aborted' });
+  await assert.rejects(op, { name: 'AbortError' });
+  await clearing;
+  assert.ok(!fs.existsSync(root));
+});
+
+test('preview links accounts but saves only cache consent and preserves source preferences', async (t) => {
+  const dir = fixture(t);
+  const prefs = { metadata: true, images: true, news: true, hltb: true, cache: true };
+  const source = integrations(dir).save(prefs);
+  const preview = () => integrations(dir, () => assert.fail('unexpected network'), 0, true, true);
+  const policy = preview();
+  assert.equal(policy.accountsEnabled, true);
+  assert.equal(policy.get().cache, false);
+  assert.throws(() => policy.save(prefs), /disabled/);
+  policy.save({ ...policy.get(), cache: true, restricted: false, accountsEnabled: false });
+  const next = preview();
+  assert.equal(next.get().cache, true);
+  assert.equal(next.get().restricted, true);
+  for (const key of ['images', 'metadata', 'news', 'hltb']) {
+    assert.equal(next.get()[key], false);
+    await assert.rejects(
+      next.run(key, 'demo', () => assert.fail()),
+      /disabled/
+    );
+  }
+  next.save({ ...next.get(), cache: false });
+  assert.equal(preview().get().cache, false);
+  assert.deepEqual(integrations(dir).get(), source);
+  assert.equal(integrations(dir, undefined, 0, true).accountsEnabled, false);
+});

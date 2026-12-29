@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Game } from './desktop';
 import type { Connection, Presence, Transport } from './RetroidConnection';
+import type { Apk } from './AndroidPackage';
 import { localizeError, type Language } from './i18n';
 import { playDuration } from './playStatsData';
 import './retroid.css';
@@ -61,6 +62,7 @@ function fullCopyBytes(device: Device, volume: Volume) {
 
 export interface RetroidApi {
   status(): Promise<Presence>;
+  installApk(token: string): Promise<Apk>;
   pair(): Promise<void>;
   forget(): Promise<void>;
   inspect(id: string, transport: Transport): Promise<Device>;
@@ -97,6 +99,7 @@ export function RetroidButton({
   return (
     <button
       className="retroid-open"
+      aria-label="Android"
       disabled={running}
       aria-haspopup="dialog"
       title={
@@ -110,7 +113,7 @@ export function RetroidButton({
       onClick={onOpen}
     >
       <Gamepad2 size={16} aria-hidden="true" />
-      Android
+      <span>Android</span>
     </button>
   );
 }
@@ -399,12 +402,21 @@ export function RetroidPanel({
           <div className="retroid-usb-guide" role="status">
             <Usb size={23} aria-hidden="true" />
             <div>
-              <strong>{label('Podłącz urządzenie przez USB', 'Connect your device via USB')}</strong>
+              <strong>
+                {presence.apk?.state === 'install'
+                  ? label('Zainstaluj WineRift na Androidzie', 'Install WineRift on Android')
+                  : label('Podłącz urządzenie przez USB', 'Connect your device via USB')}
+              </strong>
               <p>
-                {label(
-                  'Odblokuj konsolę, włącz debugowanie USB i zaakceptuj połączenie z komputerem. Po wykryciu konsoli wybierzesz miejsce na grę.',
-                  'Unlock the console, enable USB debugging and authorize this PC. Once connected, choose where to copy the game.'
-                )}
+                {presence.apk?.state === 'install'
+                  ? label(
+                      'Zamknij to okno, kliknij nazwę urządzenia na górnym pasku i wybierz „Zainstaluj APK”.',
+                      'Close this window, click the device name in the top bar and choose “Install APK”.'
+                    )
+                  : label(
+                      'Odblokuj konsolę, włącz debugowanie USB i zaakceptuj połączenie z komputerem. Stan aplikacji sprawdzisz na górnym pasku w sekcji Android.',
+                      'Unlock the console, enable USB debugging and authorize this PC. Check the app status under Android in the top bar.'
+                    )}
               </p>
               {presence.wifi && (
                 <small>

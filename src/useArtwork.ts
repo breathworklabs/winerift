@@ -1,5 +1,6 @@
-import type { Game, API } from './desktop';
-import { useEffect, useState, useRef } from 'react';
+import type { Game, API, LocalArtwork } from './desktop';
+import { useEffect, useMemo, useState } from 'react';
+import { artworkQueue, libraryArtwork, localArtworkQueue } from './catalog/libraryArtwork';
 import type { Preferences } from './Integrations';
 import { tr } from './i18n';
 export function useArtwork(
@@ -9,9 +10,9 @@ export function useArtwork(
   selected: string | undefined,
   layout: string
 ) {
-  const [localCovers, setLocalCovers] = useState<Record<string, string>>({});
+  const [localCovers, setLocalCovers] = useState<Record<string, LocalArtwork>>({});
   const [cachedImages, setCachedImages] = useState<Record<string, string>>({});
-  const [visible, setVisible] = useState<string[]>([]);
+  const [visible, setVisible] = useState({ portraits: new Set<string>(), headers: new Set<string>() });
   useEffect(() => {
     // Both lists follow DOM order. Locate the first visible row by its top
     // edge so a jump to the end doesn't measure every preceding cover.
@@ -19,8 +20,9 @@ export function useArtwork(
     let timer: number | undefined;
     function update() {
       timer = undefined;
-      const visible = new Set<string>();
+      const next = { portraits: new Set<string>(), headers: new Set<string>() };
       for (const root of lists) {
+        const target = root.classList.contains('game-list') ? next.headers : next.portraits;
         const items = root.querySelectorAll<HTMLElement>('[data-art]');
         const bounds = root.getBoundingClientRect();
         let lo = 0,
@@ -38,11 +40,13 @@ export function useArtwork(
         for (let i = lo; i < items.length; i++) {
           const rect = items[i].getBoundingClientRect();
           if (rect.top > bounds.bottom + 180) break;
-          if (rect.bottom >= bounds.top - 180) visible.add(items[i].dataset.art!);
+          if (rect.bottom >= bounds.top - 180) target.add(items[i].dataset.art!);
         }
       }
-      const ids = [...visible];
-      setVisible((old) => (old.length === ids.length && old.every((v, i) => v === ids[i]) ? old : ids));
+      const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((id) => b.has(id));
+      setVisible((old) =>
+        same(next.portraits, old.portraits) && same(next.headers, old.headers) ? old : next
+      );
     }
     const schedule = () => {
       if (timer === undefined) timer = window.setTimeout(update, 60);
@@ -61,138 +65,74 @@ export function useArtwork(
       for (const root of lists) root.removeEventListener('scroll', schedule);
     };
   }, [layout, selected]);
-  const wanted = new Set(visible);
-  if (selected) wanted.add(selected);
-  const ids = JSON.stringify(games.filter((g) => wanted.has(g.id)).map((g) => g.id));
-  const requested = useRef(new Set<string>());
-  // Keep nearby artwork plus a small recent working set, releasing data URLs on eviction.
-  const pending = useRef<string[]>([]);
-  const workers = useRef(0);
-  useEffect(() => {
-    if (!api?.localCover) return;
-    const next = JSON.parse(ids) as string[];
-    const visibleIds = new Set(next);
-    const expired = [...requested.current].filter((id) => !visibleIds.has(id)).slice(0, -16);
-    for (const id of expired) requested.current.delete(id);
-    if (expired.length)
-      setLocalCovers((old) => {
-        const copy = { ...old };
-        for (const id of expired) {
-          delete copy[id];
-          delete copy['logo:' + id];
-          delete copy['poster:' + id];
-        }
-        return copy;
-      });
-    pending.current = next.filter((id) => !requested.current.has(id));
-    const queue = pending.current;
-    async function work() {
-      workers.current++;
-      try {
-        while (pending.current.length) {
-          const id = pending.current.shift()!;
-          if (requested.current.has(id)) continue;
-          requested.current.add(id);
-          const local: Record<string, string> = {};
-          for (const kind of ['logo', 'poster', undefined] as const) {
-            const value = await api!.localCover(id, kind).catch(() => null);
-            if (value) local[kind ? kind + ':' + id : id] = value;
-          }
-          if (requested.current.has(id) && Object.keys(local).length)
-            setLocalCovers((old) => ({ ...old, ...local }));
-        }
-      } finally {
-        workers.current--;
-      }
-    }
-    while (workers.current < 4 && queue.length) void work();
-    return () => {
-      pending.current = [];
-    };
-  }, [api, ids]);
+  const wanted = useMemo(() => {
+    const ids = new Set([...visible.portraits, ...visible.headers]);
+    if (selected) ids.add(selected);
+    return ids;
+  }, [visible, selected]);
+  const localQueue = useMemo(() => api && localArtworkQueue(api.localArtwork, setLocalCovers), [api]);
+  const localIds = useMemo(() => {
+    const ids = games.filter((g) => !g.store && wanted.has(g.id)).map((g) => g.id);
+    if (selected && ids.includes(selected)) return [selected, ...ids.filter((id) => id !== selected)];
+    return ids;
+  }, [games, wanted, selected]);
+  useEffect(() => () => localQueue?.clear(), [localQueue]);
+  useEffect(() => localQueue?.update(localIds), [localQueue, localIds]);
+
   function artwork(game: Game, kind: 'portraitImage' | 'headerImage' | 'heroImage') {
-    if (kind === 'portraitImage' && localCovers['poster:' + game.id]) return localCovers['poster:' + game.id];
-    if (kind !== 'heroImage' && localCovers['logo:' + game.id]) return localCovers['logo:' + game.id];
+    const local = localCovers[game.id];
+    if (kind === 'portraitImage' && local?.poster) return local.poster;
+    if (kind !== 'heroImage' && local?.logo) return local.logo;
     const url = game.steam?.[kind];
-    return localCovers[game.id] || (prefs.images && url ? cachedImages[url] : undefined);
+    return local?.cover || (prefs.images && url ? cachedImages[url] : undefined);
   }
-  const imageJobs = (prefs.images ? games.filter((g) => wanted.has(g.id)) : []).flatMap((game) =>
-    game.steam
-      ? (
-          [
-            ['header', game.steam.headerImage],
-            ['portrait', game.steam.portraitImage],
-            ['hero', game.steam.heroImage],
-          ] as const
-        ).filter((entry): entry is readonly ['header' | 'portrait' | 'hero', string] => Boolean(entry[1]))
-      : []
+  const imageKey = useMemo(
+    () => JSON.stringify(prefs.images ? libraryArtwork(games, visible, selected, localCovers) : []),
+    [prefs.images, games, visible, selected, localCovers]
   );
-  const imageKey = JSON.stringify(
-    imageJobs.sort(([a], [b]) => Number(b === 'portrait') - Number(a === 'portrait'))
-  );
+  const missingArt = useMemo(() => {
+    if (!prefs.images) return '[]';
+    const ids = new Set<number>();
+    for (const { id, steam, store } of games) {
+      if (store || !steam?.appId || steam.portraitImage || !Object.hasOwn(localCovers, id)) continue;
+      const { cover, logo, poster } = localCovers[id];
+      if (cover) continue;
+      // Enabling artwork in Settings also repairs the missing URL for games
+      // visible in the sidebar. The image itself waits for a visible card.
+      if ((!logo && !poster && wanted.has(id)) || (id === selected && !steam.heroImage)) ids.add(steam.appId);
+    }
+    return JSON.stringify([...ids]);
+  }, [prefs.images, games, wanted, selected, localCovers]);
   const [artStatus, setArtStatus] = useState('');
-  const loadedArt = useRef(new Set<string>());
+  const queue = useMemo(
+    () =>
+      api &&
+      artworkQueue(api.cacheSteamImage, setCachedImages, (total, done, failed) => {
+        setArtStatus(
+          done < total
+            ? tr('Pobieranie grafik…') + ' ' + done + ' / ' + total
+            : failed
+              ? tr('Nie udało się pobrać grafik') + ' (' + failed + ')'
+              : tr('Grafiki wczytane')
+        );
+      }),
+    [api]
+  );
   useEffect(() => {
-    if (!api) return;
-    loadedArt.current.clear();
-    if (!prefs.images) {
-      setCachedImages({});
-      setArtStatus('');
-    }
-  }, [prefs.images, prefs.cache]);
+    setCachedImages({});
+    setArtStatus('');
+    return () => queue?.clear();
+  }, [queue, prefs.images, prefs.cache]);
   useEffect(() => {
-    if (!api || !prefs.images) return;
-    let cancelled = false;
-    const queue = JSON.parse(imageKey) as Array<['header' | 'portrait' | 'hero', string]>;
-    const activeUrls = new Set(queue.map(([, url]) => url));
-    const expired = [...loadedArt.current].filter((url) => !activeUrls.has(url)).slice(0, -24);
-    for (const url of expired) loadedArt.current.delete(url);
-    if (expired.length)
-      setCachedImages((old) => {
-        const copy = { ...old };
-        for (const url of expired) delete copy[url];
-        return copy;
-      });
-    const jobs = queue.filter(([, url]) => !loadedArt.current.has(url));
-    let index = 0,
-      done = 0,
-      failed = 0;
-    function report() {
-      setArtStatus(
-        done < jobs.length
-          ? tr('Pobieranie grafik…') + ' ' + done + ' / ' + jobs.length
-          : failed
-            ? tr('Nie udało się pobrać grafik') + ' (' + failed + ')'
-            : tr('Grafiki wczytane')
-      );
-    }
-    async function worker() {
-      while (!cancelled && index < jobs.length) {
-        const [kind, url] = jobs[index++];
-        try {
-          const local = await api!.cacheSteamImage(url, kind);
-          if (cancelled) return;
-          loadedArt.current.add(url);
-          setCachedImages((current) => (current[url] === local ? current : { ...current, [url]: local }));
-        } catch {
-          failed++;
-        }
-        done++;
-        if (!cancelled) report();
-      }
-    }
-    if (queue.length) report();
-    else setArtStatus('');
-    void Promise.all(Array.from({ length: Math.min(4, jobs.length) }, () => worker()));
-    return () => {
-      cancelled = true;
-    };
-  }, [imageKey, prefs]);
+    if (!queue || !prefs.images) return;
+    queue.update(JSON.parse(imageKey));
+    if (imageKey === '[]') setArtStatus('');
+  }, [queue, imageKey, prefs.images, prefs.cache]);
 
   function clearArt() {
-    loadedArt.current.clear();
+    queue?.clear();
     setArtStatus('');
     setCachedImages({});
   }
-  return { artwork, localCovers, artStatus, clearArt, wanted };
+  return { artwork, localCovers, artStatus, clearArt, missingArt };
 }

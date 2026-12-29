@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchSteamNews } from './updates.ts';
+import { fetchSteamNews, needsRefresh } from './updates.ts';
 test('Steam news keeps official HTTPS links and rejects external destinations', async () => {
   const old = globalThis.fetch;
   try {
@@ -115,4 +115,13 @@ test('Dawn of War IV numbered hotfixes are distinct from patch numbers and beta 
   assert.equal(publisherRelease(2272360, 'Warhammer 40,000: Dawn of War IV – Patch 1', ''), undefined);
   assert.equal(publisherRelease(12, title, ''), undefined);
   assert.equal(compareRelease('4.1.1.7398727', '4.1.1.7398728'), 'newer');
+});
+
+test('skip automatic remote checks only for recent successful snapshots', () => {
+  const now = 1800000000000;
+  const age = 6 * 3600000;
+  for (const checked of [undefined, NaN, 0, now + 1, now - age])
+    assert.equal(needsRefresh(checked, now), true);
+  assert.equal(needsRefresh(now - age + 1, now), false);
+  assert.equal(needsRefresh(now, now), false);
 });

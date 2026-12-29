@@ -1,0 +1,276 @@
+.account-panel {
+  container: account / inline-size;
+  color: #e5eff7;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.catalog-view > .account-panel {
+  padding: 2px var(--gutter) 15px;
+  background: #101820;
+}
+.account-row,
+.account-profile,
+.account-heading,
+.account-actions,
+.disconnect-confirm {
+  display: flex;
+  align-items: center;
+}
+.account-row,
+.disconnect-confirm {
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-profile {
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+}
+.account-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  color: #9bf3ea;
+  font-weight: 750;
+  font-size: 17px;
+  text-transform: uppercase;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #215159, #193347 85%);
+  border: 1px solid #39717a;
+}
+.settings-panel .account-avatar,
+.account-panel[data-status='local'] .account-avatar {
+  border-radius: 11px;
+}
+.account-panel[data-status='local'] .account-avatar {
+  background: #1e3040;
+  border-color: #354c60;
+  color: #a8c4d8;
+}
+.account-panel:not([data-status='local']) .account-avatar::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #5ce4b0;
+  border: 2px solid #101820;
+}
+.settings-panel.account-panel .account-avatar::after {
+  border-color: #1a2936;
+}
+.account-panel[data-status='warning'] .account-avatar::after {
+  background: #ffbe74;
+}
+.account-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-heading {
+  gap: 9px;
+  margin-bottom: 2px;
+}
+.account-panel .account-heading h2 {
+  margin: 0;
+  color: #f0f7ff;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.account-heading h2,
+.account-id {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.settings-panel .account-heading h2 {
+  flex: none;
+}
+.settings-panel .account-heading {
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.account-id {
+  color: #c0d3e2;
+  font-weight: 550;
+  padding-left: 9px;
+  border-left: 1px solid #496071;
+  line-height: 1.25;
+}
+.account-session {
+  flex: none;
+  font-size: 10.5px;
+  line-height: 1.6;
+  font-weight: 550;
+  padding: 0 7px;
+  color: #c0d4e3;
+  border-radius: 6px;
+  background: #86afcf21;
+}
+.account-sync,
+.account-description,
+.account-panel .account-note {
+  color: #a3b9ca;
+  font-size: 12px;
+}
+.account-sync {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.account-sync svg {
+  margin-right: 1px;
+  color: #83acbf;
+}
+.account-panel[data-status='warning'] .account-description {
+  color: #ffcb8d;
+}
+.account-actions {
+  gap: 7px;
+}
+.account-panel .cat-button {
+  min-height: 35px;
+  padding: 0 12px;
+  font-size: 12px;
+  gap: 7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-panel .spin {
+    animation: status-spin 1s linear infinite;
+  }
+  .account-panel .cat-button {
+    transition:
+      background 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+}
+.account-panel .account-refresh,
+.account-panel .account-connect {
+  border: 1px solid #356364;
+  background: #193c41;
+  color: #89ece2;
+}
+.account-panel .account-link {
+  min-width: 170px;
+}
+.account-panel .account-refresh:hover:enabled,
+.account-panel .account-connect:hover:enabled {
+  background: #225056;
+  border-color: #61ada9;
+  color: #bcfff6;
+}
+.account-panel .account-disconnect {
+  color: #adc2d3;
+  border-color: transparent;
+  background: transparent;
+}
+.account-panel .account-disconnect:hover:enabled,
+.account-panel .account-disconnect[aria-expanded='true'],
+.account-panel .danger:hover:enabled {
+  background: #462f38;
+  border-color: #764553;
+  color: #ffbfbb;
+}
+.account-panel .account-note,
+.account-panel form,
+.account-panel .disconnect-confirm,
+.account-panel [role='alert'] {
+  margin: 13px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.account-panel form p {
+  margin: 0 0 5px;
+  font-size: 13px;
+}
+.account-panel form input {
+  min-height: 36px;
+}
+.account-panel .disconnect-confirm {
+  flex-wrap: wrap;
+}
+.account-privacy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.account-privacy span {
+  flex: 1 1 225px;
+}
+.steam-account .account-heading:has(.account-session) .account-id {
+  order: 1;
+  flex-basis: 100%;
+  padding-left: 0;
+  border: 0;
+}
+@container account (max-width: 640px) {
+  .account-panel .account-disconnect span {
+    display: none;
+  }
+  .account-panel .account-disconnect {
+    width: 35px;
+    padding: 0;
+  }
+  .account-row,
+  .account-profile {
+    gap: 9px;
+  }
+  .settings-panel .account-id {
+    order: 1;
+    flex-basis: 100%;
+    padding-left: 0;
+    border: 0;
+  }
+}
+@container account (max-width: 510px) {
+  .account-panel .account-refresh span {
+    display: none;
+  }
+  .account-panel .account-refresh {
+    width: 35px;
+    padding: 0;
+  }
+  .account-avatar {
+    width: 35px;
+    height: 35px;
+  }
+  .account-sync {
+    font-size: 11.5px;
+  }
+  .account-panel .account-row:has(.account-connect, .account-actions > button:nth-child(3)) {
+    flex-direction: column;
+    align-items: start;
+  }
+  .account-row > .account-actions {
+    flex-wrap: wrap;
+  }
+  .account-row > .account-actions:has(.account-link) {
+    align-self: end;
+    justify-content: flex-end;
+  }
+  .account-row > .account-profile {
+    max-width: 100%;
+  }
+}
+@container account (max-width: 340px) {
+  .account-sync span {
+    display: none;
+  }
+  .account-heading {
+    flex-wrap: wrap;
+    gap: 3px 7px;
+  }
+}
+@media (max-height: 650px) {
+  .catalog-view > .account-panel {
+    padding-block: 3px 10px;
+  }
+}

@@ -94,6 +94,14 @@ app.once('browser-window-created', (_, win) => {
       await wait(async () => (await order()) === 'BCA');
       await sort('updates');
       await wait(async () => (await order()) === 'BAC');
+      await run("document.querySelector('.catalog-grid [data-art=B]').focus()");
+      await wait(() =>
+        run("document.querySelector('.catalog-grid [data-art=B] .version-change')?.offsetHeight > 0")
+      );
+      assert.equal(
+        await run("document.querySelector('.catalog-grid [data-art=B] .version-change').textContent"),
+        '1.0.0 → 2.0.0'
+      );
       await sort('recent');
       await run("document.querySelector('.nav-favorites').click()");
       await wait(async () => (await order()) === 'CA');

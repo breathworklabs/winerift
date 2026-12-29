@@ -4,7 +4,7 @@ umask 022
 cd "$(dirname "$0")/.."
 [[ $(uname -m) == x86_64 && $(uname) == Linux ]]
 version=$(node -p "require('./package.json').version")
-revision=${DEB_REVISION:-9}
+revision=${DEB_REVISION:-10}
 [[ $revision =~ ^[1-9][0-9]*$ ]]
 out="$PWD/release"
 if [[ ${WINERIFT_PREVIEW:-0} == 1 ]]; then out="$PWD/release-preview"; fi
@@ -38,9 +38,18 @@ cp -r assets dist PRIVACY.md LICENSE THIRD_PARTY_NOTICES.txt "$app/"
 cp public/icon.png "$app/public/"
 find electron -maxdepth 1 -type f -name '*.cjs' ! -name '*.test.cjs' -exec cp {} "$app/electron/" \;
 cp electron/{mod-import,stream-game,stream_display}.py "$app/electron/"
-cp src/{updates,metadata}.ts "$app/src/"
+cp src/{updates,metadata,installSize}.ts "$app/src/"
 cp src/main/reshade.ts "$app/src/main/"
-node -e 'const {name,version,previewVersion,type,main,license,author}=require("./package.json");console.log(JSON.stringify({name,version,previewVersion,type,main,license,author,libraryIntegrations:process.env.WINERIFT_PREVIEW!=="1"}))' >"$app/package.json"
+node >"$app/package.json" <<'MANIFEST'
+const { name, version, previewVersion, type, main, license, author } = require('./package.json');
+const preview = process.env.WINERIFT_PREVIEW === '1';
+console.log(JSON.stringify({
+  name, version, previewVersion, type, main, license, author,
+  libraryIntegrations: !preview,
+  accountIntegrations: true,
+  steamService: preview ? 'https://steam.breathworklabs.com' : undefined,
+}));
+MANIFEST
 test -z "$(find "$bin" ! -type f ! -type d -print -quit)"
 chmod -R go-w,a+rX "$bin"
 mkdir -p "$deb/DEBIAN" "$deb/usr/bin" "$deb/usr/share/doc/$name"
@@ -98,7 +107,7 @@ chmod 755 "$work/$image"
 "$work/$image" --appimage-version
 install -m644 packaging/apparmor/wine-library-appimage "$out/"
 sed -e "s/wine-game-manager_0.1.0-[0-9]*_amd64.deb/$pkg/g" -e "s/WineRift-0.1.0-x86_64.AppImage/$image/g" -e "s/WineRift 0.1.0/WineRift $version/g" packaging/INSTALL-PL.md > "$out/INSTALL-PL.md"
-if [[ ${WINERIFT_PREVIEW:-0} == 1 ]]; then echo "W tym wariancie integracje biblioteki Steam i HowLongToBeat są zablokowane." >> "$out/INSTALL-PL.md"; fi
+if [[ ${WINERIFT_PREVIEW:-0} == 1 ]]; then echo "Konta Steam, GOG i Epic Games połączysz w ustawieniach. Na stronie Steam sprawdź domenę steam.breathworklabs.com. Gry Steam instalujesz przez klienta Steam. Automatyczne wyszukiwanie metadanych, grafik i wiadomości Steam oraz czasów HowLongToBeat jest wyłączone." >> "$out/INSTALL-PL.md"; fi
 mv "$work/$pkg" "$work/$image" "$work/$sources" "$out/"
 install -m644 PRIVACY.md "$out/"
 for file in SHA256SUMS.asc WineRift-public.asc; do

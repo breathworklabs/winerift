@@ -113,9 +113,13 @@ export function catalog(local: Game[], steam: SteamGame[], ctx: Context): Entry[
       fact = ctx.facts[id];
     const product = game.store ? products.get(id) || game.store : undefined;
     if (product) products.delete(id);
-    const update = product
-      ? !!(product.version && game.store?.version && game.store.version !== product.version)
-      : ctx.updates[id];
+    const versionChange = product
+      ? product.version && game.store?.version && game.store.version !== product.version
+        ? game.store.version + ' → ' + product.version
+        : undefined
+      : Object.hasOwn(ctx.updates, id)
+        ? ctx.updates[id]
+        : undefined;
     return {
       game,
       product,
@@ -124,7 +128,14 @@ export function catalog(local: Game[], steam: SteamGame[], ctx: Context): Entry[
       favorite: !!game.favorite,
       shared: ctx.shared.has(id),
       playing: !!ctx.playing[id],
-      state: ctx.offline[id] ? 'unavailable' : pending.has(id) ? 'updating' : update ? 'update' : 'installed',
+      versionChange,
+      state: ctx.offline[id]
+        ? 'unavailable'
+        : pending.has(id)
+          ? 'updating'
+          : versionChange
+            ? 'update'
+            : 'installed',
       lastPlayed: ctx.launches[id] || 0,
       playtimeSeconds: game.playtimeSeconds,
       bytes: ctx.sizes[id],
@@ -268,6 +279,20 @@ export function selectEntries(games: Entry[], view: ViewState, shelves: Shelves,
     updates: candidates.filter(steamUpdate).length,
   };
   const filtered = quick === 'all' ? candidates : candidates.filter(quickFilters[quick]);
-  const rows = sortLibrary(filtered, page === 'recent' ? 'recent' : view.sort, { language });
+  const disk: Record<string, number> = {};
+  if (view.sort === 'disk') {
+    for (const { id, steam } of filtered) {
+      if (steam?.state !== 'available') continue;
+      const sizes = steam.installSizes;
+      // Use the larger edition when the platform has not been chosen yet.
+      const estimate =
+        Math.max(sizes?.windows?.disk || 0, sizes?.linux?.disk || 0) || steam.previousInstall?.bytes;
+      if (estimate) disk[id] = estimate;
+    }
+  }
+  const rows = sortLibrary(filtered, page === 'recent' ? 'recent' : view.sort, {
+    language,
+    disk,
+  });
   return { rows, counts, total: scoped.length };
 }

@@ -1,10 +1,9 @@
 const { randomBytes } = require('node:crypto');
-const http = require('node:http');
+const { setTimeout: pause } = require('node:timers/promises');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { installation } = require('./steam-proof.cjs');
 const { isGame } = require('./steam-local.cjs');
-const issuer = 'https://steamcommunity.com/openid/login';
-const ns = 'http://specs.openid.net/auth/2.0';
 const loginTime = 4 * 60 * 1000;
 function serviceOrigin(address) {
   if (!address) return '';
@@ -20,78 +19,31 @@ function serviceOrigin(address) {
     throw Error('Invalid Steam service address');
   return url.origin;
 }
-function signIn(open, signal) {
-  return new Promise((resolve, reject) => {
-    const state = randomBytes(32).toString('hex');
-    let callback,
-      done = false;
-    const server = http.createServer({ requestTimeout: 10000, headersTimeout: 5000 }, (req, res) => {
-      const reply = (status, msg) => {
-        res.writeHead(status, {
-          'Content-Type': 'text/plain; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
-          'Referrer-Policy': 'no-referrer',
-          Connection: 'close',
-        });
-        res.end(msg);
-      };
-      if (
-        done ||
-        req.method !== 'GET' ||
-        req.headers.host !== callback.host ||
-        !req.url.startsWith(callback.pathname + '?')
-      )
-        return reply(404, 'Not found');
-      const url = new URL(req.url, callback);
-      const params = url.searchParams;
-      if (params.get('openid.mode') === 'cancel') {
-        reply(200, 'Anulowano. / Cancelled.');
-        return finish(Error('cancelled'));
-      }
-      if (
-        params.get('openid.return_to') !== callback.href ||
-        params.get('openid.op_endpoint') !== issuer ||
-        params.get('openid.mode') !== 'id_res' ||
-        params.get('openid.ns') !== ns
-      )
-        return reply(400, 'Invalid Steam response');
-      reply(
-        200,
-        'Wróć do WineRift, aby sprawdzić połączenie. Możesz zamknąć tę kartę.\nReturn to WineRift to check your connection. You can close this tab.'
-      );
-      finish(null, params);
-    });
-    function finish(error, result) {
-      if (done) return;
-      done = true;
-      signal.removeEventListener('abort', cancel);
-      server.close();
-      if (error) server.closeAllConnections();
-      if (error) reject(error);
-      else resolve(result);
+async function signIn(origin, open, send, signal) {
+  const { ticket } = await send('/v1/login/start', {}, signal);
+  if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket)) throw Error('invalid');
+  const options = { body: ticket };
+  let completed = false;
+  try {
+    signal.throwIfAborted();
+    try {
+      await open(origin + '/openid/start/' + ticket);
+    } catch {
+      throw Error('browser');
     }
-    const cancel = () => finish(Error('cancelled'));
-    signal.addEventListener('abort', cancel, { once: true });
-    server.on('error', finish);
-    server.listen(0, '127.0.0.1', () => {
-      if (signal.aborted) return cancel();
-      const root = 'http://127.0.0.1:' + server.address().port + '/';
-      callback = new URL('openid/' + state, root);
-      const login = new URL(issuer);
-      login.search = new URLSearchParams({
-        'openid.ns': ns,
-        'openid.mode': 'checkid_setup',
-        'openid.return_to': callback.href,
-        'openid.realm': root,
-        'openid.claimed_id': ns + '/identifier_select',
-        'openid.identity': ns + '/identifier_select',
-      });
-      Promise.resolve()
-        .then(() => open(login.href))
-        .catch(() => finish(Error('browser')));
-    });
-  });
+    while (true) {
+      signal.throwIfAborted();
+      const result = await send('/v1/login/poll', options, signal);
+      if (!result.pending) {
+        completed = true;
+        if (result.cancelled) throw Error('cancelled');
+        return result;
+      }
+      await pause(2500, undefined, { signal });
+    }
+  } finally {
+    if (!completed) await send('/v1/login/cancel', options, AbortSignal.timeout(2500)).catch(() => {});
+  }
 }
 async function saveJson(file, value) {
   const temp = file + '.' + randomBytes(12).toString('hex');
@@ -113,7 +65,7 @@ function validateGames(games) {
       lastPlayed: Number.isSafeInteger(g.lastPlayed) && g.lastPlayed >= 0 ? g.lastPlayed * 1000 : 0,
     }));
 }
-function accountStore({ dir, address, open, safeStorage, policy, request = fetch, login = signIn }) {
+function accountStore({ dir, address, open, safeStorage, policy, request = fetch }) {
   let origin = '';
   try {
     origin = serviceOrigin(address);
@@ -122,6 +74,15 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
   }
   const authFile = path.join(dir, 'steam-session.json'),
     cacheFile = path.join(dir, 'steam-owned.json');
+  let device,
+    persistentDevice = false;
+  async function identity() {
+    if (!device) {
+      persistentDevice = Boolean(encrypted());
+      device = await installation(dir, origin, persistentDevice ? safeStorage : null);
+    }
+    return device;
+  }
   let session,
     owned = [],
     status = 'local',
@@ -135,7 +96,7 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
     serial = next.catch(() => {});
     return next;
   }
-  const allowed = () => !!origin && !policy.get().restricted;
+  const allowed = () => !!origin && policy.accountsEnabled === true;
   const encrypted = () =>
     safeStorage?.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend?.() !== 'basic_text';
   function snapshot() {
@@ -159,18 +120,22 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
       if (cached.id === session.id && Number.isFinite(cached.syncedAt)) {
         owned = validateGames(cached.games);
         syncedAt = cached.syncedAt;
+        status = 'cached';
       }
     } catch {
       /* Missing files or a locked keyring do not prevent local play. */
     }
   }
   async function send(route, options, signal) {
+    const proof = (await identity()).headers(origin, route, options);
     const response = await request(origin + route, {
       ...options,
+      headers: { ...options.headers, ...proof },
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
     });
+    if (response.status === 403) throw Error('blocked');
     if (!response.ok)
       throw Error(response.status === 401 ? 'expired' : response.status === 429 ? 'limit' : 'offline');
     return response.json();
@@ -188,7 +153,8 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
           status = 'local';
           owned = [];
           syncedAt = undefined;
-        } else if (status === 'offline') {
+        } else if (status === 'offline' || status === 'cached') {
+          status = 'offline';
           owned = [];
           syncedAt = undefined;
         }
@@ -201,22 +167,14 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
       let syncing = false;
       try {
         if (action === 'connect') {
-          const params = await login(open, AbortSignal.any([signal, AbortSignal.timeout(loginTime)]));
-          const value = await send(
-            '/v1/session',
-            { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params },
-            signal
+          const value = await signIn(
+            origin,
+            open,
+            send,
+            AbortSignal.any([signal, AbortSignal.timeout(loginTime)])
           );
           signal.throwIfAborted();
-          if (
-            !/^7656\d{13}$/.test(value.id) ||
-            !['https://', 'http://'].some(
-              (scheme) =>
-                params.get('openid.claimed_id') === scheme + 'steamcommunity.com/openid/id/' + value.id
-            ) ||
-            !value.token ||
-            typeof value.token !== 'string'
-          )
+          if (!/^7656\d{13}$/.test(value.id) || typeof value.token !== 'string' || !value.token)
             throw Error('invalid');
           await fs.rm(authFile, { force: true });
           await fs.rm(cacheFile, { force: true });
@@ -226,7 +184,7 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
           syncedAt = undefined;
           status = 'offline';
           try {
-            if (encrypted()) {
+            if (persistentDevice && encrypted()) {
               const blob = safeStorage.encryptString(JSON.stringify(session)).toString('base64');
               await saveJson(authFile, { origin, blob });
               remembered = true;
@@ -259,10 +217,12 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
         }
       } catch (error) {
         if (signal.aborted || error.message === 'cancelled') return { ...snapshot(), issue: 'cancelled' };
-        const issue = ['expired', 'limit', 'browser'].includes(error.message) ? error.message : 'offline';
+        const issue = ['expired', 'limit', 'browser', 'blocked', 'keyring'].includes(error.message)
+          ? error.message
+          : 'offline';
         // A failed switch must not discard the existing account.
         if (!syncing) return { ...snapshot(), issue: issue === 'expired' ? 'invalid' : issue };
-        if (issue === 'expired') {
+        if (issue === 'expired' || issue === 'blocked') {
           session = undefined;
           remembered = false;
           owned = [];
@@ -294,4 +254,4 @@ function accountStore({ dir, address, open, safeStorage, policy, request = fetch
     cancel: () => active?.abort(),
   };
 }
-module.exports = { accountStore, serviceOrigin, signIn };
+module.exports = { accountStore, serviceOrigin };

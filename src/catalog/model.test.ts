@@ -66,6 +66,39 @@ const games = catalog(local, steam, context);
 const view = (overrides: Partial<ViewState> = {}) =>
   selectEntries(games, { ...initial, ...overrides }, shelves, 'pl');
 const ids = (overrides: Partial<ViewState> = {}) => view(overrides).rows.map((g) => g.id);
+test('size sorting of available Steam titles uses the larger edition without counting it as installed', () => {
+  const games = catalog(
+    [],
+    [
+      { appId: 1, name: 'A', state: 'available' },
+      {
+        appId: 2,
+        name: 'B',
+        state: 'available',
+        previousInstall: { bytes: 170, checked: Date.now() },
+      },
+      {
+        appId: 3,
+        name: 'C',
+        state: 'available',
+        installSizes: { windows: { disk: 140 }, linux: { disk: 190 } },
+      },
+    ],
+    context
+  );
+  const { rows, counts } = selectEntries(
+    games,
+    { ...initial, quick: 'available', sort: 'disk' },
+    shelves,
+    'pl'
+  );
+  assert.deepEqual(
+    rows.map((g) => g.id),
+    ['steam:3', 'steam:2', 'steam:1']
+  );
+  assert.ok(rows.every((g) => g.bytes === undefined));
+  assert.equal(counts.installed, 0);
+});
 test('Wine matches stay separate from games with the same Steam ID, gray is for uninstalled only', () => {
   assert.deepEqual(sourceCounts(games), {
     installed: 4,
@@ -99,6 +132,7 @@ test('Steam updates stay visible during transfer and never include Wine release 
     updates: { 'wine-A': '1 → 2' },
   });
   assert.equal(mixed[0].state, 'update');
+  assert.equal(mixed[0].versionChange, '1 → 2');
   assert.equal(selectEntries(mixed, { ...initial, quick }, shelves, 'pl').rows.length, 0);
   assert.equal(loadView(JSON.stringify({ page: 'steam', quick }), shelves, null).quick, quick);
   assert.equal(loadView(JSON.stringify({ page: 'wine', quick }), shelves, null).quick, 'all');
@@ -245,6 +279,7 @@ test('5000 store products keep source, membership and stable identity across ins
   assert.equal(sourceCounts(entries).installed, 5);
   assert.equal(entries.length, 5000 + local.length + steam.length);
   const gog = selectEntries(entries, { ...initial, page: 'gog' }, shelves, 'pl');
+  assert.equal(gog.rows.find((entry) => entry.id === 'p-0')?.versionChange, '1 → 2');
   assert.deepEqual(gog.counts, { all: 2500, installed: 1, available: 2499, updates: 1 });
   assert.equal(entries.find((e) => e.id === 'p-1')?.favorite, true);
   assert.equal(selectEntries(entries, { ...initial, page: 'wine' }, shelves, 'pl').rows.length, local.length);

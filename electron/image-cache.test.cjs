@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { fetchSteamImage } = require('./image-cache.cjs');
+const { registerImageCacheIpc } = require('./image-cache-ipc.cjs');
 
 async function fixture(t) {
   const cacheRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'steam-image-cache-'));
@@ -19,6 +20,35 @@ function response(status, headers = {}, body = Buffer.from('fake-image')) {
   };
 }
 const { Readable } = require('node:stream');
+
+test('one local artwork query validates each file and only reads regular game covers', async (t) => {
+  const dir = await fixture(t);
+  const handlers = new Map();
+  registerImageCacheIpc(
+    { handle: (name, fn) => handlers.set(name, fn) },
+    { cacheRoot: path.join(dir, 'image-cache') }
+  );
+  const load = (id) => handlers.get('artwork:local')(null, id);
+  const covers = path.join(dir, 'covers');
+  await fs.mkdir(covers);
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const jpg = Buffer.from('ffd8ffe0', 'hex');
+  await fs.writeFile(path.join(covers, 'demo.logo.png'), png);
+  await fs.writeFile(path.join(covers, 'demo.poster.png'), png);
+  await fs.writeFile(path.join(covers, 'demo.jpg'), jpg);
+  assert.deepEqual(await load('demo'), {
+    logo: 'data:image/png;base64,' + png.toString('base64'),
+    poster: 'data:image/png;base64,' + png.toString('base64'),
+    cover: 'data:image/jpeg;base64,' + jpg.toString('base64'),
+  });
+  await fs.writeFile(path.join(dir, 'outside.jpg'), jpg);
+  await fs.symlink('../outside.jpg', path.join(covers, 'bad.jpg'));
+  await fs.writeFile(path.join(covers, 'bad.logo.png'), jpg);
+  await fs.copyFile(path.join(covers, 'demo.poster.png'), path.join(covers, 'bad.poster.png'));
+  await fs.truncate(path.join(covers, 'bad.poster.png'), 4 * 1024 * 1024 + 1);
+  assert.deepEqual(await load('bad'), { logo: null, poster: null, cover: null });
+  for (const id of ['../outside', '', 'x'.repeat(201), null]) assert.deepEqual(await load(id), {});
+});
 
 test('caches validated Steam images by category and serves cache while offline', async (t) => {
   const cacheRoot = await fixture(t);

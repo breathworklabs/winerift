@@ -34,7 +34,19 @@ cmp node_modules/electron/dist/LICENSES.chromium.html "$bin/LICENSES.chromium.ht
 cmp THIRD_PARTY_NOTICES.txt "$bin/resources/app/THIRD_PARTY_NOTICES.txt"
 cmp LICENSE "$bin/resources/app/LICENSE"
 cat LICENSE THIRD_PARTY_NOTICES.txt | cmp - "$root/usr/share/doc/wine-game-manager/copyright"
-node -e 'require("node:assert/strict").equal(require(process.argv[1]).libraryIntegrations,process.env.WINERIFT_PREVIEW!=="1")' "$bin/resources/app/package.json"
+node - "$bin/resources/app/package.json" <<'MANIFEST'
+const assert = require('node:assert/strict');
+const manifest = require(process.argv[2]);
+const preview = process.env.WINERIFT_PREVIEW === '1';
+const { name, version, previewVersion, type, main, license, author } = require('./package.json');
+assert.deepEqual(manifest, {
+  name, version, previewVersion, type, main, license, author,
+  libraryIntegrations: !preview,
+  accountIntegrations: true,
+  ...(preview ? { steamService: 'https://steam.breathworklabs.com' } : {}),
+});
+MANIFEST
+test ! -e "$bin/resources/app/steam-service"
 test -z "$(find "$bin" \( -name '*.test.*' -o -name 'library.json' -o -name '*.log' -o -name 'node_modules' -o -perm /6000 \) -print -quit)"
 desktop-file-validate "$root/usr/share/applications/wine-game-manager.desktop"
 cmp packaging/apparmor/wine-library-deb "$root/etc/apparmor.d/wine-library-deb"

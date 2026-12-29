@@ -178,3 +178,67 @@ test('Rayman uses matching fixed versions when strings are empty, Square Enix re
     assert.equal(productVersion(exe, [[title, '1.0.0.0 beta', fixed, fixed]]), null);
   }
 });
+
+test('unchanged executable versions survive restart, while replacing a file forces a new read', async (t) => {
+  const root = await fs.mkdtemp('/tmp/wr-versions-');
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const game = { executable: path.join(root, 'bg3.exe') };
+  const dir = path.join(root, 'results');
+  const cache = () => require('./lookup-cache.cjs').lookupCache(dir);
+  const reader = t.mock.method(require('./product-version.cjs'), 'readProduct', async (file) => ({
+    version: await fs.readFile(file, 'utf8'),
+    source: 'EXE · ProductVersion',
+  }));
+  const detect = () => detectLibraryVersion(game, root, cache());
+  await fs.writeFile(game.executable, '4.1.1.0000001');
+  assert.equal((await detect()).version, '4.1.1.0000001');
+  assert.equal((await detect()).version, '4.1.1.0000001');
+  assert.equal(reader.mock.callCount(), 1);
+  const other = path.join(root, 'update.exe');
+  await fs.writeFile(other, '4.1.1.0000002');
+  await fs.rename(other, game.executable);
+  assert.equal((await detect()).version, '4.1.1.0000002');
+  assert.equal(reader.mock.callCount(), 2);
+  await fs.unlink(game.executable);
+  assert.equal(await detect(), null);
+  assert.equal(reader.mock.callCount(), 2);
+});
+
+test('catalog versions use one trusted library snapshot per batch and preserve order on missing files', async (t) => {
+  const { detectVersions } = require('./game-version.cjs');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'winerift-version-batch-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const meta = path.join(dir, 'Timberborn_Data', 'StreamingAssets');
+  await fs.mkdir(meta, { recursive: true });
+  await fs.writeFile(path.join(meta, 'VersionNumbers.json'), JSON.stringify({ CurrentVersion: '1.0.10' }));
+  const games = [
+    { id: 'local', executable: path.join(dir, 'Timberborn.exe') },
+    { id: 'other', executable: path.join(dir, 'absent.exe') },
+  ];
+  let reads = 0;
+  const detect = (ids) =>
+    detectVersions(
+      ids,
+      async () => {
+        reads++;
+        return { games };
+      },
+      dir
+    );
+  for (const ids of [
+    null,
+    ['local', 'local'],
+    [''],
+    [123],
+    ['a'.repeat(201)],
+    Array.from({ length: 17 }, (_, i) => 'id' + i),
+  ])
+    await assert.rejects(detect(ids), /Invalid version request/);
+  assert.deepEqual(await detect([]), []);
+  assert.equal(reads, 0);
+  assert.deepEqual(await detect(['unknown', 'local', 'other']), [null, '1.0.10', null]);
+  assert.equal(reads, 1);
+  await fs.rm(path.join(meta, 'VersionNumbers.json'));
+  assert.deepEqual(await detect(['local']), [null]);
+  assert.equal(reads, 2);
+});

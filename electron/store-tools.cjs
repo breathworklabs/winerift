@@ -33,15 +33,17 @@ async function read(file, fallback) {
     throw e;
   }
 }
-async function fetchBytes(url, options = {}, limit = 12 * 1024 * 1024) {
+async function fetchBytes(url, options = {}, limit = 12 * 1024 * 1024, onProgress) {
   const response = await fetch(url, { signal: AbortSignal.timeout(45000), ...options });
   if (!response.ok) throw Error('HTTP ' + response.status);
+  const total = onProgress && Number(response.headers.get('content-length'));
   const parts = [];
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.length;
     if (size > limit) throw Error('Response too large');
     parts.push(chunk);
+    onProgress?.(size, total > 0 && total <= limit && size <= total ? total : undefined);
   }
   return Buffer.concat(parts);
 }

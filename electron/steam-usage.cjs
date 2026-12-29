@@ -3,6 +3,7 @@ const path = require('node:path');
 const { directPath } = require('./steam-launch.cjs');
 const { measure } = require('./game-usage.cjs');
 const { validId } = require('./steam-local.cjs');
+const { location } = require('./steam-native.cjs');
 
 // Only accept a locally discovered installation. Never accept paths from the renderer.
 async function measureSteam(game, directory) {
@@ -11,7 +12,9 @@ async function measureSteam(game, directory) {
   if (
     !validId(game.appId) ||
     !path.isAbsolute(root) ||
-    path.dirname(game.install) !== path.join(root, 'common') ||
+    !(game.native
+      ? game.install === location(game.library, game.appId).install
+      : path.dirname(game.install) === path.join(root, 'common')) ||
     (await fs.realpath(game.install)) !== game.install ||
     !(await fs.lstat(game.install)).isDirectory()
   )
@@ -19,11 +22,13 @@ async function measureSteam(game, directory) {
 
   const locations = new Map([[game.install, 'installation']]);
   let partial = false;
-  for (const [kind, dir] of [
-    ['compatdata', 'compatdata'],
-    ['shadercache', 'shadercache'],
-    ['workshop', 'workshop/content'],
-  ]) {
+  for (const [kind, dir] of game.native
+    ? []
+    : [
+        ['compatdata', 'compatdata'],
+        ['shadercache', 'shadercache'],
+        ['workshop', 'workshop/content'],
+      ]) {
     const folder = path.join(root, dir, id);
     try {
       const stat = await fs.lstat(folder);
@@ -77,4 +82,56 @@ function createSteamUsage(directory) {
   read.invalidate = (id) => cache.delete(id);
   return read;
 }
-module.exports = { createSteamUsage };
+// Steam's ownership list has no package sizes. Keep completed local manifests
+// separate from live disk usage and download progress.
+function createSteamSizeHistory(policy) {
+  const key = ['steam-install-sizes'];
+  const day = 86400000;
+  const rows = new Map();
+  let loaded;
+  const fresh = (time) => Number.isSafeInteger(time) && time <= Date.now() && Date.now() - time < 7 * day;
+  const validBytes = (bytes) => Number.isSafeInteger(bytes) && bytes > 0;
+  async function observe(games) {
+    const cache = policy?.gameCache;
+    if (!cache) return;
+    const { generation } = cache;
+    if (loaded !== generation) {
+      const saved = await cache.get(key);
+      if (cache !== policy.gameCache || cache.generation !== generation) return;
+      rows.clear();
+      if (Array.isArray(saved))
+        for (const row of saved) {
+          if (!validId(row?.appId) || !validBytes(row.bytes) || !fresh(row.checked)) continue;
+          rows.set(row.appId, { bytes: row.bytes, checked: row.checked });
+        }
+      loaded = generation;
+    }
+    let changed = false;
+    const now = Date.now();
+    for (const { appId, bytes, state } of games) {
+      if (state !== 'installed' || !validId(appId) || !validBytes(bytes)) continue;
+      const old = rows.get(appId);
+      if (old?.bytes === bytes && now - old.checked < day) continue;
+      rows.set(appId, { bytes, checked: now });
+      changed = true;
+    }
+    if (changed) {
+      for (const [id, row] of rows) if (!fresh(row.checked)) rows.delete(id);
+      await cache.put(
+        key,
+        Array.from(rows, ([appId, row]) => ({ appId, ...row })),
+        generation
+      );
+    }
+  }
+  function previous(appId) {
+    const row = rows.get(appId);
+    if (loaded === policy?.gameCache?.generation && fresh(row?.checked)) return row;
+  }
+  function clear() {
+    rows.clear();
+    loaded = undefined;
+  }
+  return { observe, previous, clear };
+}
+module.exports = { createSteamUsage, createSteamSizeHistory };

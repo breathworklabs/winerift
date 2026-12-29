@@ -132,3 +132,8 @@ export function saveNewsCache(id: number, items: SteamNewsItem[], checked: numbe
     /* Cache is optional. */
   }
 }
+
+// Local installations are checked independently of remote catalogs and news.
+export function needsRefresh(checked?: number, now = Date.now()) {
+  return !checked || !Number.isSafeInteger(checked) || checked > now || now - checked >= 6 * 3600000;
+}

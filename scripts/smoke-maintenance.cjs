@@ -92,6 +92,17 @@ app.once('browser-window-created', (_, win) =>
       await wait(() => run('!!' + el));
       await run(el + '.click()');
     };
+    const scrollToLast = async () => {
+      await wait(() => run('document.querySelector(".catalog-grid")?.dataset.total === "600"'));
+      await run(
+        'for (const el of document.querySelectorAll(".content, .game-list")) el.scrollTo(0,el.scrollHeight)'
+      );
+      await wait(() =>
+        run(
+          '!!document.querySelector(".grid [data-art=g599]") && !!document.querySelector(".game-list [data-art=g599]")'
+        )
+      );
+    };
     try {
       await wait(() => requested.size > 0);
       await wait(() => run('!!document.querySelector(".toast-stack .update-toast")'));
@@ -108,6 +119,11 @@ app.once('browser-window-created', (_, win) =>
       assert.equal(releaseUrl, undefined);
       await sleep(400);
       assert.ok(requested.size < 100 && !requested.has('g599'));
+      for (const selector of ['.catalog-grid', '.game-list']) {
+        const { total, rendered } = await run('({...document.querySelector("' + selector + '").dataset})');
+        assert.equal(Number(total), 600);
+        assert.ok(Number(rendered) > 0 && Number(rendered) < 100);
+      }
       await run(
         'document.querySelector(".grid .card").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}))'
       );
@@ -122,12 +138,8 @@ app.once('browser-window-created', (_, win) =>
       await wait(() => fs.readFileSync(launcher, 'utf8').includes('--winerift-game='));
       require('node:child_process').execFileSync('desktop-file-validate', [launcher]);
       await wait(() => run('!document.querySelector(".game-context")'));
-      await wait(async () => {
-        await run(
-          'document.querySelector(".grid [data-art=g599]").scrollIntoView({behavior:"instant",block:"center"})'
-        );
-        return requested.has('g599');
-      });
+      await scrollToLast();
+      await wait(() => requested.has('g599'));
       await run('gameManager.getLibrary().then(l=>gameManager.saveLibrary({...l,games:l.games.slice(0,2)}))');
       await click('.settings-nav');
       const tray = 'document.querySelector(".system-tools input")';
@@ -200,6 +212,7 @@ app.once('browser-window-created', (_, win) =>
       await wait(() => JSON.parse(fs.readFileSync(file)).games.length === games.length);
       assert.match(preview, /\(598\).*Game 2/);
       await click('.nav-all');
+      await scrollToLast();
       await click('.grid .card[data-art=g599]');
       await wait(() => run('!!document.querySelector(".game-toolbar .play:disabled")'));
       assert.ok(await run('document.querySelector(".hero h1").textContent.length>250'));

@@ -4,6 +4,27 @@ import type { Usage } from '../StoragePanel';
 import type { LibrarySort } from '../librarySort';
 
 export type SteamState = 'available' | 'installed' | 'update' | 'installing' | 'updating' | 'unavailable';
+export type NativePlatform = 'linux' | 'windows';
+export type SteamSizes = Partial<Record<NativePlatform, { disk: number; download?: number }>>;
+export type NativeOptions = {
+  install: string;
+  free: number;
+  resume?: NativePlatform;
+  proton: boolean;
+  client: boolean;
+};
+export type NativeProgress = {
+  phase: 'tool' | 'connecting' | 'qr' | 'preparing' | 'downloading' | 'finishing' | 'removing';
+  percent?: number;
+  depot?: number;
+  part?: number;
+  count?: number;
+  received?: number;
+  total?: number;
+  speed?: number;
+  eta?: number;
+  rows?: string[];
+};
 export type SteamGame = {
   appId: number;
   name: string;
@@ -12,6 +33,8 @@ export type SteamGame = {
   library?: string;
   runtime?: 'proton' | 'linux';
   bytes?: number;
+  previousInstall?: { bytes: number; checked: number };
+  installSizes?: SteamSizes;
   lastPlayed?: number;
   lastUpdated?: number;
   buildId?: number;
@@ -19,6 +42,10 @@ export type SteamGame = {
   playing?: boolean;
   playSessions?: PlaySession[];
   direct?: boolean;
+  canNative?: boolean;
+  native?: NativePlatform;
+  withSteam?: boolean;
+  needsSetup?: boolean;
   streaming?: boolean;
   reshade?: boolean;
   tracking?: 'starting' | 'running' | 'saving';
@@ -27,6 +54,9 @@ export type SteamGame = {
   timerIssue?: 'unconfirmed' | 'tracking' | 'write';
 };
 export type SteamResult = {
+  clientAvailable?: boolean;
+  downloadLogin?: 'single' | 'ready' | 'saved' | 'locked' | 'failed';
+  nativeJob?: number;
   games: SteamGame[];
   revision: number;
   offline: string[];
@@ -35,16 +65,17 @@ export type SteamResult = {
     configured: boolean;
     id?: string;
     remembered: boolean;
-    status: 'public' | 'private' | 'local' | 'offline' | 'expired';
+    status: 'public' | 'private' | 'cached' | 'local' | 'offline' | 'expired';
     syncedAt?: number;
   };
-  issue?: 'invalid' | 'offline' | 'browser' | 'limit' | 'cancelled' | 'expired';
+  issue?: 'invalid' | 'offline' | 'browser' | 'limit' | 'cancelled' | 'expired' | 'keyring' | 'blocked';
 };
 export type SteamAction = 'play' | 'install' | 'uninstall' | 'folder' | 'details' | 'update' | 'downloads';
 export type SteamCommand = [id: number, action: SteamAction] | [id: null, action: 'downloads'];
-export type AccountAction = 'connect' | 'cancel' | 'sync' | 'disconnect';
+export type AccountAction = 'connect' | 'cancel' | 'sync' | 'disconnect' | 'forget-download';
 export type SteamLaunch = {
   mode: 'steam' | 'direct';
+  withSteam?: boolean;
   exe: string;
   proton: string;
   configureStream?: boolean;
@@ -70,7 +101,15 @@ export type SteamAPI = {
   account(action: AccountAction): Promise<SteamResult>;
   cover(id: number, kind: 'header' | 'portrait' | 'hero'): Promise<string | null>;
   usage(id: number, mode: boolean | 'cached'): Promise<Usage | null>;
-  action(...command: SteamCommand): Promise<boolean | 'direct' | 'background' | 'client'>;
+  estimate(id: number): Promise<boolean>;
+  action(
+    ...command: SteamCommand
+  ): Promise<boolean | 'direct' | 'linux' | 'native-steam' | 'removed' | 'background' | 'client'>;
+  installOptions(id: number, pick: boolean): Promise<NativeOptions>;
+  installNative(id: number, platform: NativePlatform, remember?: boolean): Promise<{ outcome: string }>;
+  installStatus(id: number): Promise<NativeProgress | undefined>;
+  cancelInstall(id: number): Promise<void>;
+  discardInstall(id: number): Promise<boolean>;
   onChange(callback: () => void): () => void;
   launchOptions(id: number): Promise<LaunchOptions>;
   chooseProgram(id: number): Promise<string | null>;
@@ -101,6 +140,7 @@ export type ViewState = {
   sort: LibrarySort;
 };
 export type Fact = {
+  incomplete?: boolean;
   mods?: boolean;
   reshade?: boolean;
   runtime?: 'wine' | 'proton' | 'unknown';
@@ -109,6 +149,7 @@ export type Fact = {
 export type Entry = {
   product?: import('./stores').Product;
   remote?: boolean;
+  versionChange?: string;
   id: string;
   name: string;
   favorite: boolean;

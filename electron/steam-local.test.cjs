@@ -153,6 +153,78 @@ test('old, nested, and unsafe local artwork', async (t) => {
     assert.equal(await localArt([client], 10, kind), null);
   assert.equal(await localArt([client], '../', 'header'), null);
 });
+test('Steam remembers completed installs after restart without confusing estimates with live usage', async (t) => {
+  const { home, client, add } = await fixture(t);
+  const { integrations } = require('./integrations.cjs');
+  const policy = integrations(home, () => assert.fail('unexpected network access'));
+  policy.save({ cache: true, metadata: false, news: false, images: false, hltb: false });
+  const handlers = {};
+  const deps = {
+    app: { getPath: () => home },
+    policy,
+    ipcMain: { handle: (key, fn) => (handlers[key] = fn) },
+    account: {
+      initialize: async () => {},
+      snapshot: () => ({
+        account: {},
+        owned: [41, 42, 43].map((appId) => ({ appId, name: 'Game ' + appId })),
+      }),
+      update: async () => ({}),
+    },
+  };
+  const list = async () => (await handlers['steam-library:list']({})).games;
+  await add(41, 'Installed', 4);
+  await add(42, 'Partial', 514);
+  registerSteam(deps);
+  const first = await list();
+  assert.equal(first[0].bytes, 987);
+  assert.equal(first[0].previousInstall, undefined);
+  for (const id of [41, 42]) await fs.unlink(path.join(client, 'steamapps/appmanifest_' + id + '.acf'));
+  const restarted = registerSteam(deps);
+  const [last, partial, unknown] = await list();
+  assert.equal(last.state, 'available');
+  assert.equal(last.previousInstall.bytes, 987);
+  assert.ok(last.previousInstall.checked <= Date.now());
+  assert.equal(last.bytes, undefined);
+  assert.equal(last.transfer, undefined);
+  assert.equal(partial.previousInstall, undefined);
+  assert.equal(unknown.previousInstall, undefined);
+  await policy.clear();
+  await restarted.clear();
+  assert.equal((await list())[0].previousInstall, undefined);
+});
+test('Steam size history respects opt-out, per-game age and cache clearing while loading', async () => {
+  const { createSteamSizeHistory } = require('./steam-usage.cjs');
+  const policy = {};
+  const history = createSteamSizeHistory(policy);
+  const games = [{ appId: 41, bytes: 987, state: 'installed' }];
+  await history.observe(games);
+  assert.equal(history.previous(41), undefined);
+  const now = Date.now();
+  const saved = [
+    { appId: 1, bytes: 10, checked: now - 7 * 86400000 },
+    { appId: 2, bytes: 20, checked: now + 60000 },
+    { appId: 3, bytes: 30, checked: now },
+    { appId: 4, bytes: 'bad', checked: now },
+  ];
+  const writes = [];
+  policy.gameCache = { generation: 0, get: async () => saved, put: async (_, rows) => writes.push(rows) };
+  const pending = history.observe(games);
+  policy.gameCache.generation++;
+  await pending;
+  assert.equal(writes.length, 0);
+  assert.equal(history.previous(3), undefined);
+  await history.observe(games);
+  await history.observe(games);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(
+    writes[0].map((row) => row.appId),
+    [3, 41]
+  );
+  assert.equal(history.previous(3).bytes, 30);
+  policy.gameCache = undefined;
+  assert.equal(history.previous(3), undefined);
+});
 test('desktop bridge allows only known app IDs, real local states, confirmed uninstall and fixed actions', async (t) => {
   const { home, client, add } = await fixture(t);
   await add(41, 'Installed', 4);

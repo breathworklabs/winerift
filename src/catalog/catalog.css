@@ -39,26 +39,17 @@
   position: relative;
 }
 .steam-logo {
-  display: inline-block;
   flex: none;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #99d7ff47;
 }
-.sidebar .cat-side-link .steam-logo {
-  margin-inline: -2px;
-}
-.steam-heading {
+.source-heading {
   display: flex;
   align-items: center;
   gap: 0.27em;
 }
-.steam-heading .steam-logo {
+.source-heading > svg {
+  flex: none;
   width: 0.94em;
   height: 0.94em;
-  margin-inline-start: 1px;
-}
-[data-theme='light'] .app-shell .steam-heading .steam-logo {
-  filter: none;
 }
 .sidebar .cat-side-link svg {
   color: #91acbf;
@@ -214,6 +205,18 @@
   line-height: 1.4;
   margin: 9px 0 0;
   color: #bfd1df;
+}
+.library-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6em;
+  font-variant-numeric: tabular-nums;
+}
+.library-counts span {
+  white-space: nowrap;
+}
+.library-counts [aria-hidden] {
+  color: #67eee7;
 }
 .catalog-view .rift-label {
   font-size: 10px;
@@ -565,22 +568,6 @@
     0 0 0 1px #d3efff30,
     0 1px 5px #0006;
 }
-.card-platform .steam-logo {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  box-shadow: none;
-  /* Carry the mark's blue gradient through the transparent corners of the shared square badge. */
-  background: linear-gradient(
-    #111d2e,
-    #051839 21%,
-    #0a1b48 41%,
-    #132e62 58%,
-    #144b7e 74%,
-    #136497 87%,
-    #1387b8
-  );
-}
 .cat-state {
   left: auto;
   right: 7px;
@@ -606,19 +593,19 @@
 .cat-state.update {
   color: #8dcaff;
 }
-.catalog-tile .game-hover-target:is(:hover, :focus-within) .card-platform,
-.catalog-tile .game-hover-target:is(:hover, :focus-within) .cat-state {
+.catalog-tile .game-hover-target.is-active .card-platform,
+.catalog-tile .game-hover-target.is-active .cat-state {
   opacity: 0;
 }
 .catalog-tile .game-cover-overlay {
   padding: 34px 11px 52px;
   background: linear-gradient(0deg, #07121afa 0%, #07121af5 67%, #07121a00 100%);
 }
-.catalog-tile .game-hover-target:is(:hover, :focus-within) .game-cover-overlay {
+.catalog-tile .game-hover-target.is-active .game-cover-overlay {
   transform: translateY(0);
   opacity: 1;
 }
-.catalog-tile .game-hover-target:is(:hover, :focus-within) .poster {
+.catalog-tile .game-hover-target.is-active .poster {
   transform: translateY(-3px);
   box-shadow:
     0 0 0 1px #80eee4,
@@ -648,10 +635,19 @@
     opacity 0.12s,
     transform 0.12s;
 }
-.catalog-tile .game-hover-target:is(:hover, :focus-within) .card-primary {
+.catalog-tile .game-hover-target.is-active .card-primary,
+.catalog-tile .card-primary:focus-visible {
   opacity: 1;
   pointer-events: auto;
   transform: none;
+}
+.catalog-grid .game-hover-target .card:focus-visible {
+  outline-offset: 4px;
+  border-radius: 9px;
+}
+.catalog-tile .game-hover-target.is-active .card:focus-visible .poster {
+  transform: none;
+  box-shadow: none;
 }
 .catalog-tile .card-primary:disabled {
   background: #34465a;
@@ -770,6 +766,35 @@
   gap: 5px;
   color: #9cb1c4;
   margin-top: 4px;
+}
+.version-change {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 16px;
+  color: #9bceff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.version-change svg {
+  flex: none;
+}
+.version-change > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.line-title .version-change {
+  margin-top: 4px;
+}
+.catalog-grid.grid .is-active .card .sort-detail:has(+ .version-change),
+.line-info:is(:hover, :focus) .line-title small:has(+ .version-change) {
+  display: none;
+}
+.catalog-view .is-active .card .version-change,
+.catalog-view .line-info:is(:hover, :focus) .version-change {
+  display: flex;
 }
 .line-star {
   position: absolute;
@@ -965,54 +990,6 @@
   border-color: var(--aqua);
   background: #263d4a;
 }
-.steam-account:not(.settings-panel) {
-  padding: 5px var(--gutter) 16px;
-  background: #101820;
-}
-.steam-account-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 13px;
-  line-height: 1.45;
-  flex-wrap: wrap;
-}
-.steam-account-description {
-  flex: 1;
-  min-width: 185px;
-}
-.steam-account-description h2 {
-  margin: 0 0 4px;
-}
-.steam-account-description small,
-.steam-account-description div {
-  overflow-wrap: anywhere;
-}
-.steam-account-description small {
-  display: block;
-  color: #a4bdcd;
-  margin-top: 4px;
-  font-size: 12px;
-}
-.account-state {
-  display: grid;
-  place-items: center;
-  color: var(--aqua);
-}
-.steam-account-actions,
-.disconnect-confirm {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.disconnect-confirm {
-  font-size: 13px;
-  margin-top: 12px;
-}
-.steam-account-actions .cat-button {
-  font-size: 12px;
-}
 .catalog-warning {
   display: flex;
   gap: 7px;
@@ -1034,41 +1011,40 @@
   font-size: 13px;
   box-shadow: 0 8px 30px #0005;
 }
-.steam-detail {
-  --steam-gutter: clamp(18px, 3.8cqw, 44px);
+.catalog-detail {
+  --detail-gutter: clamp(18px, 3.8cqw, 44px);
   container: detail / inline-size;
 }
-.steam-detail-hero {
+.catalog-hero {
+  overflow: hidden;
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: flex-end;
   min-height: clamp(192px, 29vh, 303px);
   gap: clamp(16px, 2.5cqw, 30px);
-  padding: 24px var(--steam-gutter);
+  padding: 24px var(--detail-gutter);
   background: #152633;
 }
-.steam-detail-hero .steam-hero > img {
+.catalog-backdrop img {
   object-position: center 38%;
 }
-.steam-detail-hero .steam-hero .steam-placeholder {
-  font-size: 0;
-}
-.steam-detail-hero .steam-hero .steam-placeholder .steam-logo {
+.catalog-backdrop .steam-placeholder,
+.catalog-backdrop .store-art b {
   display: none;
 }
-.steam-detail-hero > .steam-hero,
-.steam-detail-hero::before {
+.catalog-backdrop,
+.catalog-hero::before {
   position: absolute;
   inset: 0;
   z-index: -2;
 }
-.steam-detail-hero::before {
+.catalog-hero::before {
   content: '';
   z-index: -1;
   background: linear-gradient(0deg, #101820, transparent 85%), linear-gradient(90deg, #0b1421ab, #1421321f);
 }
-.steam-detail-cover {
+.catalog-cover {
   width: clamp(95px, min(14cqw, 15vh), 168px);
   aspect-ratio: 2/3;
   flex: none;
@@ -1076,10 +1052,10 @@
   border-radius: 10px;
   overflow: hidden;
 }
-.steam-detail-title {
+.catalog-title {
   min-width: 0;
 }
-.steam-kicker {
+.catalog-source {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1089,7 +1065,7 @@
   text-transform: uppercase;
   letter-spacing: 0.15em;
 }
-.steam-detail-title h1 {
+.catalog-title h1 {
   margin: 10px 0 12px;
   font-size: clamp(25px, 3.8cqw, 47px);
   letter-spacing: -0.04em;
@@ -1098,29 +1074,30 @@
   text-shadow: 0 2px 10px #0008;
   overflow-wrap: anywhere;
 }
-.steam-detail-state {
+.catalog-state {
   display: flex;
+  flex-wrap: wrap;
   gap: 9px;
   align-items: center;
   font-size: 13px;
   color: #c9dce7;
 }
-.steam-detail-state i {
+.catalog-state i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #84d79c;
 }
-.steam-detail-state:is(.state-available, .state-installing, .state-updating) i {
+.catalog-state:is(.state-available, .state-installing, .state-updating) i {
   background: #7dccef;
 }
-.steam-detail-state:is(.state-unavailable, .state-update) i {
+.catalog-state:is(.state-unavailable, .state-update) i {
   background: #ffbc65;
 }
-.steam-detail > .steam-stripe,
-.steam-detail > .detail-layout,
-.steam-detail .detail-tabs {
-  padding-inline: var(--steam-gutter);
+.catalog-detail > .game-toolbar,
+.catalog-detail > .detail-layout,
+.catalog-detail .detail-tabs {
+  padding-inline: var(--detail-gutter);
 }
 .steam-stripe .play {
   display: inline-flex;
@@ -1134,64 +1111,64 @@
 .steam-stripe .play:not(.action-play) {
   background: linear-gradient(110deg, #1681b1, #2768b5);
 }
-.steam-stripe .play:hover:enabled {
+.steam-stripe .play:not(.action-play):hover:enabled {
   filter: brightness(1.13);
 }
-.steam-stripe .stat small,
-.steam-detail .overview-about small,
-.steam-detail .overview-card small {
+.catalog-detail .stat small,
+.catalog-detail .overview-about small,
+.catalog-detail .overview-card small {
   text-transform: uppercase;
 }
-.steam-stripe .stat strong {
+.catalog-detail .stat strong {
   display: block;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
-.steam-detail .overview-cards {
+.catalog-detail .overview-cards {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.steam-detail .overview-card {
+.catalog-detail .overview-card {
   min-width: 0;
   overflow-wrap: anywhere;
   min-height: 143px;
 }
-.steam-detail .overview-card small {
+.catalog-detail .overview-card small {
   color: #aec5d2;
 }
-.steam-detail .overview-card > span:last-child {
+.catalog-detail .overview-card > span:last-child {
   color: #99cbe0;
 }
-.steam-detail .overview-about {
+.catalog-detail .overview-about {
   margin-top: 22px;
   padding: 16px 2px 20px;
   flex-wrap: wrap;
   gap: 12px 44px;
   overflow-wrap: anywhere;
 }
-.steam-detail .overview-about p {
+.catalog-detail .overview-about p {
   margin: 6px 0 0;
 }
-.steam-detail .usage-unavailable {
+.catalog-detail .usage-unavailable {
   margin-top: 22px;
 }
-.steam-detail .usage-bar i {
+.catalog-detail .usage-bar i {
   min-width: 3px;
 }
-.steam-detail .usage-bar {
+.catalog-detail .usage-bar {
   height: 8px;
 }
-.steam-detail .detail-side {
+.catalog-detail .detail-side {
   min-width: 0;
 }
-.steam-detail .side-link {
+.catalog-detail .side-link {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.steam-detail .side-link > svg:last-child {
+.catalog-detail .side-link > svg:last-child {
   margin-left: auto;
 }
-.steam-detail .updates-section {
+.catalog-detail .updates-section {
   margin-top: 0;
 }
 .manual-times {
@@ -1220,40 +1197,40 @@
   margin-top: 14px;
 }
 @container detail (max-width: 935px) {
-  .steam-detail > .detail-layout {
+  .catalog-detail > .detail-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 22px;
     padding-top: 24px;
   }
-  .steam-detail .side-card {
+  .catalog-detail .side-card {
     margin-bottom: 16px;
   }
 }
 @container detail (max-width: 1000px) {
-  .steam-stripe .game-actions span {
+  .catalog-detail .game-actions span {
     display: none;
   }
-  .steam-detail > .steam-stripe {
+  .catalog-detail > .game-toolbar {
     gap: 12px 20px;
   }
-  .steam-stripe .game-actions button {
+  .catalog-detail .game-actions button {
     padding-inline: 10px;
   }
 }
 @container detail (max-width: 590px) {
-  .steam-stripe .game-actions {
+  .catalog-detail .game-actions {
     order: 1;
   }
-  .steam-detail > .steam-stripe .play {
+  .catalog-detail > .game-toolbar .play {
     padding: 12px;
     min-width: 108px;
     font-size: 14px;
   }
-  .steam-detail .overview-cards {
+  .catalog-detail .overview-cards {
     grid-template-columns: minmax(0, 1fr);
     gap: 9px;
   }
-  .steam-detail .overview-card {
+  .catalog-detail .overview-card {
     min-height: 0;
     padding: 13px;
     display: grid;
@@ -1261,27 +1238,27 @@
     align-items: center;
     column-gap: 10px;
   }
-  .steam-detail .overview-card .overview-icon {
+  .catalog-detail .overview-card .overview-icon {
     grid-row: 1 / 3;
     margin: 0;
   }
-  .steam-detail .overview-card > span:last-child {
+  .catalog-detail .overview-card > span:last-child {
     grid-column: 3;
     grid-row: 1 / 3;
     text-align: right;
     margin: 0;
   }
-  .steam-detail .overview-card strong {
+  .catalog-detail .overview-card strong {
     font-size: 14px;
     margin-top: 3px;
   }
 }
 @container detail (max-width: 625px) {
-  .steam-detail > .steam-stripe {
+  .catalog-detail > .game-toolbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .steam-stripe .game-actions {
+  .catalog-detail .game-actions {
     grid-row: 1;
     grid-column: 2;
   }
@@ -1290,7 +1267,7 @@
 .catalog-nav button:focus-visible,
 .cat-dialog :focus-visible,
 .game-row:focus-visible,
-.steam-detail button:focus-visible {
+.catalog-detail button:focus-visible {
   outline: 2px solid var(--aqua);
   outline-offset: -2px;
 }
@@ -1388,11 +1365,11 @@
   }
 }
 @container detail (max-width:600px) {
-  .steam-detail-hero {
+  .catalog-hero {
     gap: 14px;
     align-items: center;
   }
-  .steam-detail-cover {
+  .catalog-cover {
     width: 96px;
   }
 }
@@ -1422,9 +1399,6 @@
   }
   .catalog-view .library-toolbar {
     padding-top: 9px;
-  }
-  .steam-account:not(.settings-panel) {
-    padding-bottom: 8px;
   }
   .catalog-tabs button {
     padding-block: 8px;
@@ -1470,23 +1444,6 @@
   .catalog-tile .card-primary {
     font-size: 11px;
     gap: 3px;
-  }
-}
-@container workspace (max-width:630px) {
-  .steam-account:not(.settings-panel) .account-state {
-    display: none;
-  }
-  .steam-account:not(.settings-panel) .steam-account-description {
-    font-size: 12px;
-    min-width: 135px;
-  }
-  .steam-account:not(.settings-panel) .steam-account-row {
-    gap: 7px;
-  }
-  .steam-account:not(.settings-panel) .cat-button {
-    min-height: 32px;
-    padding: 0 9px;
-    font-size: 11px;
   }
 }
 @media (max-width: 780px) {
@@ -1541,17 +1498,17 @@
 }
 
 /* Keep the destructive action at the same end of the bar as in the local game view. */
-.steam-detail > .steam-stripe {
+.catalog-detail > .game-toolbar {
   gap: 14px clamp(12px, 1.85cqw, 28px);
 }
-.steam-stripe .game-actions {
+.catalog-detail .game-actions {
   gap: 7px;
   flex-wrap: nowrap;
 }
-.steam-stripe .game-actions button {
+.catalog-detail .game-actions button {
   min-width: 0;
 }
-.steam-stripe .stat strong {
+.catalog-detail .stat strong {
   white-space: nowrap;
 }
 .steam-stripe .timer-live {
@@ -1569,7 +1526,7 @@
 .steam-detail .steam-timer-issue {
   font-size: 13px;
   margin: 0;
-  padding: 12px var(--steam-gutter);
+  padding: 12px var(--detail-gutter);
   color: #ffd396;
   background: #392b20;
 }
@@ -1579,8 +1536,8 @@
   margin-right: 8px;
 }
 @container detail (max-width:1200px) {
-  .steam-stripe .favorite-button span,
-  .steam-stripe .collection-button span {
+  .catalog-detail .favorite-button span,
+  .catalog-detail .collection-button span {
     display: none;
   }
 }
@@ -1588,56 +1545,56 @@
   .steam-stripe .steam-last-played {
     display: none;
   }
-  .steam-detail > .steam-stripe .play {
+  .catalog-detail > .game-toolbar .play {
     min-width: 116px;
     padding-inline: 14px;
   }
 }
 @container detail (max-width:660px) {
-  .steam-detail > .steam-stripe {
+  .catalog-detail > .game-toolbar {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 12px 14px;
   }
-  .steam-stripe .game-actions {
+  .catalog-detail .game-actions {
     grid-row: 1;
     grid-column: 2;
     justify-self: end;
     gap: 5px;
   }
-  .steam-stripe .game-actions button {
+  .catalog-detail .game-actions button {
     padding-inline: 8px;
   }
-  .steam-detail > .steam-stripe .play {
+  .catalog-detail > .game-toolbar .play {
     min-width: 0;
     font-size: 14px;
     gap: 6px;
     padding-inline: 10px;
   }
-  .steam-detail .detail-tabs {
+  .catalog-detail .detail-tabs {
     gap: clamp(6px, 2.4cqw, 14px);
   }
-  .steam-detail .detail-tabs button {
+  .catalog-detail .detail-tabs button {
     font-size: 11px;
     padding-inline: 0;
   }
 }
 @container detail (max-width:435px) {
-  .steam-detail .detail-tabs {
+  .catalog-detail .detail-tabs {
     justify-content: space-between;
     gap: 3px;
   }
-  .steam-detail .detail-tabs button {
+  .catalog-detail .detail-tabs button {
     font-size: 10.5px;
   }
-  .steam-stripe .game-actions button {
+  .catalog-detail .game-actions button {
     padding-inline: 6px;
   }
-  .steam-detail > .steam-stripe {
+  .catalog-detail > .game-toolbar {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px 8px;
   }
-  .steam-detail > .steam-stripe .play {
+  .catalog-detail > .game-toolbar .play {
     font-size: 13px;
     letter-spacing: 0;
     white-space: normal;
@@ -1851,4 +1808,100 @@
 }
 .share-route .share-setup {
   margin-top: 10px;
+}
+
+/* The desktop and Android libraries share the same Play control. */
+.game-view > .game-toolbar .action-play,
+.card-primary.action-play {
+  background: linear-gradient(135deg, #68e5c7, #2dc1bf);
+  color: #042b31;
+  border: 1px solid #94ffee7d;
+  box-shadow:
+    inset 0 1px #fff2,
+    0 3px 10px #051c2233;
+}
+.game-view > .game-toolbar .action-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 24px;
+  min-height: 48px;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.game-toolbar .action-play svg {
+  flex: none;
+}
+.game-toolbar .action-play small {
+  border-left: 1px solid #042b3144;
+  padding-left: 9px;
+  margin-left: 3px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.game-toolbar .action-play[aria-busy='true'] {
+  cursor: progress;
+  font-size: 13px;
+}
+.game-toolbar .action-play:hover:enabled,
+.game-toolbar .action-play:focus-visible,
+.card-primary.action-play:hover:enabled {
+  background: linear-gradient(135deg, #85ffe3, #31dad5);
+  border-color: #b3fff4;
+  color: #042b31;
+  box-shadow:
+    inset 0 1px #fff3,
+    0 0 0 3px #70ffdf42;
+}
+.game-toolbar .action-play:focus-visible {
+  outline: 2px solid #b3fff4;
+  outline-offset: 3px;
+}
+.game-toolbar .action-play:active:enabled {
+  background: linear-gradient(135deg, #50d6b9, #29afae);
+  box-shadow: inset 0 2px 5px #042b3144;
+}
+[data-theme='light'] .action-play {
+  filter: invert(1) hue-rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-toolbar .action-play {
+    transition:
+      box-shadow 120ms ease,
+      border-color 120ms ease;
+  }
+  .game-toolbar .action-play[aria-busy='true'] svg {
+    animation: status-spin 1s linear infinite;
+  }
+}
+@media (max-width: 1100px) {
+  .game-view > .game-toolbar .action-play {
+    gap: 6px;
+    padding-inline: 14px;
+    min-height: 43px;
+    min-width: 115px;
+    font-size: 14px;
+  }
+  .game-toolbar .action-play svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+@container detail (max-width: 660px) {
+  .catalog-detail:not(.steam-detail) > .game-toolbar {
+    display: flex;
+    padding-block: 12px;
+  }
+}
+@container detail (max-width: 520px) {
+  .catalog-detail:not(.steam-detail) .game-actions {
+    flex-basis: 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
 }

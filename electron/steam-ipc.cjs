@@ -2,8 +2,11 @@ const { scanSteam, validId, localArt } = require('./steam-local.cjs');
 const { createSteamLaunch, backgroundClient, installation } = require('./steam-launch.cjs');
 const { createSteamSessions } = require('./steam-sessions.cjs');
 const { steamEffects } = require('./steam-effects.cjs');
-const { createSteamUsage } = require('./steam-usage.cjs');
+const { createSteamUsage, createSteamSizeHistory } = require('./steam-usage.cjs');
 const { accountStore } = require('./steam-auth.cjs');
+const { steamNative } = require('./steam-native.cjs');
+const { steamEstimates } = require('./steam-estimates.cjs');
+const { downloadLogin } = require('./steam-download-login.cjs');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const schemes = {
@@ -45,6 +48,7 @@ function registerSteam({
   resolveHandler,
   playClient = backgroundClient,
   launchOptions,
+  nativeOptions,
   sessionOptions,
   streamOptions,
   onStreamChanged = () => {},
@@ -53,6 +57,8 @@ function registerSteam({
   guardLaunch = (work) => work(),
 }) {
   const directory = app.getPath('userData');
+  const installSizes = createSteamSizeHistory(policy);
+  const estimates = steamEstimates(policy);
   const portable = process.env.FLATPAK_ID === 'io.github.breathworklabs.WineRift';
   const store =
     account ||
@@ -61,9 +67,10 @@ function registerSteam({
       open: (url) => shell.openExternal(url),
       safeStorage,
       policy,
-      address: portable ? '' : process.env.WINERIFT_STEAM_SERVICE || require('../package.json').steamService,
+      address: portable ? '' : require('../package.json').steamService || process.env.WINERIFT_STEAM_SERVICE,
     });
   let initialized,
+    clientAvailable,
     scanning,
     current = { games: [], offline: [], failed: [], clients: [] },
     index = new Map(),
@@ -74,6 +81,31 @@ function registerSteam({
     uiText,
     dialog,
     ...launchOptions,
+  });
+  const nativeAllowed = () =>
+    !portable && process.platform === 'linux' && process.arch === 'x64' && !policy?.get?.()?.restricted;
+  const login = downloadLogin({
+    directory,
+    safeStorage,
+    accountId: () => store.snapshot().account.id,
+    changed: () => {
+      revision++;
+      onChanged();
+    },
+  });
+  const native = steamNative({
+    directory,
+    dialog,
+    shell,
+    uiText,
+    launch,
+    login,
+    ...nativeOptions,
+    changed: () => {
+      revision++;
+      onChanged();
+      if (!native.busy()) onIdle();
+    },
   });
   const sessions = createSteamSessions({
     directory,
@@ -120,7 +152,7 @@ function registerSteam({
   }
   async function preparePlayer() {
     await refresh();
-    playerReady ??= Promise.all([launch.ready(), sessions.recover(current.games)]);
+    playerReady ??= Promise.all([launch.ready(current.games), sessions.recover(current.games)]);
     await playerReady;
   }
   const stream = require('./steam-stream.cjs').steamStream({
@@ -142,7 +174,9 @@ function registerSteam({
   });
   function busy(id) {
     return (
-      sessions.busy(id) || (id === undefined ? stream.running.size > 0 : stream.running.has('steam:' + id))
+      native.busy(id) ||
+      sessions.busy(id) ||
+      (id === undefined ? stream.running.size > 0 : stream.running.has('steam:' + id))
     );
   }
   async function scanEffects() {
@@ -162,7 +196,21 @@ function registerSteam({
   function snapshot(issue) {
     const { account, owned } = store.snapshot();
     const games = combine(current.games, owned, !!account.id);
+    const canInstall = nativeAllowed() && !!account.id;
+    const nativeEntries = new Map(current.games.filter((g) => g.native).map((g) => [g.appId, g]));
     for (const game of games) {
+      if (canInstall && game.state === 'available') game.canNative = true;
+      if (game.native) {
+        game.canNative = canInstall && owned.some((g) => g.appId === game.appId);
+        if (game.state === 'installed') {
+          game.needsSetup = !launch.nativeConfigured(nativeEntries.get(game.appId));
+          if (launch.withSteam(nativeEntries.get(game.appId))) game.withSteam = true;
+          game.direct = true;
+        }
+      }
+      if (game.state === 'available') game.previousInstall = installSizes.previous(game.appId);
+      if (game.canNative && (game.state === 'available' || game.transfer?.paused))
+        game.installSizes = estimates.get(game.appId);
       const timer = sessions.state(game.appId);
       Object.assign(game, timer);
       if (stream.running.has('steam:' + game.appId)) {
@@ -177,13 +225,28 @@ function registerSteam({
       if (last) game.lastPlayed = Math.max(game.lastPlayed || 0, last);
     }
     index = new Map(games.map((g) => [g.appId, g]));
-    return { revision, account, games, offline: current.offline, failed: current.failed.length, issue };
+    return {
+      revision,
+      account,
+      games,
+      offline: current.offline,
+      failed: current.failed.length,
+      issue,
+      nativeJob: native.active(),
+      downloadLogin: nativeAllowed() ? login.status() : undefined,
+      clientAvailable,
+    };
   }
   async function refresh() {
     if (portable) return;
     if (!scanning)
-      scanning = scan(app.getPath('home'), current.games)
-        .then((result) => {
+      scanning = scan(
+        app.getPath('home'),
+        current.games.filter((g) => !g.native)
+      )
+        .then((result) => (nativeAllowed() ? native.scan(result) : result))
+        .then(async (result) => {
+          await installSizes.observe(result.games);
           if (JSON.stringify(result) !== JSON.stringify(current)) {
             current = result;
             revision++;
@@ -194,18 +257,70 @@ function registerSteam({
         });
     return scanning;
   }
+  async function loadEstimates() {
+    if (!nativeAllowed()) return;
+    const { account, owned } = store.snapshot();
+    if (account.id && owned.length && (await estimates.observe(current.clients, owned))) revision++;
+  }
   ipcMain.handle('steam-library:list', async (_, last) => {
-    initialized ??= store.initialize();
+    initialized ??= Promise.all([
+      store.initialize(),
+      nativeAllowed() && login.initialize(),
+      hasClient()
+        .then((found) => {
+          clientAvailable = found;
+        })
+        .catch(() => {}),
+    ]);
     await Promise.all([initialized, !portable && preparePlayer()]);
-    if (!portable) await scanEffects();
+    if (!portable) await Promise.all([scanEffects(), loadEstimates()]);
     if (last === revision) return null;
     return snapshot();
   });
   ipcMain.handle('steam-library:account', async (_, action) => {
-    if (!['sync', 'connect', 'cancel', 'disconnect'].includes(action)) throw Error('Invalid Steam action');
+    if (!['sync', 'connect', 'cancel', 'disconnect', 'forget-download'].includes(action))
+      throw Error('Invalid Steam action');
+    if (['connect', 'disconnect', 'forget-download'].includes(action) && native.busy())
+      throw Error(
+        uiText(
+          'Poczekaj na zakończenie instalacji lub ją anuluj.',
+          'Finish or cancel the installation first.'
+        )
+      );
+    if (action === 'forget-download' && !nativeAllowed()) throw Error('Invalid Steam action');
+    // Preview and source builds share a profile, even when only one can download directly.
+    const canForget = nativeAllowed() || (!portable && policy.accountsEnabled === true);
+    if (action === 'forget-download' || (action === 'disconnect' && canForget)) {
+      await login.forget();
+      if (action === 'forget-download') return snapshot();
+    }
+    const before = store.snapshot().account.id;
     const result = await store.update(action);
+    if (action !== 'disconnect' && canForget && before && before !== store.snapshot().account.id)
+      await login.forget();
+    if (action === 'disconnect') estimates.clear();
+    else if (action !== 'cancel') await loadEstimates();
     revision++;
     return snapshot(result.issue);
+  });
+  ipcMain.handle('steam-library:estimate', async (_, id) => {
+    const game = index.get(id);
+    const { account, owned } = store.snapshot();
+    if (
+      !nativeAllowed() ||
+      !validId(id) ||
+      !game?.canNative ||
+      !account.id ||
+      !owned.some((g) => g.appId === id) ||
+      !(game.state === 'available' || (game.native && game.transfer?.paused)) ||
+      busy(id) ||
+      !policy?.get?.().metadata
+    )
+      return false;
+    if (!(await estimates.lookup(id))) return false;
+    revision++;
+    onChanged();
+    return true;
   });
   ipcMain.handle('steam-library:cover', (_, id, kind) => {
     if (!index.has(id)) return null;
@@ -223,7 +338,11 @@ function registerSteam({
     await playerReady;
     await refresh();
     const game = current.games.find((g) => g.appId === id);
-    if (!game?.install || game.runtime === 'linux' || !['installed', 'update'].includes(game.state))
+    if (
+      !game?.install ||
+      (!game.native && game.runtime === 'linux') ||
+      !['installed', 'update'].includes(game.state)
+    )
       throw Error(uiText('Odśwież bibliotekę Steam.', 'Refresh your Steam library.'));
     if (action === 'options') return launch.options(game);
     if (game.playing || busy(id) || configuring.has(id))
@@ -264,18 +383,65 @@ function registerSteam({
       throw Error(uiText('Nie udało się zmierzyć plików gry Steam.', 'Could not measure Steam game files.'));
     }
   });
+  async function hasClient() {
+    return !!(resolveHandler ? await resolveHandler() : app.getApplicationNameForProtocol?.('steam://'));
+  }
   async function requireClient() {
-    const handler = resolveHandler ? await resolveHandler() : app.getApplicationNameForProtocol('steam://');
-    if (!handler)
+    if (!(await hasClient()))
       throw Error(
         uiText('Brak klienta Steam obsługującego ten link.', 'No Steam client is registered for this link.')
       );
   }
+  const mayRemove = (id) => !sessions.busy(id) && !configuring.has(id) && !stream.running.has('steam:' + id);
+  ipcMain.handle('steam-library:native', async (_, id, action, value, remember = false) => {
+    if (!nativeAllowed() || !validId(id) || !index.has(id) || !playerReady)
+      throw Error('Unknown Steam entry');
+    if (action === 'status') return native.status(id);
+    if (action === 'cancel') return native.cancel(id);
+    await playerReady;
+    await refresh();
+    const { account, owned } = store.snapshot();
+    const remote = account.id && owned.find((g) => g.appId === id);
+    const local = current.games.find((g) => g.appId === id);
+    const partial = local?.native && local.state === 'installing' && local.transfer?.paused;
+    if ((local && !partial) || busy(id) || configuring.has(id))
+      throw Error(
+        uiText('Stan gry się zmienił. Odśwież bibliotekę.', 'Game state changed. Refresh the library.')
+      );
+    if (action === 'discard' && partial) return native.remove(id, () => mayRemove(id));
+    if (action === 'options' && (remote || partial) && typeof value === 'boolean') {
+      const options = await native.options(id, value);
+      const client = await hasClient().catch(() => false);
+      if (clientAvailable !== client) {
+        clientAvailable = client;
+        revision++;
+        onChanged();
+      }
+      return { ...options, client };
+    }
+    if (
+      action !== 'start' ||
+      !remote ||
+      typeof remember !== 'boolean' ||
+      !['windows', 'linux'].includes(value)
+    )
+      throw Error(
+        uiText('Odśwież bibliotekę połączonego konta Steam.', 'Refresh the connected Steam library.')
+      );
+    if (native.busy())
+      throw Error(uiText('Inna instalacja jest w toku.', 'Another installation is running.'));
+    const result = await native.start(remote, value, remember);
+    effects.invalidate(id);
+    usage.invalidate(id);
+    await refresh();
+    return result;
+  });
   ipcMain.handle('steam-library:action', async (_, id, action) => {
     const queue = action === 'downloads';
     if (portable || (!(queue && id === null) && (!validId(id) || !index.has(id))))
       throw Error('Unknown Steam entry');
     if (queue) {
+      if (id !== null && index.get(id)?.native) throw Error('Use the WineRift download panel');
       await requireClient();
       await shell.openExternal('steam://open/downloads');
       return true;
@@ -285,7 +451,8 @@ function registerSteam({
     if (!game) throw Error(uiText('Odśwież bibliotekę Steam.', 'Refresh your Steam library.'));
     if (action === 'folder') {
       const entry = current.games.find((g) => g.appId === id);
-      if (
+      if (entry?.native) await installation(entry);
+      else if (
         !entry?.install ||
         (await fs.realpath(entry.install)) !== entry.install ||
         path.dirname(entry.install) !== path.join(entry.library, 'steamapps', 'common')
@@ -297,7 +464,7 @@ function registerSteam({
     }
     if (typeof action !== 'string' || !Object.hasOwn(schemes, action)) throw Error('Invalid Steam action');
     if (
-      (['play', 'uninstall', 'update'].includes(action) && (busy(id) || configuring.has(id))) ||
+      (['play', 'uninstall', 'update', 'install'].includes(action) && (busy(id) || configuring.has(id))) ||
       (action === 'update' && (game.state !== 'update' || game.playing)) ||
       (action === 'play' && (game.state !== 'installed' || game.playing)) ||
       (action === 'install' && game.state !== 'available') ||
@@ -307,16 +474,25 @@ function registerSteam({
         uiText('Stan gry się zmienił. Odśwież bibliotekę.', 'Game state changed. Refresh the library.')
       );
     const uri = 'steam://' + schemes[action] + '/' + id;
+    if (game.native && action === 'uninstall') {
+      const removed = await native.remove(id, () => mayRemove(id));
+      if (removed) {
+        effects.invalidate(id);
+        usage.invalidate(id);
+        await refresh();
+      }
+      return removed ? 'removed' : false;
+    }
     if (action === 'play') {
       if (!playerReady) throw Error('Steam library not ready');
       await playerReady;
       const entry = current.games.find((g) => g.appId === id);
       await installation(entry);
-      if (configuring.has(id))
+      if (configuring.has(id) || native.busy(id))
         throw Error(uiText('Poczekaj na zapis zmian.', 'Wait for settings to be saved.'));
       return guardLaunch(() =>
         sessions.start(entry, async () => {
-          if (entry.runtime !== 'linux' && launch.mode(id) === 'direct')
+          if (entry.native || (entry.runtime !== 'linux' && launch.mode(id) === 'direct'))
             return launch.direct(entry, current.clients);
           await requireClient();
           return playClient(id, uri, (url) => shell.openExternal(url));
@@ -373,12 +549,16 @@ function registerSteam({
       return sources;
     },
     busy,
+    installing: native.busy,
     stream,
     cancel: () => {
+      native.cancel();
       sessions.stop();
       store.cancel();
     },
     async clear() {
+      installSizes.clear();
+      estimates.clear();
       const result = await store.update('clear');
       revision++;
       return snapshot(result.issue);

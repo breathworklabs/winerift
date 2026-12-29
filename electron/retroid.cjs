@@ -8,6 +8,47 @@ const { transferProfile, previewSource, withTransferLibrary } = require('./retro
 const scriptedResonance = (game) =>
   !game?.executable && !!game?.launchScript && game.steam?.appId === 3259780;
 
+// USB discovery works before the Android app is installed. Only forward
+// display fields and an opaque preview token, never the serial or an APK path.
+function publicApk(value) {
+  if (
+    ![
+      'install',
+      'update',
+      'current',
+      'newer',
+      'incompatible',
+      'unmanaged',
+      'missing',
+      'no-adb',
+      'multiple',
+      'unauthorized',
+      'offline',
+    ].includes(value?.state)
+  )
+    return;
+  const view = { state: value.state };
+  for (const field of ['model', 'android', 'version', 'installedVersion']) {
+    if (typeof value[field] === 'string') view[field] = value[field].slice(0, 80);
+  }
+  for (const field of ['build', 'installedBuild']) {
+    if (Number.isSafeInteger(value[field]) && value[field] > 0) view[field] = value[field];
+  }
+  if (view.state === 'update' || view.state === 'install') {
+    if (
+      !view.model ||
+      !view.build ||
+      !view.version ||
+      typeof value.token !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(value.token) ||
+      (view.state === 'install' ? !!view.installedBuild : !(view.installedBuild < view.build))
+    )
+      return;
+    view.token = value.token;
+  }
+  return view;
+}
+
 // Only resolve the Proton prefix of this recognized script. Never execute the launcher,
 // change its library entry, or expose the path as a renderer-controlled argument.
 async function resonancePrefix(game, home) {
@@ -70,7 +111,14 @@ function localBridge(app, DATA_FILE, uiText, readLibrary) {
           const target = gameId ? [gameId] : [];
           const child = spawn(file, ['--library', library, ...flags, command, ...target, ...args], {
             env,
-            timeout: command === 'status' ? 8000 : command === 'pair' ? 40000 : 0,
+            timeout:
+              command === 'status'
+                ? 12000
+                : command === 'pair'
+                  ? 40000
+                  : command === 'install-apk'
+                    ? 340000
+                    : 0,
             stdio: ['pipe', 'pipe', 'pipe'],
           });
           let out = '',
@@ -235,8 +283,11 @@ function registerRetroid({
     return transport;
   }
 
-  let checking;
+  let checking,
+    lastStatus,
+    installing = false;
   ipcMain.handle('retroid:status', () => {
+    if (installing) return lastStatus;
     if (!checking) {
       checking = Promise.resolve()
         .then(async () => {
@@ -255,18 +306,57 @@ function registerRetroid({
         })
         // An absent optional helper is a connection state. Repeated rejected IPC calls flood Electron logs.
         .catch((error) => ({ issue: error.message }))
-        .then(({ usb, wifi, paired, issue }) => ({
-          usb: typeof usb === 'string' ? usb.slice(0, 80) : null,
-          wifi: typeof wifi === 'string' ? wifi.slice(0, 80) : null,
-          paired: paired === true,
-          issue: typeof issue === 'string' ? issue.slice(0, 400) : null,
-        }))
+        .then(({ usb, wifi, paired, issue, apk }) => {
+          const build = publicApk(apk);
+          lastStatus = {
+            usb: typeof usb === 'string' ? usb.slice(0, 80) : null,
+            wifi: typeof wifi === 'string' ? wifi.slice(0, 80) : null,
+            paired: paired === true,
+            issue: typeof issue === 'string' ? issue.slice(0, 400) : null,
+            ...(build && { apk: build }),
+          };
+          return lastStatus;
+        })
         .finally(() => {
           checking = undefined;
         });
     }
     return checking;
   });
+  ipcMain.handle(
+    'retroid:install-apk',
+    gate.write(async (_, token) => {
+      if (checking) await checking;
+      const preview = lastStatus?.apk;
+      if (typeof token !== 'string' || !preview?.token || preview.token !== token)
+        throw Error(
+          uiText(
+            'Odśwież połączenie USB i sprawdź wersję APK.',
+            'Refresh the USB connection and check the APK version.'
+          )
+        );
+      installing = true;
+      try {
+        const result = publicApk(await bridge('install-apk', undefined, { input: { token } }));
+        if (
+          result?.state !== 'current' ||
+          result.installedBuild !== preview.build ||
+          result.installedVersion !== preview.version ||
+          result.model !== preview.model
+        )
+          throw Error(
+            uiText(
+              'Nie potwierdzono instalacji APK. Odśwież połączenie.',
+              'Could not confirm the installed APK. Refresh the connection.'
+            )
+          );
+        return result;
+      } finally {
+        installing = false;
+        lastStatus = undefined;
+      }
+    })
+  );
   for (const action of ['pair', 'forget']) {
     ipcMain.handle(
       'retroid:' + action,

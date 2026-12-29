@@ -21,11 +21,13 @@ export function SteamLaunchDialog({ game, api, save, close, forStream = false }:
   const [progress, setProgress] = useState<'choose' | 'save'>();
   const [error, setError] = useState('');
   const id = game.appId;
+  const linux = game.native === 'linux';
   const direct = forStream || draft?.mode === 'direct';
   const changed =
     current &&
     draft &&
     (current.mode !== draft.mode ||
+      current.withSteam !== draft.withSteam ||
       (direct && (current.exe !== draft.exe || current.proton !== draft.proton)));
   useEffect(() => {
     const element = dialog.current!;
@@ -36,7 +38,7 @@ export function SteamLaunchDialog({ game, api, save, close, forStream = false }:
       .then((state) => {
         if (ignore) return;
         setCurrent(state);
-        setDraft({ mode: state.mode, exe: state.exe, proton: state.proton });
+        setDraft({ mode: state.mode, exe: state.exe, proton: state.proton, withSteam: state.withSteam });
       })
       .catch((e) => {
         if (!ignore) setError(readable(e));
@@ -60,7 +62,7 @@ export function SteamLaunchDialog({ game, api, save, close, forStream = false }:
     }
   }
   const blocked = !!progress || game.playing || !!game.tracking;
-  const incomplete = direct && (!draft?.exe || !draft.proton);
+  const incomplete = direct && (!draft?.exe || (!linux && !draft.proton));
   async function submit() {
     if (!draft || !changed || blocked || incomplete) return;
     setProgress('save');
@@ -104,7 +106,37 @@ export function SteamLaunchDialog({ game, api, save, close, forStream = false }:
         <p className="launch-title">{game.name}</p>
         {draft && current ? (
           <>
-            {forStream ? (
+            {game.native && !forStream ? (
+              <label className={'launch-route native-client' + (draft.withSteam ? ' chosen' : '')}>
+                <input
+                  type="checkbox"
+                  name="withSteam"
+                  checked={!!draft.withSteam}
+                  disabled={blocked}
+                  onChange={(event) => {
+                    setError('');
+                    setDraft({ ...draft, withSteam: event.target.checked });
+                  }}
+                />
+                <span>
+                  <strong>
+                    <SteamIcon size={17} />
+                    {tr('Steam w tle')}
+                  </strong>
+                  <small>
+                    {tr(
+                      'Dla gier wymagających Steam. WineRift użyje działającego klienta lub uruchomi go po cichu. Steam może poprosić o zalogowanie.'
+                    )}
+                  </small>
+                </span>
+              </label>
+            ) : game.native ? (
+              <p>
+                {linux
+                  ? tr('Wybierz program Linux z folderu tej gry.')
+                  : tr('WineRift Native uruchomi grę przez Proton.')}
+              </p>
+            ) : forStream ? (
               <p>
                 {tr(
                   'Transmisja używa ustawień trybu bezpośredniego. Sposób uruchamiania na komputerze pozostanie bez zmian.'
@@ -144,23 +176,25 @@ export function SteamLaunchDialog({ game, api, save, close, forStream = false }:
             )}
             {direct && (
               <div className="direct-program">
-                <label>
-                  {tr('Wersja Protona')}
-                  <select
-                    disabled={blocked}
-                    value={draft.proton}
-                    onChange={(e) => setDraft({ ...draft, proton: e.target.value })}
-                  >
-                    <option value="">
-                      {current.runtimes.length ? tr('Wybierz Protona') : tr('Nie wykryto Protona')}
-                    </option>
-                    {current.runtimes.map((r) => (
-                      <option key={r.path} value={r.path}>
-                        {r.label}
+                {!linux && (
+                  <label>
+                    {tr('Wersja Protona')}
+                    <select
+                      disabled={blocked}
+                      value={draft.proton}
+                      onChange={(e) => setDraft({ ...draft, proton: e.target.value })}
+                    >
+                      <option value="">
+                        {current.runtimes.length ? tr('Wybierz Protona') : tr('Nie wykryto Protona')}
                       </option>
-                    ))}
-                  </select>
-                </label>
+                      {current.runtimes.map((r) => (
+                        <option key={r.path} value={r.path}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <button
                   className="cat-button pick-game-exe"
                   type="button"
@@ -168,16 +202,24 @@ export function SteamLaunchDialog({ game, api, save, close, forStream = false }:
                   disabled={blocked}
                 >
                   <FolderOpen size={16} />
-                  <span>{draft.exe || tr('Wybierz plik EXE…')}</span>
+                  <span>{draft.exe || (linux ? tr('Wybierz program…') : tr('Wybierz plik EXE…'))}</span>
                 </button>
                 <p>
-                  {tr(
-                    'Proton uruchomi grę bez Firejail. Gra lokalna w trybie bezpośrednim i transmisja korzystają z tego samego osobnego folderu Protona. Zapisy ze Steam mogą być niedostępne, a Steam może nie naliczyć czasu gry.'
-                  )}
+                  {game.native && !forStream
+                    ? draft.withSteam
+                      ? tr('Gra wystartuje z obecnego folderu. Nie trzeba ponownie pobierać jej w Steam.')
+                      : tr(
+                          'WineRift uruchomi grę samodzielnie. Jeśli gra prosi o uruchomienie przez Steam, włącz „Steam w tle”.'
+                        )
+                    : linux
+                      ? tr('Gra może wymagać zainstalowanego klienta Steam.')
+                      : tr(
+                          'Proton uruchomi grę bez Firejail. Gra lokalna w trybie bezpośrednim i transmisja korzystają z tego samego osobnego folderu Protona. Zapisy ze Steam mogą być niedostępne, a Steam może nie naliczyć czasu gry.'
+                        )}
                 </p>
               </div>
             )}
-            {!forStream && <p>{tr('WineRift mierzy własne sesje w obu trybach.')}</p>}
+            {!forStream && !game.native && <p>{tr('WineRift mierzy własne sesje w obu trybach.')}</p>}
           </>
         ) : (
           !error && <p role="status">{tr('Sprawdzanie…')}</p>

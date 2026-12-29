@@ -4,11 +4,10 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { once } = require('node:events');
-const { accountStore, serviceOrigin, signIn } = require('./steam-auth.cjs');
+const { accountStore, serviceOrigin } = require('./steam-auth.cjs');
 const { createService } = require('../steam-service/server.cjs');
 const id = '76561198000000001';
 const endpoint = 'https://steamcommunity.com/openid/login';
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function signed(callback) {
   return new URLSearchParams({
     'openid.ns': 'http://specs.openid.net/auth/2.0',
@@ -26,29 +25,32 @@ function signed(callback) {
 async function profile(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'winerift-auth-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  const settings = { cache: true, restricted: false };
-  let data;
+  const settings = { cache: true };
+  const data = new Map();
   const safeStorage = {
     isEncryptionAvailable: () => true,
     getSelectedStorageBackend: () => 'fixture',
     encryptString: (value) => {
-      data = value;
-      return Buffer.from('reference');
+      const ref = 'reference-' + data.size;
+      data.set(ref, value);
+      return Buffer.from(ref);
     },
     decryptString: (buf) => {
-      assert.equal(buf.toString(), 'reference');
-      return data;
+      assert.ok(data.has(buf.toString()));
+      return data.get(buf.toString());
     },
   };
   return {
     dir,
     settings,
     safeStorage,
-    policy: { get: () => settings },
+    policy: { accountsEnabled: true, get: () => settings },
     address: 'https://example.org',
-    login: async () => signed('http://127.0.0.1:41111/openid/' + 'b'.repeat(64)),
+    open: async (url) => assert.match(url, /^https:\/\/[^/]+\/openid\/start\/[a-f0-9]{64}$/),
     request: async (url, opts) => {
-      if (url.endsWith('/v1/session')) return Response.json({ id, token: 'test-only' });
+      if (url.endsWith('/v1/login/start')) return Response.json({ ticket: 'a'.repeat(64) });
+      if (url.endsWith('/v1/login/cancel')) return Response.json({ cancelled: true });
+      if (url.endsWith('/v1/login/poll')) return Response.json({ id, token: 'test-only' });
       assert.equal(opts.headers.Authorization, 'Bearer test-only');
       return Response.json({
         visibility: 'public',
@@ -57,7 +59,7 @@ async function profile(t) {
     },
   };
 }
-test('local callback, service validation, public sync, offline copy and private fallback', async (t) => {
+test('service callback, service validation, public sync, offline copy and private fallback', async (t) => {
   const base = await profile(t);
   let upstream = {
     game_count: 2,
@@ -90,7 +92,10 @@ test('local callback, service validation, public sync, offline copy and private 
   let browser;
   const open = (url) => {
     browser = (async () => {
-      const u = new URL(url);
+      const redirect = await fetch(url, { redirect: 'manual' });
+      assert.equal(redirect.status, 303);
+      const cookie = redirect.headers.get('set-cookie').split(';')[0];
+      const u = new URL(redirect.headers.get('location'));
       assert.equal(u.origin + u.pathname, endpoint);
       assert.equal(u.searchParams.get('openid.mode'), 'checkid_setup');
       assert.equal(
@@ -99,11 +104,14 @@ test('local callback, service validation, public sync, offline copy and private 
       );
       const cb = new URL(u.searchParams.get('openid.return_to'));
       assert.equal(cb.origin + '/', u.searchParams.get('openid.realm'));
-      assert.match(cb.href, /^http:\/\/127\.0\.0\.1:\d+\/openid\/[a-f0-9]{64}$/);
-      assert.equal((await fetch(cb.origin + '/other?openid.mode=cancel')).status, 404);
-      assert.equal((await fetch(cb.href + '?openid.mode=id_res')).status, 400);
-      const response = await fetch(cb.href + '?' + signed(cb.href));
-      assert.equal(response.status, 200);
+      assert.equal(cb.origin, new URL(url).origin);
+      assert.match(cb.pathname, /^\/openid\/return\/[a-f0-9]{64}$/);
+      const response = await fetch(cb.href + '?' + signed(cb.href), {
+        headers: { cookie },
+        redirect: 'manual',
+      });
+      assert.equal(response.status, 303);
+      assert.equal(response.headers.get('location'), '/openid/done');
       assert.equal(response.headers.get('cache-control'), 'no-store');
       assert.doesNotMatch(await response.text(), /7656119/);
     })();
@@ -113,7 +121,6 @@ test('local callback, service validation, public sync, offline copy and private 
     ...base,
     address: 'http://127.0.0.1:' + service.address().port,
     open,
-    login: signIn,
     request: fetch,
   };
   const store = accountStore(options);
@@ -132,7 +139,10 @@ test('local callback, service validation, public sync, offline copy and private 
   const other = accountStore({ ...options, address: 'https://example.org' });
   assert.equal((await other.initialize()).account.id, undefined);
   const restored = accountStore(options);
-  assert.deepEqual((await restored.initialize()).owned, result.owned);
+  const saved = await restored.initialize();
+  assert.deepEqual(saved.owned, result.owned);
+  assert.equal(saved.account.status, 'cached');
+  assert.equal(saved.account.syncedAt, result.account.syncedAt);
   upstream = null;
   const offline = await restored.update('sync');
   assert.equal(offline.account.status, 'offline');
@@ -144,7 +154,10 @@ test('local callback, service validation, public sync, offline copy and private 
   await assert.rejects(fs.access(cacheFile));
   const disconnected = await restored.update('disconnect');
   assert.equal(disconnected.account.id, undefined);
-  assert.deepEqual(await fs.readdir(base.dir), []);
+  assert.deepEqual(
+    (await fs.readdir(base.dir)).filter((name) => !name.startsWith('steam-installation-')),
+    []
+  );
 });
 test('malformed or unsupported configuration cannot initiate login', async (t) => {
   const base = await profile(t);
@@ -159,11 +172,11 @@ test('malformed or unsupported configuration cannot initiate login', async (t) =
   ]) {
     assert.throws(() => serviceOrigin(url));
     let attempts = 0;
-    const store = accountStore({ ...base, address: url, login: async () => attempts++ });
+    const store = accountStore({ ...base, address: url, open: async () => attempts++ });
     assert.equal((await store.update('connect')).account.configured, false);
     assert.equal(attempts, 0);
   }
-  base.settings.restricted = true;
+  base.policy.accountsEnabled = false;
   assert.equal((await accountStore(base).update('connect')).account.id, undefined);
 });
 test('no usable keyring means memory-only credentials, clear removes the offline copy', async (t) => {
@@ -179,10 +192,16 @@ test('no usable keyring means memory-only credentials, clear removes the offline
   const withKeys = accountStore(base);
   assert.equal((await withKeys.update('connect')).account.remembered, true);
   await withKeys.update('clear');
-  assert.deepEqual(await fs.readdir(base.dir), ['steam-session.json']);
+  assert.deepEqual(
+    (await fs.readdir(base.dir)).filter((name) => !name.startsWith('steam-installation-')),
+    ['steam-session.json']
+  );
   base.settings.cache = false;
   await withKeys.update('sync');
-  assert.deepEqual(await fs.readdir(base.dir), ['steam-session.json']);
+  assert.deepEqual(
+    (await fs.readdir(base.dir)).filter((name) => !name.startsWith('steam-installation-')),
+    ['steam-session.json']
+  );
   const offline = accountStore({
     ...base,
     request: async () => {
@@ -196,7 +215,6 @@ test('browser errors and cancelled sign-in leave existing login alone', async (t
   const base = await profile(t);
   const failed = accountStore({
     ...base,
-    login: signIn,
     open: () => {
       throw Error('not available');
     },
@@ -204,27 +222,36 @@ test('browser errors and cancelled sign-in leave existing login alone', async (t
   assert.equal((await failed.update('connect')).issue, 'browser');
   const cancelled = accountStore({
     ...base,
-    login: signIn,
-    open: (url) => fetch(new URL(url).searchParams.get('openid.return_to') + '?openid.mode=cancel'),
+    request: async (url, opts) =>
+      url.endsWith('/poll') ? Response.json({ cancelled: true }) : base.request(url, opts),
   });
   assert.equal((await cancelled.update('connect')).issue, 'cancelled');
-  let opening;
+  let started;
   const initiated = new Promise((resolve) => {
-    opening = resolve;
+    started = resolve;
   });
-  const waiting = accountStore({ ...base, login: signIn, open: opening });
+  let closed = 0;
+  const waiting = accountStore({
+    ...base,
+    request: async (url, opts) => {
+      if (url.endsWith('/poll')) {
+        started();
+        return Response.json({ pending: true });
+      }
+      if (url.endsWith('/cancel')) closed++;
+      return base.request(url, opts);
+    },
+  });
   const pending = waiting.update('connect');
-  const link = new URL(await initiated);
+  await initiated;
   await waiting.update('cancel');
   assert.equal((await pending).issue, 'cancelled');
-  await wait(10);
-  await assert.rejects(fetch(link.searchParams.get('openid.return_to')));
+  assert.equal(closed, 1);
   await accountStore(base).update('connect');
   const swap = accountStore({
     ...base,
-    login: async () => {
-      throw Error('cancelled');
-    },
+    request: async (url, opts) =>
+      url.endsWith('/poll') ? Response.json({ cancelled: true }) : base.request(url, opts),
   });
   await swap.initialize();
   const previous = swap.snapshot();
@@ -239,6 +266,54 @@ test('expired login removes stored tokens and stale games, including after resta
   assert.equal(result.account.status, 'expired');
   assert.equal(result.account.id, undefined);
   assert.deepEqual(result.owned, []);
-  assert.deepEqual(await fs.readdir(base.dir), []);
+  assert.deepEqual(
+    (await fs.readdir(base.dir)).filter((name) => !name.startsWith('steam-installation-')),
+    []
+  );
   assert.equal((await accountStore(base).initialize()).account.status, 'local');
+});
+test('installation persists encrypted across disconnects, scoped to one server, fails closed on damage', async (t) => {
+  const base = await profile(t);
+  const keys = [];
+  const request = async (url, opts) => {
+    keys.push(opts.headers['X-WineRift-Key']);
+    return base.request(url, opts);
+  };
+  const first = accountStore({ ...base, request });
+  await first.update('connect');
+  await first.update('disconnect');
+  const [name] = await fs.readdir(base.dir);
+  assert.match(name, /^steam-installation-[0-9a-f]{64}\.bin$/);
+  const file = path.join(base.dir, name);
+  assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+  assert.match(await fs.readFile(file, 'utf8'), /^reference-/);
+  await accountStore({ ...base, request }).update('connect');
+  assert.equal(new Set(keys).size, 1);
+  await accountStore({ ...base, request, address: 'https://other.example.org' }).update('connect');
+  assert.equal(new Set(keys).size, 2);
+  await fs.writeFile(file, 'broken');
+  assert.equal((await accountStore({ ...base, request }).update('connect')).issue, 'keyring');
+  assert.equal(await fs.readFile(file, 'utf8'), 'broken');
+});
+test('revoked installation clears saved session and cached games', async (t) => {
+  const base = await profile(t);
+  await accountStore(base).update('connect');
+  const store = accountStore({ ...base, request: async () => new Response('', { status: 403 }) });
+  const outcome = await store.update('sync');
+  assert.equal(outcome.issue, 'blocked');
+  assert.equal(outcome.account.id, undefined);
+  assert.deepEqual(outcome.owned, []);
+  assert.equal((await fs.readdir(base.dir)).length, 1);
+});
+
+test('preview allows account sync with Steam Store lookups disabled', async (t) => {
+  const base = await profile(t);
+  const policy = require('./integrations.cjs').integrations(base.dir, undefined, 0, true, true);
+  const store = accountStore({ ...base, policy });
+  assert.equal(store.snapshot().account.configured, true);
+  const result = await store.update('connect');
+  assert.equal(result.account.id, id);
+  assert.equal(result.owned[0].appId, 42);
+  assert.equal(policy.get().metadata, false);
+  await assert.rejects(fs.stat(path.join(base.dir, 'steam-owned.json')), { code: 'ENOENT' });
 });

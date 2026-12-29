@@ -2,7 +2,7 @@
 
 **Your Windows game library on Linux.** Install games with Wine or Proton, keep a working setup for each title and launch them from one place. Free and open source, with no WineRift account required.
 
-[Polski](README.pl.md) · **[Download beta v0.1.0-beta.4](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.4)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Polski](README.pl.md) · **[Download beta v0.1.0-beta.5](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5)** · [Installation](docs/INSTALL.md) · [User guide (PL)](docs/GUIDE-PL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **[Website](https://breathworklabs.github.io/winerift/)** · [Watch the 48-second tour](https://breathworklabs.github.io/winerift/#demo) · [Compare launchers](docs/COMPARISON.md)
 
@@ -10,9 +10,11 @@
 
 *Demo library with 12 real titles and simulated sessions. Inclusion does not establish game compatibility. The demo uses [separately licensed artwork](ARTWORK_CREDITS.md). The beta does not fetch covers from Steam.*
 
-The desktop source build includes a [Steam library](docs/STEAM.md) with local discovery, shared collections, playtime tracking, ReShade and optional Sunshine streaming to paired Moonlight devices. Account sync needs a separately configured service.
+**Beta.5 for Linux x86-64** adds a [Steam library](docs/STEAM.md) with local discovery, collections and playtime tracking. Link your account in the browser to see games available for installation. The preview connects to `steam.breathworklabs.com` and installs games through the Steam client. You do not need your own API key.
 
-The source build also lets you [connect GOG and Epic Games accounts](docs/STORES.md) and install, update and play games independently of the Heroic app.
+You can also [link GOG and Epic Games](docs/STORES.md) to install, update and play games. WineRift downloads gogdl and Legendary separately. The Heroic app is optional.
+
+The source build needs a [configured Steam service](steam-service/README.md) for account sync. It also offers WineRift Native downloads with Steam Guard QR approval. Some games still require the Steam client to run.
 
 <details>
 <summary>Watch favorites and sorting · GIF</summary>
@@ -54,7 +56,7 @@ Sort by last launch to return to a game you paused, or by playtime to see which 
 
 ### What the beta connects to
 
-The **0.1.0-beta.4 preview packages** block Steam library lookups, artwork, publisher news and HowLongToBeat requests, even if a previous installation enabled them. The source build offers these services as opt-ins. Games, installers, browser links and runtime downloads can still use the network. WineRift checks GitHub for updates at startup at most once every 24 hours. You can turn this off under **Settings → System and updates**.
+The beta.5 packages block Steam Store lookups, remote Steam artwork, publisher news and HowLongToBeat requests, even if a previous installation enabled them. The source build offers these services as opt-ins. Games, installers, browser links and runtime downloads can still use the network. WineRift checks GitHub for updates at startup at most once every 24 hours. You can turn this off under **Settings → System and updates**.
 
 Your library and session history stay on your computer, normally in `~/.config/wine-game-manager`. Keep a separate backup of your prefixes and saves, which can live elsewhere.
 

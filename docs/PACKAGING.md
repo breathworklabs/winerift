@@ -47,6 +47,12 @@ Przy pierwszym uruchomieniu potwierdź słowem **tak** i ustaw niepuste hasło w
 
 Skrypt sprawdza komplet plików i ich sumy, podpisuje listę SHA256SUMS i weryfikuje ją w oddzielnym katalogu GPG. Wyniki to release/SHA256SUMS.asc i release/WineRift-public.asc. Podaj pełny odcisk klucza niezależnym kanałem. Podpis potwierdza listę plików, nie jest podpisem repozytorium APT. Po przebudowie podpisz ponownie. Próba na oddzielnym kluczu testowym powiodła się, zmodyfikowany plik został odrzucony.
 
+## Rewizja 10 — beta.5
+
+Zbuduj `npm run package:preview`, sprawdź pliki poleceniem `WINERIFT_PREVIEW=1 bash scripts/test-package-files.sh`, a następnie wykonaj `bash scripts/test-ui.sh preview`. Ostatni test uruchamia moduły rozpakowanego DEB w Electronie pod Xvfb z tymczasowym profilem. Symuluje sieć, narzędzia sklepów i otwieranie przeglądarki. Sprawdza domenę Steam, dostępność trzech kont i blokady usług. Test plików porównuje zawartość programu w DEB i AppImage.
+
+W obu wariantach `accountIntegrations` włącza konta. W preview `steamService` zawiera wyłącznie adres HTTPS usługi, a `libraryIntegrations: false` blokuje dodatkowe zapytania i WineRift Native. Nie kopiuj do paczki konfiguracji serwera ani profili. [Zakres i warunki integracji](DISTRIBUTION.md).
+
 ## Rewizja 6 — dwa warianty testowe
 
 | Polecenie | Katalog | Integracje biblioteki |

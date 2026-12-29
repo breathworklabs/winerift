@@ -2,6 +2,7 @@ const { app, shell, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const dir = app.getPath('userData');
 assert.match(dir, /^\/tmp\/wgm-stores-[a-zA-Z0-9]+$/);
@@ -17,7 +18,7 @@ process.env.WGM_GAMES_ROOT = path.join(dir, 'Games', 'Wine');
 fs.writeFileSync(path.join(profile, 'updates-disabled'), '');
 fs.writeFileSync(
   path.join(profile, 'integrations.json'),
-  JSON.stringify({ metadata: false, images: false, cache: false, news: false, hltb: false })
+  JSON.stringify({ metadata: false, images: false, cache: true, news: false, hltb: false })
 );
 const opened = [];
 shell.openExternal = async (url) => opened.push(new URL(url).hostname);
@@ -34,6 +35,8 @@ require('../electron/reshade-process-guard.cjs').inspectWineActivity = async () 
   uncertain: false,
 });
 const coverRequests = [];
+const inspections = { epic: 0, gog: 0 };
+let estimateRequests = 0;
 global.fetch = async (url) => {
   if (String(url).startsWith('https://galaxy-library.gog.com/'))
     return Response.json({ items: [{ platform_id: 'gog', external_id: '101' }] });
@@ -56,6 +59,13 @@ require('../electron/wizard-runtime.cjs').discoverRuntimes = async () => [
 bridge.registerStores = (opts) =>
   register({
     ...opts,
+    ipcMain: {
+      handle: (channel, handler) =>
+        opts.ipcMain.handle(channel, (...args) => {
+          if (channel === 'stores:estimate') estimateRequests++;
+          return handler(...args);
+        }),
+    },
     verifyGameStopped: async () => true,
     provider: (root, k) => {
       const client = {
@@ -86,6 +96,7 @@ bridge.registerStores = (opts) =>
                 asset_infos: { Windows: { build_version: '1.0' } },
               },
             ]);
+          if (args[0] === 'info') inspections[k]++;
           if (args[0] === 'info')
             return JSON.stringify(
               k === 'epic'
@@ -95,8 +106,9 @@ bridge.registerStores = (opts) =>
                     languages: ['pl', 'en'],
                     buildId: 1,
                     size: {
-                      '*': { disk_size: 2 * 2 ** 30, download_size: 2 ** 30 },
-                      pl: { disk_size: 2 ** 30, download_size: 2 ** 29 },
+                      '*': { disk_size: 0, download_size: 0 },
+                      pl: { disk_size: 3 * 2 ** 30, download_size: 3 * 2 ** 29 },
+                      en: { disk_size: 2 * 2 ** 30, download_size: 2 ** 30 },
                     },
                     dlcs: [{ size: { '*': { disk_size: 2 ** 30, download_size: 2 ** 29 } } }],
                   }
@@ -154,12 +166,58 @@ app.once('browser-window-created', (_, win) => {
     await run(el(s) + '.click()');
     await delay(80);
   }
+  async function checkAccount(k) {
+    const panel = '[data-account="' + k + '"]';
+    const stamp = panel + ' time.account-sync';
+    await wait(el(stamp) + '?.dateTime');
+    assert.equal(await run(el(panel) + '.dataset.status'), 'linked');
+    assert.equal(await run(el(panel + ' h2') + '.textContent'), 'Player');
+    assert.match(await run(el(stamp) + '.title'), /Ostatnia synchronizacja.*\d\d:\d\d:\d\d/);
+    assert.doesNotMatch(await run(el(stamp) + '.textContent'), /\d\d:\d\d:\d\d/);
+    const previous = await run(el(stamp) + '.dateTime');
+    await click(panel + ' .account-refresh');
+    await wait(el(stamp) + '?.dateTime > ' + JSON.stringify(previous));
+    const original = win.getSize();
+    win.setSize(640, 500);
+    await delay(160);
+    const layout = await run(`(() => {
+      const panel = ${el(panel)};
+      const buttons = [...panel.querySelectorAll('.account-actions button')];
+      return {
+        aligned: panel.querySelector('.account-avatar').getBoundingClientRect().left ===
+          document.querySelector('.catalog-search').getBoundingClientRect().left,
+        overflow: panel.scrollWidth > panel.clientWidth,
+        actions: buttons.map(b => [b.getBoundingClientRect().top, b.getAttribute('aria-label'), !!b.querySelector('svg')])
+      };
+    })()`);
+    assert.equal(layout.aligned, true);
+    assert.equal(layout.overflow, false);
+    assert.deepEqual(layout.actions, [
+      [layout.actions[0][0], 'Odśwież bibliotekę', true],
+      [layout.actions[0][0], 'Rozłącz konto', true],
+    ]);
+    await click(panel + ' .account-disconnect');
+    await wait(el('.disconnect-confirm'));
+    await run(
+      'document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))'
+    );
+    await wait('!' + el('.disconnect-confirm'));
+    assert.equal(await run('document.activeElement.matches(".account-disconnect")'), true);
+    assert.equal(await run(el(panel) + '.dataset.status'), 'linked');
+    win.setSize(...original);
+    await delay(120);
+  }
   win.webContents.once('did-finish-load', async () => {
     try {
       for (const k of ['gog', 'epic']) {
         const source = '[data-page="' + k + '"]';
         await click(source);
-        await click('.store-account button');
+        await wait(el('.store-account .account-link'));
+        assert.equal(
+          await run(el('.store-account .account-link') + '.innerText'),
+          k === 'gog' ? 'Połącz z GOG' : 'Połącz z Epic Games'
+        );
+        await click('.store-account .account-connect');
         await wait(el('.store-account input'));
         await run(
           `(()=>{const input=document.querySelector('.store-account input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'fixtureCode');input.dispatchEvent(new Event('input',{bubbles:true}))})()`
@@ -167,13 +225,26 @@ app.once('browser-window-created', (_, win) => {
         await click('.store-account form button');
         await wait(el('.catalog-grid .store-mark') + '?.textContent==="' + k.toUpperCase() + '"');
         await wait(el('.catalog-grid .store-art img') + '?.naturalWidth>0');
+        await checkAccount(k);
         const previous = k === 'gog' ? 0 : 1;
         const counts = async (installed) => {
           await wait(el(source + ' .source-count') + '.textContent==="' + installed + ' / 1"');
-          await wait(el('.nav-all > span') + '.textContent==="' + (previous + installed) + '"');
+          await wait(
+            el('.nav-all .source-count') +
+              '.textContent==="' +
+              (previous + installed) +
+              ' / ' +
+              (previous + 1) +
+              '"'
+          );
         };
         await counts(0);
         await wait(el('.catalog-grid .store-size') + '?.textContent.includes("3,00 GiB")');
+        const overlay = el('.catalog-grid .store-overlay') + '?.textContent';
+        await wait(overlay + '?.includes("3,00 GiB")');
+        assert.ok((await run(overlay)).includes((k === 'gog' ? '1,50' : '1,00') + ' GiB'));
+        assert.doesNotMatch(await run(overlay), /ReShade|Runtime/);
+        const checked = estimateRequests;
         if (process.env.WR_STORE_SCREENSHOT)
           fs.writeFileSync(
             process.env.WR_STORE_SCREENSHOT + '.grid.png',
@@ -183,12 +254,26 @@ app.once('browser-window-created', (_, win) => {
         await checkCover('.game-row .store-art.' + k, true);
         await click('[aria-label="Lista"]');
         await checkCover('.catalog-line .store-art', true);
-        await wait(el('.line-size .store-size') + '?.textContent.includes("3,00 GiB")');
+        assert.match(await run(el('.line-size .store-size') + '.textContent'), /3,00 GiB/);
         await click('[aria-label="Siatka"]');
+        const loaded = once(win.webContents, 'did-finish-load');
+        win.reload();
+        await loaded;
+        await click(source);
+        await wait(el('.catalog-grid .store-size'));
+        assert.match(await run(el('.catalog-grid .store-size') + '.textContent'), /3,00 GiB/);
+        assert.ok(
+          await run(
+            el('.catalog-grid .store-size') + '.title.includes("' + (k === 'gog' ? '1,50' : '1,00') + ' GiB")'
+          )
+        );
+        await delay(550);
+        assert.equal(estimateRequests, checked, 'warm cards must skip even the estimate IPC after a reload');
         await click('.catalog-grid .card');
         await checkCover('.store-preview .store-art', true);
         await wait(el('.store-confirm') + ' && !' + el('.store-confirm') + '.disabled');
         await wait(el('.install-sizes b') + '?.textContent.includes("3,00 GiB")');
+        assert.equal(inspections[k], 1, 'grid, list and installer reuse the same details');
         if (k === 'gog') {
           const dlc = '.store-panel label:last-of-type input[type=checkbox]';
           await click(dlc);
@@ -202,10 +287,20 @@ app.once('browser-window-created', (_, win) => {
         await wait(el('.store-panel') + ' && !' + el('.store-job'));
         await click('.store-panel header button');
         await counts(1);
+        assert.equal(inspections[k], 2, 'verify current manifest before installation');
         await checkCover('.catalog-grid .store-art', false);
+        assert.equal(await run('!!' + el('.catalog-grid .store-overlay')), false);
         await checkCover('.game-row .store-art.' + k, false);
         await click('.catalog-grid .card');
-        await wait(el('.game-view .store-account'));
+        await wait(el('.game-view .catalog-cover .store-art.' + k + ' img') + '?.naturalWidth>0');
+        assert.equal(await run('!!' + el('.game-view .store-account,.game-view .store-updates')), false);
+        assert.equal(await run(el('.game-toolbar .action-play') + '.textContent'), 'Graj');
+        assert.ok(await run('!!' + el('.game-toolbar .action-play svg')));
+        assert.match(await run(el('.catalog-state') + '.textContent'), /Zainstalowana.*Proton/);
+        assert.match(
+          await run('getComputedStyle(' + el('.game-toolbar .action-play') + ').backgroundImage'),
+          /104, 229, 199/
+        );
         assert.match(await run(el('.game-view') + '.innerText'), /ReShade/);
 
         const stored = () =>
@@ -216,8 +311,12 @@ app.once('browser-window-created', (_, win) => {
         await click('.cast-toggle');
         await wait(el('.cast-toggle') + '.getAttribute("aria-pressed")==="true"');
         await click('.cast-toggle');
-        for (const which of ['nth-last-child(2)', 'last-child']) {
-          await click('.game-view .store-account button:' + which);
+        await click('.game-view .detail-tabs button:nth-child(3)');
+        await click('.game-view .store-updates [data-action="check"]');
+        await wait(el('.store-updates [role="status"]') + '?.innerText.includes("Brak nowszej wersji")');
+        assert.equal(inspections[k], 3, 'explicit update check bypasses the cache');
+        for (const which of ['update', 'repair']) {
+          await click('.game-view .store-updates [data-action="' + which + '"]');
           await wait(el('.store-job progress'));
           await wait(el('.store-panel') + ' && !' + el('.store-job'));
           await click('.store-panel header button');
@@ -235,13 +334,24 @@ app.once('browser-window-created', (_, win) => {
         await wait(el('.store-panel') + ' && !' + el('.store-job'));
         await click('.store-panel header button');
         assert.equal(stored().protonCompatDataPath, before.protonCompatDataPath);
+        await click('.settings-nav');
+        await wait(
+          el('.settings-view [data-account="' + k + '"] .account-id') + '?.textContent === "Player"'
+        );
+        assert.deepEqual(
+          await run(
+            '[...document.querySelectorAll(".settings-view .account-panel")].map(p => p.dataset.account)'
+          ),
+          ['steam', 'gog', 'epic']
+        );
         await click(source);
-        await click('.store-account button:last-child');
+        await click('.store-account .account-disconnect');
+        await click('.disconnect-confirm .danger');
         await wait(el('.store-account') + '.innerText.includes("GitHub")');
         await wait(el('.catalog-grid .card'));
       }
       await click('.nav-all');
-      await wait(el('.rift-brand p') + '.textContent.startsWith("2 gry")');
+      await wait(el('.library-counts') + '?.textContent==="Wszystkie 2·Zainstalowane 2"');
       assert.equal(coverRequests.length, 2);
       assert.deepEqual(opened, ['auth.gog.com', 'www.epicgames.com']);
       const data = JSON.parse(fs.readFileSync(path.join(profile, 'library.json')));

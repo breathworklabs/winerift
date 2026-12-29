@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-beta.5 · 2026-12-29
+
+- Discover local Steam installations, link an account in the system browser and sync visible games through `steam.breathworklabs.com`. Each installation signs its own requests. Steam API credentials stay on the server.
+- Connect GOG and Epic Games using separately downloaded gogdl and Legendary tools. Install, update and repair owned games, and track transfers in the download queue.
+- Browse games across sources, filter installed and available titles, and manage linked accounts from Settings. Opt in to local library caching separately in the preview.
+- Preview packages use the Steam client for installs. WineRift Native, Steam Store lookups, remote Steam artwork, publisher news, SteamCMD.net and HowLongToBeat requests remain disabled.
+
 ## 0.1.0-beta.4 · 2026-12-20
 
 - Transfer saves across Wine and Proton profiles, Unreal launchers and manually selected folders. Verify a backup before restoring it and preview library changes.

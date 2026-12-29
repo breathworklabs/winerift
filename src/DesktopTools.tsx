@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { API, Game } from './desktop';
+import { useWindowVisible } from './useWindowVisible';
 import { tr, localizeError } from './i18n';
 import {
   Play,
@@ -17,6 +18,7 @@ import {
 import './desktop-tools.css';
 type Status = {
   version?: string;
+  buildLabel?: string;
   lastCheck?: number | null;
   pending: { id: string; seconds: number; volatile: boolean }[];
   uncertain: string[];
@@ -42,6 +44,7 @@ export type ToolsAPI = {
   shortcut(id: string, place: 'desktop' | 'menu'): Promise<string>;
 };
 export function useDesktop(api: API | undefined, games: Game[], onOpen: (id: string | null) => void) {
+  const visible = useWindowVisible();
   const [status, setStatus] = useState<Status>({ pending: [], uncertain: [], tray: false });
   const [offer, setOffer] = useState<Release>();
   useEffect(() => {
@@ -93,11 +96,12 @@ export function useDesktop(api: API | undefined, games: Game[], onOpen: (id: str
       setOffline({});
       return;
     }
+    if (!visible) return;
     let stopped = false,
       busy = false;
     let timer: number;
     const check = async () => {
-      if (busy || stopped || document.hidden) return;
+      if (busy || stopped) return;
       window.clearTimeout(timer);
       busy = true;
       try {
@@ -120,14 +124,12 @@ export function useDesktop(api: API | undefined, games: Game[], onOpen: (id: str
       }
     };
     window.addEventListener('focus', focus);
-    document.addEventListener('visibilitychange', focus);
     return () => {
       stopped = true;
       clearTimeout(timer);
       window.removeEventListener('focus', focus);
-      document.removeEventListener('visibilitychange', focus);
     };
-  }, [api, games]);
+  }, [api, games, visible]);
   return {
     status,
     offline,

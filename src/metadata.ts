@@ -58,7 +58,8 @@ export async function searchSteamGames(
   if (Array.isArray(items) && !items.length && subtitle !== term) {
     items = await lookup(subtitle);
   }
-  return (Array.isArray(items) ? items : [])
+  if (!Array.isArray(items)) throw Error('Invalid Steam search response.');
+  return items
     .map((raw: unknown) => {
       const item = record(raw);
       const appId = Number(item.id);

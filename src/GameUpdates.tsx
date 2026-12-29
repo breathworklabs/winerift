@@ -1,6 +1,13 @@
 import { tr, localizeError } from './i18n';
 import { useEffect, useState } from 'react';
-import { latestRelease, readNewsCache, saveNewsCache, compareRelease, type SteamNewsItem } from './updates';
+import {
+  needsRefresh,
+  latestRelease,
+  readNewsCache,
+  saveNewsCache,
+  compareRelease,
+  type SteamNewsItem,
+} from './updates';
 import './updates.css';
 
 type Props = {
@@ -73,6 +80,10 @@ export function GameUpdates({
       setNews(data.items);
       setChecked(data.checked);
       setCached(true);
+      if (!revision && !needsRefresh(data.checked)) {
+        setBusy(false);
+        return;
+      }
     }
     setBusy(true);
     getNews(appId)
