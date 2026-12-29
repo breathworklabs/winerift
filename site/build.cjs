@@ -24,8 +24,8 @@ for(const lang of Object.keys(pages)){
  const url=pages[lang];
  const pageTitle=t('WineRift — Wine and Proton game launcher for Linux','WineRift — menedżer gier na Linuksa z obsługą Wine i Protona');
  const description=t(
-   'Launch Windows games on Linux with Wine or Proton. Manage individual game profiles, back up saves, switch ReShade presets and track playtime in WineRift.',
-   'Uruchamiaj gry Windows na Linuksie przez Wine lub Proton. W WineRift ustawisz profile, zrobisz kopie zapisów, zmienisz presety ReShade i sprawdzisz czas gry.'
+   'Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.',
+   'Połącz konta Steam, GOG i Epic Games w WineRift. Uruchamiaj gry Windows na Linuksie przez Wine lub Proton, twórz kopie zapisów i sprawdzaj czas gry.'
  );
  const preview=base+'social-preview.jpg';
  const application={
@@ -63,31 +63,40 @@ for(const lang of Object.keys(pages)){
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
 </head><body>
 <header><nav class="wrap"><a class="logo" href="#top"><img src="icon.png" alt="" width="34" height="34">${brand}</a>
+<a class="desktop" href="#integrations">${t('Integrations','Integracje')}</a>
 <a class="desktop" href="#features">${t('Features','Funkcje')}</a><a href="${repo}">GitHub ↗</a>
 <a class="lang" href="${t('pl.html','./')}" lang="${t('pl','en')}">${t('Polski','English')}</a></nav></header>
 <main id="top">
 <section class="hero"><div class="wrap"><small>Linux x86-64 &nbsp; / &nbsp; ${t('Free and open source','Za darmo · Open source')}</small>
 <h1>${brand}</h1><h2>${title}</h2>
-<p>${t('Launch games with Wine or Proton. Keep each game’s settings, saves and play history together.','Uruchamiaj gry przez Wine lub Proton. Miej ustawienia, zapisy i historię każdej gry w jednym miejscu.')}</p>
+<p>${t('Link your','Połącz konta')} <a href="#integrations">${t('Steam, GOG and Epic Games','Steam, GOG i Epic Games')}</a>${t(' accounts. Browse your games in one library and launch them with Wine or Proton.','. Przeglądaj gry w jednej bibliotece i uruchamiaj je przez Wine lub Proton.')}</p>
 <div class="buttons"><a class="btn" href="#download">↓ &nbsp;${t('Download beta','Pobierz betę')}</a><a class="btn ghost" href="#demo">▷ &nbsp;${t('Watch','Zobacz')} · 0:48</a></div>
 </div></section>
-<section id="features" class="wrap"><small>01 &nbsp; / &nbsp; ${t('Library','Biblioteka')}</small>
+<section class="wrap" id="integrations" aria-labelledby="stores-title">
+<small>01 &nbsp; / &nbsp; ${t('Integrations','Integracje')}</small>
+<h2 id="stores-title">${t('Three stores, one library.','Trzy sklepy, jedna biblioteka.')}</h2>
+<div class="stores">
+<article><h3>Steam</h3><p>${t('WineRift detects installed games. Link your account to sync your library and playtime. The Steam client handles new installs.','WineRift wykrywa zainstalowane gry. Połącz konto, żeby zsynchronizować bibliotekę i czas gry. Nowe gry zainstalujesz przez klienta Steam.')}</p></article>
+<article><h3>GOG</h3><p>${t('Install games directly from WineRift. Choose a language and whether to include your DLC, then check for updates in the app.','Instaluj gry bezpośrednio w WineRift. Wybierz język i zdecyduj, czy pobrać posiadane dodatki. W aplikacji sprawdzisz też aktualizacje.')}</p></article>
+<article><h3>Epic Games</h3><p>${t('Browse your collection, queue downloads and update or repair installed games without leaving WineRift.','Przeglądaj kolekcję, dodawaj gry do kolejki pobierania, instaluj aktualizacje i naprawiaj pliki gier bez wychodzenia z WineRift.')}</p></article>
+</div></section>
+<section id="features" class="wrap"><small>02 &nbsp; / &nbsp; ${t('Library','Biblioteka')}</small>
 <h2>${t('Keep the setup that works.','Zachowaj ustawienia, które działają.')}</h2>
 <div class="split"><a href="library-${lang}.png"><img class="shot" src="library-${lang}.png" alt="${t('WineRift game library with cover art and favorites','Biblioteka gier WineRift z okładkami i ulubionymi grami')}" width="1390" height="1040"></a>
 <div>${[
 [t('One profile per game','Osobny profil każdej gry'),t('Pick a runtime and review network access in Firejail. Resume a finished installation if you still need to choose the EXE.','Wybierz środowisko i sprawdź dostęp do sieci w Firejail. Gdy po instalacji pozostaje wybór EXE, wróć do niej w kreatorze.')],
 [t('Try a different look','Zmień wygląd gry'),t('Switch ReShade presets and check the shader compilation log. On supported setups, change mod order without replacing the original files.','Zmieniaj presety ReShade i sprawdzaj log kompilacji shaderów. W obsługiwanych konfiguracjach zmieniaj kolejność modów bez nadpisywania oryginałów.')],
 [t('Look after your saves','Zadbaj o zapisy'),t('Select a save folder, take a backup before experimenting and restore it from the app.','Wskaż folder zapisów, zrób kopię przed eksperymentami i przywróć ją z poziomu aplikacji.')]].map(([a,b])=>`<article><h3>${a}</h3><p>${b}</p></article>`).join('')}</div></div></section>
-<section class="wrap split reverse"><div><small>02 &nbsp; / &nbsp; ${t('Statistics','Statystyki')}</small><h2>${t('Pick up where you left off.','Wróć do ostatniej sesji.')}</h2>
+<section class="wrap split reverse"><div><small>03 &nbsp; / &nbsp; ${t('Statistics','Statystyki')}</small><h2>${t('Pick up where you left off.','Wróć do ostatniej sesji.')}</h2>
 <p>${t('Sort by last launch, see your weekly playtime or open the session history for a single game. Your library stays on your computer. No WineRift account required.','Sortuj według ostatniego uruchomienia, zobacz czas gry w tym tygodniu lub przejrzyj sesje wybranego tytułu. Biblioteka zostaje na komputerze. Nie potrzebujesz konta WineRift.')}</p></div>
 <a href="stats-${lang}.png"><img class="shot" loading="lazy" src="stats-${lang}.png" alt="${t('WineRift playtime statistics and session history','Statystyki czasu gry i historia sesji w WineRift')}" width="1390" height="1040"></a></section>
-<section class="wrap" id="demo"><small>03 &nbsp; / &nbsp; ${t('Walkthrough','Prezentacja')}</small><h2>${t('See WineRift in action.','Zobacz WineRift w akcji.')}</h2>
+<section class="wrap" id="demo"><small>04 &nbsp; / &nbsp; ${t('Walkthrough','Prezentacja')}</small><h2>${t('See WineRift in action.','Zobacz WineRift w akcji.')}</h2>
 <video controls playsinline preload="none" poster="social-preview.jpg" width="1920" height="1080" src="output.mp4"><track kind="captions" label="English" srclang="en" src="demo.vtt"><track kind="subtitles" label="Polski" srclang="pl" src="demo-pl.vtt" ${pl?'default':''}></video>
 <p class="note">${t('Demo library with simulated sessions. Game compatibility varies.','Biblioteka demonstracyjna z symulowanymi sesjami. Zgodność zależy od gry.')} <a href="${repo}/blob/main/ARTWORK_CREDITS.md">${t('Artwork credits','Autorzy grafik')} ↗</a></p></section>
 <section class="wrap" id="download"><small>v${version} &nbsp; / &nbsp; Linux x86-64</small><h2>${t('Download WineRift','Pobierz WineRift')}</h2>
 <p>${t('Choose the Debian package on Ubuntu for the included AppArmor profile. Games and Wine are installed separately.','Na Ubuntu wybierz pakiet .deb z profilem AppArmor. Gry i Wine instalujesz osobno.')}</p>
 <div class="buttons"><a class="btn" href="${download}wine-game-manager_0.1.0-10_amd64.deb">↓ &nbsp; Ubuntu · .deb</a><a class="btn ghost" href="${download}WineRift-0.1.0-x86_64.AppImage">↓ &nbsp; AppImage</a></div>
-<p class="note">${t('Link Steam, GOG and Epic Games in Settings. Steam installs use the Steam client. Steam Store lookups, remote Steam artwork, news and HowLongToBeat searches are disabled.','W ustawieniach połączysz konta Steam, GOG i Epic Games. Gry Steam instaluje klient Steam. Wyszukiwanie w sklepie Steam, pobieranie grafik i wiadomości Steam oraz zapytania do HowLongToBeat są wyłączone.')}</p>
+<p class="note">${t('Link accounts in Settings. GOG and Epic Games support is experimental. Steam Store lookups, remote Steam artwork, news and HowLongToBeat searches are disabled.','Konta połączysz w ustawieniach. Obsługa GOG i Epic Games jest eksperymentalna. Wyszukiwanie w sklepie Steam, pobieranie grafik i wiadomości Steam oraz zapytania do HowLongToBeat są wyłączone.')}</p>
 <a href="${install}">${t('Installation guide','Instrukcja instalacji')}</a> &nbsp; · &nbsp; <a href="${release}">${t('Signatures and checksums','Podpisy i sumy kontrolne')}</a></section>
 </main><footer class="wrap"><a class="logo" href="#top">${brand}</a><a href="${repo}/issues/new/choose">${t('Feedback','Zgłoś uwagę')}</a><a href="${repo}/blob/main/LICENSE">MIT</a><a href="${repo}/blob/main/PRIVACY.md">${t('Privacy (PL)','Prywatność')}</a></footer></body></html>`;
  fs.writeFileSync(out+'/'+(pl?'pl':'index')+'.html',html);

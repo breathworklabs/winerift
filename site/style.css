@@ -19,6 +19,7 @@ h2{font-size:clamp(32px,3.7vw,54px);margin:18px 0 32px}
 .hero h2{font-size:clamp(26px,2.5vw,40px);max-width:15em;margin-bottom:16px}
 p{color:#b9cada;max-width:61ch}
 .hero p{max-width:min(44%,440px);color:#d1dfeb;font-size:19px}
+.hero p a{font-weight:800;text-decoration-thickness:1px;text-underline-offset:4px}
 .buttons{gap:14px;flex-wrap:wrap;margin:32px 0}
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 23px;font-weight:800;border-radius:8px;background:#6beedf;color:#061623;min-height:52px}
 .btn:hover{background:#aafff6;text-decoration:none;color:#071621}
@@ -31,10 +32,15 @@ video{background:#040910;aspect-ratio:16/9}
 h3{margin:0;font-size:23px}
 article p{margin:9px 0 0}
 article+article{margin-top:29px}
+.stores{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,3vw,44px)}
+.stores h3{color:#72efe2}
+.stores article+article{margin:0;padding-left:clamp(24px,3vw,44px);border-left:1px solid #304658}
 .note{font-size:15px;margin:24px 0;max-width:86ch}
 footer{padding-block:34px;flex-wrap:wrap}
 @media(max-width:850px){
 .split{grid-template-columns:1fr;gap:34px}
+.stores{grid-template-columns:1fr}
+.stores article+article{padding:24px 0 0;border-left:0;border-top:1px solid #304658}
 .hero{padding-top:300px;padding-bottom:24px;background:linear-gradient(0deg,#09131e 0 calc(100% - 390px),transparent calc(100% - 200px)),url(rift.png) 61% 0/auto 420px no-repeat}
 .hero p{max-width:34em}
 .desktop{display:none}
