@@ -4,7 +4,7 @@ process.chdir(path.join(__dirname,'..'));
 const riftLight=fs.readFileSync('site/rift-light.svg','utf8');
 const out='.stage/pages';
 fs.mkdirSync(out,{recursive:true});
-for(const file of ['public/rift.png','public/icon.png','docs/social-preview.jpg','docs/media/demo.vtt','docs/media/demo-pl.vtt','demo-output/output.mp4','docs/screenshots/library-en.png','docs/screenshots/library-pl.png','docs/screenshots/stats-en.png','docs/screenshots/stats-pl.png','site/style.css']){
+for(const file of ['public/rift.png','public/icon.png','docs/social-preview.jpg','docs/media/demo.vtt','docs/media/demo-pl.vtt','demo-output/output.mp4','demo-output/output-pl.mp4','demo-output/frames/demo.jpg','demo-output/frames/demo-pl.jpg','docs/screenshots/library-en.png','docs/screenshots/library-pl.png','docs/screenshots/stats-en.png','docs/screenshots/stats-pl.png','site/style.css']){
  fs.copyFileSync(file,path.join(out,path.basename(file)));
 }
 fs.writeFileSync(out+'/.nojekyll','');
@@ -95,8 +95,11 @@ for(const lang of Object.keys(pages)){
 <p>${t('Sort by last launch, see your weekly playtime or open the session history for a single game. Your library stays on your computer. No WineRift account required.','Sortuj według ostatniego uruchomienia, zobacz czas gry w tym tygodniu lub przejrzyj sesje wybranego tytułu. Biblioteka zostaje na komputerze. Nie potrzebujesz konta WineRift.')}</p></div>
 <a href="stats-${lang}.png"><img class="shot" loading="lazy" src="stats-${lang}.png" alt="${t('WineRift playtime statistics and session history','Statystyki czasu gry i historia sesji w WineRift')}" width="1390" height="1040"></a></section>
 <section class="wrap" id="demo"><small>04 &nbsp; / &nbsp; ${t('Walkthrough','Prezentacja')}</small><h2>${t('See WineRift in action.','Zobacz WineRift w akcji.')}</h2>
-<video controls playsinline preload="none" poster="social-preview.jpg" width="1920" height="1080" src="output.mp4"><track kind="captions" label="English" srclang="en" src="demo.vtt"><track kind="subtitles" label="Polski" srclang="pl" src="demo-pl.vtt" ${pl?'default':''}></video>
-<p class="note">${t('Demo library with simulated sessions. Game compatibility varies.','Biblioteka demonstracyjna z symulowanymi sesjami. Zgodność zależy od gry.')} <a href="${repo}/blob/main/ARTWORK_CREDITS.md">${t('Artwork credits','Autorzy grafik')} ↗</a></p></section>
+<video controls playsinline preload="none" poster="demo${pl?'-pl':''}.jpg?v=${version}" width="1920" height="1080" src="output${pl?'-pl':''}.mp4?v=${version}">
+<track kind="${pl?'subtitles':'captions'}" label="English" srclang="en" src="demo.vtt?v=${version}">
+<track kind="${pl?'captions':'subtitles'}" label="Polski" srclang="pl" src="demo-pl.vtt?v=${version}">
+</video>
+<p class="note">${t('The tour uses simulated accounts, game libraries, downloads and play sessions. Game availability and compatibility vary.','W filmie użyliśmy przykładowych kont i bibliotek. Pobieranie i sesje gry są symulowane. Dostępność i zgodność gier mogą się różnić.')} <a href="${repo}/blob/main/ARTWORK_CREDITS.md">${t('Artwork credits','Autorzy grafik')} ↗</a></p></section>
 <section class="wrap" id="download"><small>v${version} &nbsp; / &nbsp; Linux x86-64</small><h2>${t('Download WineRift','Pobierz WineRift')}</h2>
 <p>${t('Choose the Debian package on Ubuntu for the included AppArmor profile. Games and Wine are installed separately.','Na Ubuntu wybierz pakiet .deb z profilem AppArmor. Gry i Wine instalujesz osobno.')}</p>
 <div class="buttons"><a class="btn" href="${download}wine-game-manager_0.1.0-10_amd64.deb">↓ &nbsp; Ubuntu · .deb</a><a class="btn ghost" href="${download}WineRift-0.1.0-x86_64.AppImage">↓ &nbsp; AppImage</a></div>

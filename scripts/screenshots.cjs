@@ -6,6 +6,9 @@ const assert = require('node:assert/strict');
 const dir = app.getPath('userData');
 assert.match(dir, /^\/tmp\/winerift-demo-[a-zA-Z0-9]+$/);
 const { covers, readCover } = require('./demo-covers.cjs');
+const recording = process.env.WINERIFT_RECORD === '1';
+const language = process.env.WINERIFT_RECORD_LANG || 'en';
+assert.ok(['en', 'pl'].includes(language));
 const titles = covers.map((c) => c.title);
 const images = covers.map((cover) => {
   const mime = cover.url.endsWith('.png') ? 'image/png' : 'image/jpeg';
@@ -36,7 +39,9 @@ const games = titles.map((name, i) => {
     steam: { appId: i + 1, name, portraitImage: 'cover:' + i, headerImage: 'small:' + i },
   };
 });
-fs.writeFileSync(dir + '/library.json', JSON.stringify({ version: 1, games }), { flag: 'wx' });
+const local = recording ? require('../demo-output/library.cjs')(games, images) : games;
+fs.writeFileSync(dir + '/library.json', JSON.stringify({ version: 1, games: local }), { flag: 'wx' });
+fs.writeFileSync(dir + '/updates-disabled', '');
 fs.writeFileSync(
   dir + '/integrations.json',
   JSON.stringify({ metadata: false, images: true, news: false, hltb: false, cache: false })
@@ -66,7 +71,7 @@ app.once('browser-window-created', (_, win) => {
     try {
       await wait("!!document.querySelector('.poster img')");
       await delay(350);
-      for (const lang of ['en', 'pl']) {
+      for (const lang of recording ? [language] : ['en', 'pl']) {
         await run("localStorage.setItem('wine-library-language','" + lang + "')");
         await new Promise((resolve) => {
           win.webContents.once('did-finish-load', resolve);
@@ -77,8 +82,8 @@ app.once('browser-window-created', (_, win) => {
             covers.length
         );
         assert.equal(await run('document.documentElement.lang'), lang);
-        if (process.env.WINERIFT_RECORD === '1') {
-          await require('../demo-output/record.cjs')(win, run, delay);
+        if (recording) {
+          await require('../demo-output/record.cjs')(win, run, delay, lang);
           break;
         }
         await shot('library-' + lang);

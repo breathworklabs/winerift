@@ -1,8 +1,32 @@
 [
-  [0, "Your games", "Keep favorites close.", "Star the games you want to return to."],
-  [8, "Library", "Find your next session.", "Sort by last launch or total playtime."],
-  [18, "Statistics", "Where did the week go?", "Switch between seven days and your full history."],
-  [27, "Sessions", "Follow one game.", "Open a title to see when you played and for how long."],
-  [35, "Local library", "Stay in control.", "Your session history stays on your computer."],
-  [43, "Linux · x86-64", "Try the beta.", "Download WineRift for Linux"]
+  {
+    "at": 0,
+    "en": ["Library", "All your games", "See Steam, GOG and Epic Games together. Filter by what’s installed."],
+    "pl": ["Biblioteka", "Wszystkie gry", "Zobacz gry ze Steam, GOG i Epic Games. Pokaż tylko zainstalowane tytuły."]
+  },
+  {
+    "at": 7,
+    "en": ["Steam", "Ready to play?", "Switch to the list to compare playtime, disk space and installation status."],
+    "pl": ["Steam", "W co zagrać?", "Na liście sprawdzisz czas gry, zajęte miejsce i stan instalacji."]
+  },
+  {
+    "at": 14,
+    "en": ["GOG", "Game and DLC", "Check the language and see how much space your add-ons need."],
+    "pl": ["GOG", "Gra i dodatki", "Sprawdź język gry i zobacz, ile miejsca zajmą wybrane dodatki."]
+  },
+  {
+    "at": 24,
+    "en": ["Epic Games", "Downloads", "Start an installation and follow its progress in the download queue."],
+    "pl": ["Epic Games", "Pobieranie", "Rozpocznij instalację i śledź jej postęp w kolejce pobierania."]
+  },
+  {
+    "at": 34,
+    "en": ["Statistics", "Time in game", "Compare the last seven days with your full session history."],
+    "pl": ["Statystyki", "Czas gry", "Porównaj ostatnie siedem dni z całą historią sesji."]
+  },
+  {
+    "at": 43,
+    "en": ["Linux · x86-64", "WineRift", "Download the beta for Linux"],
+    "pl": ["Linux · x86-64", "WineRift", "Pobierz wersję beta na Linuksa"]
+  }
 ]

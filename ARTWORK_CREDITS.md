@@ -2,7 +2,7 @@
 
 The [library](docs/screenshots/library-en.png) and [statistics](docs/screenshots/stats-en.png) screenshots in both languages show a sample collection. Play sessions are simulated. Inclusion does not imply compatibility, endorsement or distribution of a game.
 
-The same credits and licenses apply to the [library animation](docs/media/library.gif), [session animation](docs/media/stats.gif), and [website walkthrough](https://breathworklabs.github.io/winerift/#demo). The recordings show those graphics at different sizes, with a presentation frame and captions.
+The same credits and licenses apply to the [library animation](docs/media/library.gif), [session animation](docs/media/stats.gif), and website walkthroughs in [English](https://breathworklabs.github.io/winerift/#demo) and [Polish](https://breathworklabs.github.io/winerift/pl.html#demo), including their posters. The recordings show those graphics at different sizes, with a presentation frame and captions. Store assignments, accounts, download sizes and progress are simulated. They do not establish availability on any particular store.
 
 ## Cover credits
 

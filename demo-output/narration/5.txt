@@ -1,1 +1,2 @@
-Try the beta. Download WineRift for Linux
+Linux · x86-64 — WineRift
+Download the beta for Linux
