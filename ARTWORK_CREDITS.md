@@ -1,8 +1,8 @@
 # WineRift demo artwork
 
-The [library](docs/screenshots/library-en.png) and [statistics](docs/screenshots/stats-en.png) screenshots in both languages show a sample collection. Play sessions are simulated. Inclusion does not imply compatibility, endorsement or distribution of a game.
+The [library](docs/screenshots/library-en.png), [Steam list](docs/screenshots/steam-en.png), [GOG installer](docs/screenshots/gog-en.png), [Epic download](docs/screenshots/epic-en.png) and [statistics](docs/screenshots/stats-en.png) screenshots in both languages show a sample collection. Store assignments, accounts, sizes, transfers and play sessions are simulated. Inclusion does not imply compatibility, endorsement or distribution of a game.
 
-The same credits and licenses apply to the [library animation](docs/media/library.gif), [session animation](docs/media/stats.gif), and website walkthroughs in [English](https://breathworklabs.github.io/winerift/#demo) and [Polish](https://breathworklabs.github.io/winerift/pl.html#demo), including their posters. The recordings show those graphics at different sizes, with a presentation frame and captions. Store assignments, accounts, download sizes and progress are simulated. They do not establish availability on any particular store.
+The same credits and licenses apply to the library animations ([EN](docs/media/library.gif), [PL](docs/media/library-pl.gif)), session animations ([EN](docs/media/stats.gif), [PL](docs/media/stats-pl.gif)), and website walkthroughs in [English](https://breathworklabs.github.io/winerift/#demo) and [Polish](https://breathworklabs.github.io/winerift/pl.html#demo), including their posters. The recordings show those graphics at different sizes, with a presentation frame and captions. Store assignments, accounts, download sizes and progress are simulated. They do not establish availability on any particular store.
 
 ## Cover credits
 
@@ -29,4 +29,4 @@ The WineRift code is licensed under MIT. The third-party artwork retains the ind
 
 ## Recreate the screenshots
 
-On Linux, follow the [development setup](CONTRIBUTING.md), build the app and run `bash scripts/capture-demo.sh` with curl, Xvfb, xauth, xdotool and dbus-run-session installed. The script retrieves the twelve files listed in [the manifest](scripts/demo-covers.json) from Wikimedia Commons, checks their SHA-256 digests and caches them under `.stage/demo-covers/`. A disposable Electron profile renders the sample data without contacting Steam. The command replaces the four documentation screenshots. The original files are excluded from Git and package builds.
+On Linux, follow the [development setup](CONTRIBUTING.md), build the app and run `bash scripts/capture-demo.sh` with curl, Xvfb, xauth, xdotool and dbus-run-session installed. The script retrieves the twelve files listed in [the manifest](scripts/demo-covers.json) from Wikimedia Commons, checks their SHA-256 digests and caches them under `.stage/demo-covers/`. A disposable Electron profile renders the sample data with simulated Steam, GOG and Epic services. The command replaces ten documentation screenshots. After [recording both tours](site/README.md), run `bash demo-output/gifs.sh` to regenerate the four README animations. The original files are excluded from Git and package builds.

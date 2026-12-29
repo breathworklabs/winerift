@@ -39,7 +39,7 @@ const games = titles.map((name, i) => {
     steam: { appId: i + 1, name, portraitImage: 'cover:' + i, headerImage: 'small:' + i },
   };
 });
-const local = recording ? require('../demo-output/library.cjs')(games, images) : games;
+const local = require('../demo-output/library.cjs')(games, images);
 fs.writeFileSync(dir + '/library.json', JSON.stringify({ version: 1, games: local }), { flag: 'wx' });
 fs.writeFileSync(dir + '/updates-disabled', '');
 fs.writeFileSync(
@@ -59,6 +59,12 @@ app.once('browser-window-created', (_, win) => {
       await delay(60);
     }
     throw Error(code);
+  }
+  async function click(selector) {
+    const target = 'document.querySelector(' + JSON.stringify(selector) + ')';
+    await wait(target + '?.checkVisibility() && !' + target + '.disabled');
+    await run(target + '.click();true');
+    await delay(150);
   }
   async function shot(name) {
     await delay(450);
@@ -87,9 +93,28 @@ app.once('browser-window-created', (_, win) => {
           break;
         }
         await shot('library-' + lang);
-        await run("document.querySelector('.nav-stats').click()");
-        await wait("!!document.querySelector('.stats-rank')");
+        await click('.nav-stats');
+        await wait("!!document.querySelector('.stats-source')");
         await shot('stats-' + lang);
+        await click('[data-page=steam]');
+        await click('.view-switch button:last-child');
+        await wait("document.querySelectorAll('.catalog-line .steam-art img').length===3");
+        await shot('steam-' + lang);
+        await click('.view-switch button:first-child');
+        await click('[data-page=gog]');
+        await click('.card[data-entry-id="demo-0"]');
+        await click('.store-panel label:has(input[type=checkbox]):last-of-type input');
+        await wait("!!document.querySelector('.store-panel input:checked')");
+        await shot('gog-' + lang);
+        await click('.store-panel header button');
+        await click('[data-page=epic]');
+        await click('.card[data-entry-id="demo-2"]');
+        await click('.store-confirm');
+        await wait("document.querySelector('.store-job progress')?.value >= 40");
+        await shot('epic-' + lang);
+        await click('.store-panel header button');
+        await click('.nav-all');
+        await wait("document.querySelectorAll('.card').length === 12");
       }
       app.exit(0);
     } catch (e) {

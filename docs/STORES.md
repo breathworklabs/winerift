@@ -13,7 +13,7 @@ W bibliotece i w ustawieniach najedź na czas synchronizacji, żeby zobaczyć pe
 
 ## Liczniki i rozmiary
 
-Licznik **Biblioteka** obejmuje tylko zainstalowane gry, także w trakcie aktualizacji. Przy każdym źródle pierwsza liczba oznacza zainstalowane gry, a druga wszystkie tytuły w tym źródle. Wyszukiwanie i filtry zmieniają liczby nad siatką. Szare okładki oznaczają gry oczekujące na instalację lub instalowane.
+Przy **Bibliotece** oraz przy każdym źródle pierwsza liczba oznacza zainstalowane gry, a druga wszystkie tytuły. Na przykład 5 / 12 oznacza, że z 12 gier masz na dysku 5. Wyszukiwanie i filtry zmieniają liczby nad siatką. Szare okładki oznaczają gry oczekujące na instalację lub instalowane.
 
 Przy widocznych grach GOG i Epic aplikacja pokazuje ostatni pomiar miejsca na dysku lub szacunek oznaczony **≈**. Najedź na rozmiar, aby zobaczyć również dostępny szacunek pobierania. Podczas instalacji GOG podane rozmiary uwzględniają wybrany język i zaznaczone DLC, jeśli sklep przekazał ich rozmiary. Kreska oznacza brak danych.
 

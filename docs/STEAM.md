@@ -6,11 +6,11 @@ WineRift przechowuje dane w profilu `~/.config/wine-game-manager`. Instalacja, o
 
 ## Biblioteka
 
-- **Biblioteka** łączy gry WineRift i Steam. Osobne przyciski źródeł zawężają listę. Lokalna gra z przypisaną okładką Steam pozostaje oddzielna od instalacji klienta Steam.
+- **Biblioteka** łączy lokalne gry WineRift z tytułami ze Steam, GOG i Epic Games. Osobne przyciski źródeł zawężają listę. Lokalna gra z przypisaną okładką Steam pozostaje oddzielna od instalacji klienta Steam.
 - **Zainstalowane** obejmują też gry oczekujące na aktualizację. **Do instalacji** pokazuje szare okładki gier bez ukończonej instalacji. Niedostępny dysk oznacza ostrzeżenie i możliwość ponownego sprawdzenia.
 - W widoku **Do instalacji** oznaczenie **≈** wskazuje przewidywany rozmiar gry na dysku. Gdy wersje Windows i Linux mają różne rozmiary, zobaczysz zakres. Sortowanie według rozmiaru uwzględnia większą wersję. Na stronie gry w sekcji **Miejsce na dysku** porównasz rozmiar pobierania i plików po instalacji.
 - WineRift szacuje rozmiary na podstawie lokalnych danych klienta Steam. Uwzględnia publiczną wersję podstawowej gry dla systemu 64-bitowego z domyślnym językiem angielskim. DLC, pliki Protona, zapisy i pliki tymczasowe mogą wymagać dodatkowego miejsca. Przy braku danych zobaczysz kreskę lub rozmiar poprzedniej instalacji, jeśli pomiar jest dostępny.
-- Żeby uzupełnić brakujące dane, włącz **Ustawienia → Integracje zewnętrzne → Metadane Steam** i wybierz **Sprawdź w SteamCMD.net** przy wybranej grze. Przy włączonej opcji **Pamięć podręczna na dysku** WineRift zapamiętuje taki wynik i pomiary ukończonych instalacji klienta przez maksymalnie 7 dni.
+- W wersji ze źródeł możesz uzupełnić brakujące dane. Włącz **Ustawienia → Integracje zewnętrzne → Metadane Steam** i wybierz **Sprawdź w SteamCMD.net** przy wybranej grze. Przy włączonej opcji **Pamięć podręczna na dysku** WineRift zapamiętuje taki wynik i pomiary ukończonych instalacji klienta przez maksymalnie 7 dni.
 - Kliknij okładkę, aby otworzyć szczegóły. Najedź myszą lub ustaw fokus na karcie, aby wyświetlić akcję. W widoku listy przycisk jest stale widoczny. WineRift ponownie sprawdza stan po powrocie do okna, okresowo i po ręcznym odświeżeniu.
 - **Ctrl+F** przenosi do wyszukiwarki. Możesz wyszukać tytuł bez polskich znaków, wybrać kolejność i przełączać widok między siatką i listą. Suwak zmienia rozmiar okładek.
 - Kliknij grę prawym przyciskiem i wybierz **Dodaj do kolekcji**. Gra może być w kilku kolekcjach. Naciśnij **…** przy kolekcji, aby zmienić nazwę, kolor, ikonę lub ją usunąć. Usunięcie kolekcji zachowuje gry.

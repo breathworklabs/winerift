@@ -1,25 +1,38 @@
 # WineRift
 
-**Twoja biblioteka gier Windows na Linuksie.** Instaluj gry przez Wine lub Proton, zachowaj sprawdzoną konfigurację dla każdego tytułu i uruchamiaj wszystko z jednego miejsca. WineRift jest darmowy, ma otwarty kod i nie wymaga zakładania konta.
+**Steam, GOG, Epic Games i lokalne gry Windows w jednej bibliotece na Linuksie.** Zobacz, co masz już na dysku, wybierz Wine lub Proton dla lokalnej gry i wróć do ostatniej sesji. WineRift jest darmowy, ma otwarty kod i działa bez konta WineRift.
 
 [English](README.md) · **[Pobierz betę v0.1.0-beta.5](https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5)** · [Instalacja](packaging/INSTALL-PL.md) · [Instrukcja](docs/GUIDE-PL.md) · [Współpraca](CONTRIBUTING.md) · [Licencja MIT](LICENSE)
 
 **[Strona projektu](https://breathworklabs.github.io/winerift/pl.html)** · [Film 48 s](https://breathworklabs.github.io/winerift/pl.html#demo) · [Porównanie launcherów (EN)](docs/COMPARISON.md)
 
-![Biblioteka WineRift z ulubionymi grami, okładkami i menu sortowania](docs/screenshots/library-pl.png)
+![Biblioteka WineRift beta.5 z grami lokalnymi, Steam, GOG i Epic Games oraz filtrami stanu instalacji](docs/screenshots/library-pl.png)
 
-*Biblioteka demonstracyjna z 12 prawdziwymi tytułami i symulowanymi sesjami. Zrzuty nie potwierdzają zgodności gier. Okładki pochodzą z [osobno licencjonowanych grafik](ARTWORK_CREDITS.md). Beta nie pobiera ich ze Steam.*
+*Przykładowa biblioteka z 12 grami. Konta, przypisanie gier do sklepów, rozmiary, pobieranie i sesje są symulowane. Dostępność i zgodność gier mogą się różnić. [Autorzy okładek i licencje](ARTWORK_CREDITS.md).*
 
-**Beta.5 dla Linuksa x86-64** dodaje [bibliotekę Steam](docs/STEAM.md), wykrywanie lokalnych instalacji, kolekcje i pomiar czasu. Połącz konto w przeglądarce, żeby zobaczyć także gry do instalacji. Paczka łączy się z `steam.breathworklabs.com` i przekazuje instalację klientowi Steam. Nie potrzebujesz własnego klucza API.
+## Co oferuje wersja beta.5?
 
-Możesz też [połączyć konta GOG i Epic Games](docs/STORES.md), instalować, aktualizować i uruchamiać gry. WineRift pobiera osobno narzędzia gogdl i Legendary. Nie musisz instalować aplikacji Heroic.
+| Źródło | Jak działa w pakietach .deb i AppImage | Zrzut ekranu |
+| --- | --- | --- |
+| [Steam](docs/STEAM.md) | Wykryj gry z dysku bez logowania. Połącz konto w przeglądarce, żeby zsynchronizować widoczne gry i czas gry. Instalację potwierdzasz w kliencie Steam. | [Lista gier Steam](docs/screenshots/steam-pl.png) |
+| [GOG](docs/STORES.md) | Wybierz język, Wine lub Proton i zdecyduj, czy pobrać posiadane dodatki. Sprawdź szacowany rozmiar pobierania i miejsce potrzebne na dysku. | [Instalacja z DLC](docs/screenshots/gog-pl.png) |
+| [Epic Games](docs/STORES.md) | Dodawaj gry do kolejki, wstrzymuj i wznawiaj pobieranie. Sprawdzaj aktualizacje i naprawiaj pliki gry. | [Kolejka pobierania](docs/screenshots/epic-pl.png) |
 
-Wersja ze źródeł wymaga [skonfigurowania usługi Steam](steam-service/README.md) do synchronizacji konta. Udostępnia także pobieranie przez WineRift Native z zatwierdzeniem kodem QR w Steam Guard. Niektóre gry wymagają klienta Steam przy uruchamianiu.
+W sekcji **Źródła** pierwsza liczba przy sklepie oznacza gry zainstalowane, a druga wszystkie tytuły. Filtry **Zainstalowane** i **Do instalacji** pozwalają przeglądać kilka sklepów naraz. Wciśnij **Ctrl+F**, żeby wyszukać grę. Własne kolekcje mogą łączyć gry z różnych źródeł.
 
 <details>
-<summary>Zobacz ulubione i sortowanie · GIF</summary>
+<summary>Zobacz filtry biblioteki i widok listy Steam · GIF</summary>
 
-![Zobacz ulubione i sortowanie](docs/media/library.gif)
+![Przełączanie filtra zainstalowanych gier i widoku listy Steam](docs/media/library-pl.gif)
+
+</details>
+
+Synchronizacja Steam korzysta z `steam.breathworklabs.com`. Nie potrzebujesz własnego klucza API. Obsługa GOG i Epic Games jest eksperymentalna. Przy pierwszym połączeniu WineRift pobiera osobno gogdl lub Legendary. Nie musisz instalować Heroic. Zapisy gier GOG i Epic pozostają lokalne.
+
+<details>
+<summary>Różnice w wersji ze źródeł</summary>
+
+Do synchronizacji Steam ze źródeł potrzebujesz [skonfigurowanej usługi](steam-service/README.md). Ta wersja udostępnia również pobieranie przez WineRift Native z zatwierdzeniem kodem QR w Steam Guard. Niektóre gry wymagają klienta Steam przy uruchamianiu.
 
 </details>
 
@@ -35,28 +48,32 @@ Wersja ze źródeł wymaga [skonfigurowania usługi Steam](steam-service/README.
 
 **Łatwiej ustawiasz grafikę.** W obsługiwanych konfiguracjach Wine możesz zarządzać DXVK. Wybieraj presety ReShade i sprawdzaj w logu, które shadery udało się skompilować. W nowej konfiguracji ReShade klawisz **Delete** otwiera menu, a **End** przełącza efekty. Istniejące skróty pozostają bez zmian. [Instrukcja ReShade](docs/RESHade.md)
 
-## W co dziś zagrać?
+**Miejsce na dysku.** Posortuj gry według rozmiaru. W ustawieniach sprawdzisz, ile miejsca zajmują na poszczególnych dyskach. Symbol ≈ oznacza szacunek.
 
-Posortuj bibliotekę według ostatniego uruchomienia, żeby wrócić do przerwanej gry. Sortowanie według czasu gry pokaże, którym tytułom poświęcasz najwięcej czasu. W historii sesji sprawdzisz, kiedy i jak długo grasz.
+**Streaming.** Wybierz gry do udostępnienia przez Sunshine i uruchamiaj je na drugim urządzeniu z Moonlight. [Konfiguracja i ograniczenia](docs/GUIDE-PL.md#streaming-przez-sunshine-i-moonlight)
 
-![Statystyki rozgrywki w przykładowej bibliotece WineRift](docs/screenshots/stats-pl.png)
+## Ile czasu spędzasz w grze?
+
+Porównaj ostatnie 7 dni, 30 dni lub całą historię. W tabeli sesji znajdziesz datę, godzinę rozpoczęcia i długość rozgrywki. WineRift pokazuje czas raportowany przez Steam osobno, żeby nie sumować tych samych sesji dwa razy.
+
+![Statystyki WineRift z osobnymi rankingami WineRift i Steam, wykresem tygodniowym i historią sesji](docs/screenshots/stats-pl.png)
 
 <details>
-<summary>Zobacz historię sesji · GIF</summary>
+<summary>Zobacz zmianę zakresu dat i historię sesji · GIF</summary>
 
-![Zobacz historię sesji](docs/media/stats.gif)
+![Przełączanie między ostatnim tygodniem a całą historią w WineRift](docs/media/stats-pl.gif)
 
 </details>
 
 ## Pierwsze kroki na Linuksie x86-64
 
 1. **Zainstaluj WineRift.** Na Ubuntu polecamy [pakiet .deb](packaging/INSTALL-PL.md). Możesz też użyć AppImage lub [uruchomić aplikację ze źródeł](docs/GUIDE-PL.md). Gry i środowiska Wine instalujesz osobno.
-2. **Dodaj grę.** Wybierz zaufany instalator Windows lub istniejącą grę. Sprawdź plik EXE i katalog roboczy, a następnie wybierz zgodne środowisko.
+2. **Wybierz źródło.** Połącz konto w ustawieniach lub wybierz **Dodaj grę** i wskaż zaufany instalator Windows albo istniejącą grę.
 3. **Sprawdź uprawnienia i zagraj.** Przed pierwszym startem sprawdź prywatny katalog gry i dostęp do sieci. Gdy ustalisz, gdzie gra zapisuje postępy, skonfiguruj kopie zapasowe.
 
 ### Połączenia sieciowe w becie
 
-**Pakiety testowe beta.5** blokują wyszukiwanie gier, okładek i wiadomości wydawców w Steam oraz zapytania do HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci. WineRift sprawdza aktualizacje na GitHubie przy starcie, najwyżej raz na 24 godziny. Możesz to wyłączyć w **Ustawieniach → System i aktualizacje**.
+**Pakiety testowe beta.5** wyłączają wyszukiwanie w sklepie Steam, pobieranie zdalnych grafik i wiadomości wydawców ze Steam oraz zapytania do SteamCMD.net i HowLongToBeat. Dotyczy to także wcześniej włączonych integracji. W wersji ze źródeł możesz włączyć te usługi osobno. Gry, instalatory, linki w przeglądarce i pobieranie środowisk nadal mogą korzystać z sieci. WineRift sprawdza aktualizacje na GitHubie przy starcie, najwyżej raz na 24 godziny. Możesz to wyłączyć w **Ustawieniach → System i aktualizacje**.
 
 Biblioteka i historia sesji zostają na Twoim komputerze, domyślnie w `~/.config/wine-game-manager`. Prefiksy i zapisy mogą znajdować się w innych katalogach. Warto zrobić ich osobną kopię.
 

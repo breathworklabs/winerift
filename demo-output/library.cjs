@@ -79,14 +79,16 @@ module.exports = (games, images) => {
       const item = products.find((p) => p.id === id);
       assert.equal(item.store, 'epic');
       assert.equal(action, 'install');
-      let percent = 0;
+      // Still captures use a fixed progress value and leave no timer running across reloads.
+      const recording = process.env.WINERIFT_RECORD === '1';
+      let percent = recording ? 0 : 56;
       function update() {
         if (sender.isDestroyed()) return;
         sender.send('stores:changed', false, [
           { id, name: item.name, state: 'running', action, progress: { percent, speed: 48 } },
         ]);
         percent += 2;
-        if (percent < 100) setTimeout(update, 350);
+        if (recording && percent < 100) setTimeout(update, 350);
       }
       update();
     },

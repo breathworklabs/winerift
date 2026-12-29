@@ -2,7 +2,9 @@
 
 [Strona projektu](../README.pl.md)
 
-Lokalna aplikacja Electron, React i TypeScript do uruchamiania gier Wine i Firejail. Po zainstalowaniu zależności uruchom `npm start`. Polecenia `start:prototype` i `start:live` również korzystają z sandboxa Chromium. [Profil AppArmor i test sandboxa](SANDBOX.md).
+WineRift łączy lokalne gry Windows z bibliotekami Steam, GOG i Epic Games na Linuksie. [Zainstaluj pakiet .deb lub AppImage](../packaging/INSTALL-PL.md), a następnie wybierz sklep w sekcji **Źródła** lub kliknij **Dodaj grę**.
+
+Aby uruchomić wersję ze źródeł, po zainstalowaniu zależności użyj `npm start`. Polecenia `start:prototype` i `start:live` również korzystają z sandboxa Chromium. [Profil AppArmor i test sandboxa](SANDBOX.md).
 
 Kod projektu udostępniany jest na [licencji MIT](../LICENSE). [Informacje o zależnościach](../THIRD_PARTY_NOTICES.txt) można odtworzyć poleceniem `node scripts/notices.cjs`. Do uruchomienia narzędzi użyj Node.js 24 i `npm ci`. W razie potrzeby zainstaluj binaria Electrona poleceniem `npx --no-install install-electron`.
 
@@ -12,7 +14,7 @@ W sekcji **Źródła** wybierz sklep i połącz konto. [Instrukcja GOG i Epic Ga
 
 ## Biblioteka Steam
 
-W sekcji **Źródła** wybierz **Steam**. W jednej bibliotece możesz też przeglądać lokalne gry WineRift i Steam, dodawać je do kolekcji i filtrować. [Instrukcja Steam](STEAM.md) opisuje podłączanie konta, dwa sposoby uruchamiania, pomiar czasu, ReShade i transmisję przez Sunshine.
+W sekcji **Źródła** wybierz **Steam**. WineRift wykrywa gry zainstalowane przez klienta Steam bez logowania. Połącz konto w przeglądarce, żeby pobrać także listę dostępnych gier i czas gry. [Instrukcja Steam](STEAM.md) opisuje podłączanie konta, dwa sposoby uruchamiania, pomiar czasu, ReShade i transmisję przez Sunshine.
 
 ## Skróty, diagnostyka i aktualizacje
 
