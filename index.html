@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="google-site-verification" content="R3CWR70JQqBLid2LypcAfmQc0CaxYOTRNfndF-ZHu4g" />
 <title>WineRift — Wine and Proton game launcher for Linux</title>
-<meta name="description" content="Launch Windows games on Linux with Wine or Proton. Manage individual game profiles, back up saves, switch ReShade presets and track playtime in WineRift.">
+<meta name="description" content="Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.">
 <link rel="canonical" href="https://breathworklabs.github.io/winerift/">
 <link rel="alternate" hreflang="en" href="https://breathworklabs.github.io/winerift/">
 <link rel="alternate" hreflang="pl" href="https://breathworklabs.github.io/winerift/pl.html">
@@ -14,37 +14,46 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="pl_PL">
 <meta property="og:title" content="WineRift — Wine and Proton game launcher for Linux">
-<meta property="og:description" content="Launch Windows games on Linux with Wine or Proton. Manage individual game profiles, back up saves, switch ReShade presets and track playtime in WineRift.">
+<meta property="og:description" content="Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.">
 <meta property="og:image" content="https://breathworklabs.github.io/winerift/social-preview.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://breathworklabs.github.io/winerift/#software","name":"WineRift","url":"https://breathworklabs.github.io/winerift/","description":"Launch Windows games on Linux with Wine or Proton. Manage individual game profiles, back up saves, switch ReShade presets and track playtime in WineRift.","inLanguage":"en","operatingSystem":"Linux","applicationCategory":"UtilitiesApplication","softwareVersion":"0.1.0-beta.5","image":"https://breathworklabs.github.io/winerift/social-preview.jpg","screenshot":"https://breathworklabs.github.io/winerift/library-en.png","downloadUrl":"https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5","license":"https://github.com/breathworklabs/winerift/blob/main/LICENSE","offers":{"@type":"Offer","price":0,"priceCurrency":"USD","url":"https://breathworklabs.github.io/winerift/#download"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://breathworklabs.github.io/winerift/#software","name":"WineRift","url":"https://breathworklabs.github.io/winerift/","description":"Bring Steam, GOG and Epic Games together in WineRift. Launch Windows games on Linux with Wine or Proton, back up saves and track playtime.","inLanguage":"en","operatingSystem":"Linux","applicationCategory":"UtilitiesApplication","softwareVersion":"0.1.0-beta.5","image":"https://breathworklabs.github.io/winerift/social-preview.jpg","screenshot":"https://breathworklabs.github.io/winerift/library-en.png","downloadUrl":"https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5","license":"https://github.com/breathworklabs/winerift/blob/main/LICENSE","offers":{"@type":"Offer","price":0,"priceCurrency":"USD","url":"https://breathworklabs.github.io/winerift/#download"}}</script>
 <meta name="theme-color" content="#08121e">
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
 </head><body>
 <header><nav class="wrap"><a class="logo" href="#top"><img src="icon.png" alt="" width="34" height="34"><b>Wine<span>Rift</span></b></a>
+<a class="desktop" href="#integrations">Integrations</a>
 <a class="desktop" href="#features">Features</a><a href="https://github.com/breathworklabs/winerift">GitHub ↗</a>
 <a class="lang" href="pl.html" lang="pl">Polski</a></nav></header>
 <main id="top">
 <section class="hero"><div class="wrap"><small>Linux x86-64 &nbsp; / &nbsp; Free and open source</small>
 <h1><b>Wine<span>Rift</span></b></h1><h2>Your Windows game library on Linux</h2>
-<p>Launch games with Wine or Proton. Keep each game’s settings, saves and play history together.</p>
+<p>Link your <a href="#integrations">Steam, GOG and Epic Games</a> accounts. Browse your games in one library and launch them with Wine or Proton.</p>
 <div class="buttons"><a class="btn" href="#download">↓ &nbsp;Download beta</a><a class="btn ghost" href="#demo">▷ &nbsp;Watch · 0:48</a></div>
 </div></section>
-<section id="features" class="wrap"><small>01 &nbsp; / &nbsp; Library</small>
+<section class="wrap" id="integrations" aria-labelledby="stores-title">
+<small>01 &nbsp; / &nbsp; Integrations</small>
+<h2 id="stores-title">Three stores, one library.</h2>
+<div class="stores">
+<article><h3>Steam</h3><p>WineRift detects installed games. Link your account to sync your library and playtime. The Steam client handles new installs.</p></article>
+<article><h3>GOG</h3><p>Install games directly from WineRift. Choose a language and whether to include your DLC, then check for updates in the app.</p></article>
+<article><h3>Epic Games</h3><p>Browse your collection, queue downloads and update or repair installed games without leaving WineRift.</p></article>
+</div></section>
+<section id="features" class="wrap"><small>02 &nbsp; / &nbsp; Library</small>
 <h2>Keep the setup that works.</h2>
 <div class="split"><a href="library-en.png"><img class="shot" src="library-en.png" alt="WineRift game library with cover art and favorites" width="1390" height="1040"></a>
 <div><article><h3>One profile per game</h3><p>Pick a runtime and review network access in Firejail. Resume a finished installation if you still need to choose the EXE.</p></article><article><h3>Try a different look</h3><p>Switch ReShade presets and check the shader compilation log. On supported setups, change mod order without replacing the original files.</p></article><article><h3>Look after your saves</h3><p>Select a save folder, take a backup before experimenting and restore it from the app.</p></article></div></div></section>
-<section class="wrap split reverse"><div><small>02 &nbsp; / &nbsp; Statistics</small><h2>Pick up where you left off.</h2>
+<section class="wrap split reverse"><div><small>03 &nbsp; / &nbsp; Statistics</small><h2>Pick up where you left off.</h2>
 <p>Sort by last launch, see your weekly playtime or open the session history for a single game. Your library stays on your computer. No WineRift account required.</p></div>
 <a href="stats-en.png"><img class="shot" loading="lazy" src="stats-en.png" alt="WineRift playtime statistics and session history" width="1390" height="1040"></a></section>
-<section class="wrap" id="demo"><small>03 &nbsp; / &nbsp; Walkthrough</small><h2>See WineRift in action.</h2>
+<section class="wrap" id="demo"><small>04 &nbsp; / &nbsp; Walkthrough</small><h2>See WineRift in action.</h2>
 <video controls playsinline preload="none" poster="social-preview.jpg" width="1920" height="1080" src="output.mp4"><track kind="captions" label="English" srclang="en" src="demo.vtt"><track kind="subtitles" label="Polski" srclang="pl" src="demo-pl.vtt" ></video>
 <p class="note">Demo library with simulated sessions. Game compatibility varies. <a href="https://github.com/breathworklabs/winerift/blob/main/ARTWORK_CREDITS.md">Artwork credits ↗</a></p></section>
 <section class="wrap" id="download"><small>v0.1.0-beta.5 &nbsp; / &nbsp; Linux x86-64</small><h2>Download WineRift</h2>
 <p>Choose the Debian package on Ubuntu for the included AppArmor profile. Games and Wine are installed separately.</p>
 <div class="buttons"><a class="btn" href="https://github.com/breathworklabs/winerift/releases/download/v0.1.0-beta.5/wine-game-manager_0.1.0-10_amd64.deb">↓ &nbsp; Ubuntu · .deb</a><a class="btn ghost" href="https://github.com/breathworklabs/winerift/releases/download/v0.1.0-beta.5/WineRift-0.1.0-x86_64.AppImage">↓ &nbsp; AppImage</a></div>
-<p class="note">Link Steam, GOG and Epic Games in Settings. Steam installs use the Steam client. Steam Store lookups, remote Steam artwork, news and HowLongToBeat searches are disabled.</p>
+<p class="note">Link accounts in Settings. GOG and Epic Games support is experimental. Steam Store lookups, remote Steam artwork, news and HowLongToBeat searches are disabled.</p>
 <a href="https://github.com/breathworklabs/winerift/blob/main/docs/INSTALL.md">Installation guide</a> &nbsp; · &nbsp; <a href="https://github.com/breathworklabs/winerift/releases/tag/v0.1.0-beta.5">Signatures and checksums</a></section>
 </main><footer class="wrap"><a class="logo" href="#top"><b>Wine<span>Rift</span></b></a><a href="https://github.com/breathworklabs/winerift/issues/new/choose">Feedback</a><a href="https://github.com/breathworklabs/winerift/blob/main/LICENSE">MIT</a><a href="https://github.com/breathworklabs/winerift/blob/main/PRIVACY.md">Privacy (PL)</a></footer></body></html>
